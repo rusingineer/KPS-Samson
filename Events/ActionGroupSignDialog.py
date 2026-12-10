@@ -622,22 +622,13 @@ class CActionGroupSignPage2(QtGui.QWizardPage):
             self.skippedCount += 1
 
         self.releaseActionLock(actionInfo, actionId)
-
-        if actionInfo:
-            if hasattr(actionInfo, '_properties') and isinstance(actionInfo._properties, dict):
-                actionInfo._properties.clear()
-            if hasattr(actionInfo, '_propertyMap') and isinstance(actionInfo._propertyMap, dict):
-                actionInfo._propertyMap.clear()
+        
+        if (self.wizard().currentAction is None) and actionInfo:
+            if actionInfo and hasattr(actionInfo, '_context') and actionInfo._context:
+                if hasattr(actionInfo._context, '_cache'):
+                    actionInfo._context._cache.clear()
             if hasattr(actionInfo, '_eventInfo'):
                 actionInfo._eventInfo = None
-            if hasattr(actionInfo, '_event'):
-                actionInfo._event = None
-
-        self.wizard().actionInfoMap.pop(actionId, None)
-
-        if actionInfo and hasattr(actionInfo, '_context') and actionInfo._context:
-            if hasattr(actionInfo._context, '_cache'):
-                actionInfo._context._cache.clear()
 
 
     def releaseActionLock(self, actionInfo, actionId):

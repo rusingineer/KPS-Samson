@@ -743,7 +743,7 @@ class CAttachFilesTable(QtGui.QTableView):
         else:
             snils = 'empty'
 
-        if forceInt(snils) != forceInt(userSnils):
+        if forceString(snils) != forceString(userSnils):
             if requireSignerPerson == 1:
                 informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи назначившего!'
                                     u'\nДокумент не подписан!')

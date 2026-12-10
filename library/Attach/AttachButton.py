@@ -27,7 +27,7 @@ from library.MSCAPI        import MSCApi
 from library.MSCAPI.certErrors import ECertNotFound
 
 from Users.Rights              import urCanAttachFile, urCanSignForOrganisation
-from library.Utils import forceInt
+from library.Utils import forceString
 
 
 class CAttachButton(QtGui.QPushButton):
@@ -175,7 +175,7 @@ class CAttachButton(QtGui.QPushButton):
                 userCert = None
             if userCert and execSnils is not None and execSnils != 'empty':
                 userSnils = userCert.snils()
-                if forceInt(execSnils) == forceInt(userSnils):
+                if forceString(execSnils) == forceString(userSnils):
                     try:
                         with userCert.provider() as master:  # для исключения массового запроса пароля
                             assert master  # silence pyflakes

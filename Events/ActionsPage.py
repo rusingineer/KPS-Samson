@@ -4761,14 +4761,6 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                 while queryOut.next():
                     rec = queryOut.record()
                     recActionId = forceString(rec.value('action_id'))
-                    
-                    try:
-                        recActionListIndex = allActionIds.index(recActionId)
-                    except ValueError:
-                        recActionListIndex = -1
-                        
-                    if recActionListIndex != -1 and recActionListIndex >= currentActionIndex:
-                        continue
                         
                     records.append(rec)
                     recInheritance = forceString(rec.value('dataInheritance'))

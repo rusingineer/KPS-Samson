@@ -14,7 +14,7 @@
 import sys
 
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QSize, QString
+from PyQt4.QtCore import Qt, QSize, QString, QEvent
 
 from library.crbcombobox import CRBComboBox
 from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
@@ -353,11 +353,12 @@ class CMultiListPrintDialog(CSimplePrintDialog):
         else:
             defaultPos = [0, ]
         CSimplePrintDialog.__init__(self, title, 400, 300, defaultPos)
-        self.listWidget = QtGui.QListWidget(self)
+        self.listWidget = CMultiListPrintListWidget(self)
         self.listWidget.setObjectName("listWidget")
         self.listWidget.setSelectionMode(QtGui.QAbstractItemView.ExtendedSelection)
         self.listWidget.itemSelectionChanged.connect(self.selectionChanged)
         self.listWidget.itemChanged.connect(self.itemChanged)
+        self.installEventFilter(self)
         self.addWidget(self.listWidget)
         self.setItems(lst)
 
@@ -406,6 +407,37 @@ class CMultiListPrintDialog(CSimplePrintDialog):
     def saveData(self):
         self.var = [i for i in xrange(self.listWidget.count()) if self.listWidget.item(i).isSelected()]
         return True
+
+
+    def eventFilter(self, obj, event):
+        if obj is self and event.type() == QEvent.MouseButtonPress:
+            pos = event.pos()
+
+            if not self.listWidget.geometry().contains(pos):
+                self.listWidget.clearSelection()
+                self.listWidget.setCurrentRow(-1)
+
+        return CSimplePrintDialog.eventFilter(self, obj, event)
+
+
+class CMultiListPrintListWidget(QtGui.QListWidget):
+    def mousePressEvent(self, event):
+        index = self.indexAt(event.pos())
+
+        if not index.isValid():
+            self.clearSelection()
+            self.setCurrentRow(-1)
+            event.accept()
+            return
+
+        if (event.button() == Qt.LeftButton and event.modifiers() == Qt.NoModifier):
+
+            self.setSelectionMode(QtGui.QAbstractItemView.MultiSelection)
+            QtGui.QListWidget.mousePressEvent(self, event)
+            self.setSelectionMode(QtGui.QAbstractItemView.ExtendedSelection)
+            return
+
+        QtGui.QListWidget.mousePressEvent(self, event)
 
 
 

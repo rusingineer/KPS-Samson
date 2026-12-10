@@ -78,8 +78,10 @@ class CGroupActionTypeEditor(CDialogBase, Ui_GroupActionTypeEditorDialog):
         setCheckBoxValue(self.chkEditSetPerson,                record, 'editSetPerson')
         setCheckBoxValue(self.chkEditOrg,                      record, 'editOrg')
         setCheckBoxValue(   self.chkEditOrgStructure,          record, 'editOrgStructure')
+        setCheckBoxValue(   self.chkEditIsUrgent,              record, 'editIsUrgent')
         setSpinBoxValue(    self.edtAmount,                    record, 'amount')
         setSpinBoxValue(    self.edtMaxOccursInEvent,          record, 'maxOccursInEvent')
+        setCheckBoxValue(   self.chkOnlyOnePerDay,             record, 'onlyOnePerDay')
         setRBComboBoxValue( self.cmbServiceType,               record, 'serviceType')
         setComboBoxValue(   self.cmbExposeDateSelector,        record, 'exposeDateSelector')
         setCheckBoxValue(   self.chkPropertyAssignedVisible,   record, 'propertyAssignedVisible')
@@ -140,8 +142,12 @@ class CGroupActionTypeEditor(CDialogBase, Ui_GroupActionTypeEditorDialog):
             fields['editOrg'] = self.chkEditOrg.isChecked()
         if self.chkChkEditOrgStructure.isChecked():
             fields['editOrgStructure'] = self.chkEditOrgStructure.isChecked()
+        if self.chkChkEditIsUrgent.isChecked():
+            fields['editIsUrgent'] = self.chkEditIsUrgent.isChecked()
         if self.chkMaxOccursInEvent.isChecked():
             fields['maxOccursInEvent'] = self.edtMaxOccursInEvent.value()
+        if self.chkChkOnlyOnePerDay.isChecked():
+            fields['onlyOnePerDay'] = self.chkOnlyOnePerDay.isChecked()
         if self.chkServiceType.isChecked():
             fields['serviceType'] = self.cmbServiceType.value()
         if self.chkExposeDateSelector.isChecked():

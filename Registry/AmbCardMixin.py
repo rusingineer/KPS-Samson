@@ -13,7 +13,12 @@
 #############################################################################
 
 import json
+import os
+import posixpath
+import urlparse
 from collections import OrderedDict
+
+import requests
 from PyQt4 import QtGui, QtSql
 from PyQt4.QtGui import QCheckBox, QTextEdit, QComboBox
 from PyQt4.QtCore import (
@@ -27,12 +32,13 @@ from PyQt4.QtCore import (
     QVariant,
     QString,
     QObject,
-    QChar, 
-    pyqtSignature, 
-    pyqtSlot
+    QChar,
+    pyqtSignature,
+    pyqtSlot, QDir, QUrl
 )
 
-from F111.F111TableModels import (CSOPSvORNMTableModel, 
+from F088.ExtendedMSE import CExtendedMSEWidget
+from F111.F111TableModels import (CSOPSvORNMTableModel,
                                   CNVNBVARRSTableModel, 
                                   CNVNBARTableModel, 
                                   CNVNBSGVBTableModel, 
@@ -41,11 +47,16 @@ from F111.F111TableModels import (CSOPSvORNMTableModel,
                                   )
 from Events.AmbulatoryCardDialog import CAmbulatoryCardDialog
 from library.Attach.AttachFilesTableFlag import CAttachFilesTableFlag
+from library.Attach.WebDAV import CWebDAVClient
+from library.Attach.WebDAVInterface import CWebDAVInterface
 from library.DialogBase           import CConstructHelperMixin
 from library.ICDUtils             import getMKBName
+from library.InDocTable import CInDocTableModel, CBoolInDocTableCol, CDateTimeInDocTableCol, CInDocTableCol
+from library.JsonRpc.client import CJsonRpcClent
 from library.PrintInfo            import CInfoContext, CDateInfo
 from library.PrintTemplates       import applyTemplate, getPrintAction
-from library.Utils                import CReadOnlyFilter, forceDate, forceBool, forceInt, forceRef, forceString, pyDate, toVariant, forceStringEx, trim, forceDateTime, forceTime, forceDouble, setPref
+from library.Utils import CReadOnlyFilter, forceDate, forceBool, forceInt, forceRef, forceString, pyDate, toVariant, \
+    forceStringEx, trim, forceDateTime, forceTime, forceDouble, setPref, exceptionToUnicode
 from library.TableView            import CTableView
 from library.SortFilterProxyTableModel import CSortFilterProxyTableModel
 
@@ -73,7 +84,8 @@ from Registry.RegistryTable       import (CAmbCardDiagnosticsAccompDiagnosticsTa
                                           CAmbCardAttachedFilesTableModel,
                                           CRegistryActionsTableView
                                           )
-from Registry.Utils               import getClientBanner, getClientInfo2, getClientSexAge, canChangePayStatusAdditional, canEditOtherpeopleAction
+from Registry.Utils import getClientBanner, getClientInfo2, getClientSexAge, canChangePayStatusAdditional, \
+    canEditOtherpeopleAction, convertEmdDateStringToDateTime
 from Reports.ClientDiagnostics    import CClientDiagnostics
 from Reports.ClientVisits         import CClientVisits
 
@@ -257,6 +269,7 @@ class CAmbCardMixin(CConstructHelperMixin):
         # self.addModels('AmbCardNVNBVARRS', CNVNBVARRSTableModel(self))
         # self.addModels('AmbCardNVNBAR', CNVNBARTableModel(self))
         # self.addModels('AmbCardNVNBSGVB', CNVNBSGVBTableModel(self))
+        self.addModels('AmbCardEMD', CElectronicMedicalDocumentModel(self))
 
         self.addObject('actDiagnosticsShowPropertyHistory',   QtGui.QAction(u'Показать журнал значения свойства', self))
         self.addObject('actDiagnosticsShowPropertiesHistory', QtGui.QAction(u'Показать журнал значения свойств...', self))
@@ -281,6 +294,8 @@ class CAmbCardMixin(CConstructHelperMixin):
         # self.addObject('actAmbCardPrintActionsHistory',       getPrintAction(self, 'actionsHistory', u'Напечатать карту мероприятий', False))
         self.addObject('actAmbCardCopyAction',                QtGui.QAction(u'Копировать свойства', self))
         self.addObject('actAmbCardCopyAsNewAction', QtGui.QAction(u'Скопировать документ в текущее обращение', self))
+        self.addObject('actEMDSaveDocument', QtGui.QAction(u'Сохранить документ', self))
+        self.addObject('actEMDOpenDocument', QtGui.QAction(u'Открыть документ', self))
 
     def postSetupUi(self):
         self.setModels(self.tblAmbCardDiagnostics, self.modelAmbCardDiagnosticsSort, self.selectionModelAmbCardDiagnosticsSort)
@@ -322,12 +337,16 @@ class CAmbCardMixin(CConstructHelperMixin):
         # self.setModels(self.tblAmbCardNVNBAR, self.modelAmbCardNVNBAR, self.selectionModelAmbCardNVNBAR)
         # self.setModels(self.tblAmbCardNVNBSGVB, self.modelAmbCardNVNBSGVB, self.selectionModelAmbCardNVNBSGVB)
 
+        self.filteredModelElectronicMedicalDocument = CSortFilterProxyTableModel(self, self.modelAmbCardEMD)
+        self.tblAmbCardEMD.setModel(self.filteredModelElectronicMedicalDocument)
+
         self.tblAmbCardStatusActions.createPopupMenu([self.actAmbCardActionTypeGroupId, self.actAmbCardCopyAction, self.actAmbCardOpenActionELMK])
         self.tblAmbCardDiagnosticActions.createPopupMenu([self.actAmbCardActionTypeGroupId, self.actAmbCardCopyAction])
         self.tblAmbCardCureActions.createPopupMenu([self.actAmbCardActionTypeGroupId, self.actAmbCardCopyAction])
         self.tblAmbCardMiscActions.createPopupMenu([self.actAmbCardActionTypeGroupId, self.actAmbCardCopyAction])
         self.tblAmbCardSurveyActions.createPopupMenu([self.actAmbCardActionTypeGroupId, self.actAmbCardCopyAction])
         # self.tblAmbCardKBiRActions.createPopupMenu([self.actAmbCardActionTypeGroupId, ])
+        self.tblAmbCardEMD.createPopupMenu([self.actEMDSaveDocument, self.actEMDOpenDocument])
 
         self.cmbAmbCardDiagnosticsPurpose.setTable('rbEventTypePurpose', True)
         self.cmbAmbCardDiagnosticsSpeciality.setTable('rbSpeciality', True)
@@ -339,20 +358,13 @@ class CAmbCardMixin(CConstructHelperMixin):
         self.cmbAmbCardMiscGroup.setClass(3)
         self.cmbAmbCardSurveyGroup.setClass(None)
         self.cmbAmbCardSurveyGroup.setServiceType(CActionServiceType.survey)
-        
-        # # словарь для создания пунктов меню для btnActionPrint
-        # self.action_menu_dict = {
-        #     'Events': [self.actAmbCardPrintEvents, self.actAmbCardPrintCaseHistory],
-        #     'Actions': [self.actAmbCardPrintAction, self.actAmbCardPrintActions, self.actAmbCardPrintActionsHistory],
-        #     'Visits': [self.actAmbCardPrintVisits, self.actAmbCardPrintVisitsHistory]
-        # }
 
         self.tabAmbCardContent.setCurrentIndex(0)
 
         self.cmbAmbCardVisitSpeciality.setTable('rbSpeciality')
         self.cmbAmbCardVisitScene.setTable('rbScene')
         self.cmbAmbCardVisitEventType.setTable('EventType')
-        self.cmbAmbCardVisitService.setTable('rbService')
+        # self.cmbAmbCardVisitService.setTable('rbService')
         self.cmbAmbCardFilesEventType.setTable('EventType')
         self.cmbAmbCardFilesEventType.setValue(None)
         # self.cmbAmbCardFilesActionTypeGroup.setTable('ActionTypeGroup')
@@ -373,6 +385,18 @@ class CAmbCardMixin(CConstructHelperMixin):
         self.connect(self.tblAmbCardSurveyActions.horizontalHeader(), SIGNAL('sectionClicked(int)'), self._setActionsOrderByColumn)
         self.connect(self.btnAmbCard, SIGNAL('clicked()'), self.on_btnAmbCardClicked)
 
+        self.btnEMDRequest.clicked.connect(self.EMDRequest)
+        self.actEMDSaveDocument.triggered.connect(self.EMDSaveDocument)
+        self.actEMDOpenDocument.triggered.connect(self.EMDOpenDocument)
+
+        self.edtEmdTypeNameFilter.textChanged.connect(self.setEmdTypeFilter)
+        self.edtEmdMONameFilter.textChanged.connect(self.setMONameFilter)
+        self.edtEmdCreateStartDate.editTextChanged.connect(self.setEmdCreateDateFilter)
+        self.edtEmdCreateEndDate.editTextChanged.connect(self.setEmdCreateDateFilter)
+        self.edtEmdRegStartDate.editTextChanged.connect(self.setEmdRegDateFilter)
+        self.edtEmdRegEndDate.editTextChanged.connect(self.setEmdRegDateFilter)
+        self.edtEmdRemdIdent.textChanged.connect(self.setEmdRemdIdent)
+
         self.tblAmbCardStatusActions.enableColsHide()
         self.tblAmbCardDiagnosticActions.enableColsHide()
         self.tblAmbCardCureActions.enableColsHide()
@@ -386,6 +410,7 @@ class CAmbCardMixin(CConstructHelperMixin):
         self.tblAmbCardSurveyActions.enableColsHide()
         self.tblAmbCardSurveyActions.enableColsMove()
         self.tblAmbCardAttachedFiles.setFlags(CAttachFilesTableFlag.canRead)
+        self.tblAmbCardEMD.enableColsHide()
 
         self.tblAmbCardMonitoring.enableColsHide()
         self.tblAmbCardMonitoring.enableColsMove()
@@ -448,6 +473,191 @@ class CAmbCardMixin(CConstructHelperMixin):
         self.tblAmbCardSurveyActionProperties.setSortingEnabled(True)
         self.tblAmbCardVisits.setSortingEnabled(True)
         # self.tblAmbCardKBiRActions.setSortingEnabled(True)
+
+        self.on_btnResetEmdFilter_clicked()
+        self.edtEMDBegDate.setDate(QDate().currentDate().addYears(-1))
+
+    @pyqtSignature('')
+    def on_btnResetEmdFilter_clicked(self):
+        self.filteredModelElectronicMedicalDocument.clearFilters()
+        self.edtEmdCreateStartDate.setDate(QDate().currentDate().addYears(-1))
+        self.edtEmdCreateEndDate.setDate(QDate().currentDate())
+        self.edtEmdRegStartDate.setDate(QDate().currentDate().addYears(-1))
+        self.edtEmdRegEndDate.setDate(QDate().currentDate())
+        self.edtEmdMONameFilter.setText(u'')
+        self.edtEmdTypeNameFilter.setText(u'')
+        self.edtEmdRemdIdent.setText(u'')
+
+
+    # @pyqtSignature('')
+    def EMDSaveDocument(self):
+        row = self.tblAmbCardEMD.currentIndex().row()
+        itemRecord = self.tblAmbCardEMD.model().model()._items[row]
+        idSource = forceInt(itemRecord.value('sourceEMD_id'))
+        medDocumentType = forceInt(itemRecord.value('typeEMD_id'))
+        emdTypeName = forceString(itemRecord.value('typeEMDName'))
+
+        try:
+            path = self.serviceUrl + 'documents/{0}/{1}'.format(medDocumentType, idSource)
+            result = requests.get(path)
+
+            if result.status_code == 200 and result.content:
+                # сначала пишем во временный файл
+                QtGui.qApp.log('registrate electronic medical document in file',
+                               u'Создаем файл %s для пациента id=%i' % (emdTypeName, self._clientId))
+
+                fileString = result.content
+                if fileString:
+                    if '(CDA' in emdTypeName:
+                        tail = u'.xml'
+                    elif '(PDF' in emdTypeName:
+                        tail = u'.pdf'
+                    else:
+                        raise Exception(u'Неизвестный тип файла')
+
+                    tempDir = QDir()
+                    tempDirPath = forceString(tempDir.tempPath())
+                    try:
+                        os.mkdir(os.path.join(tempDirPath, 'clientRelatedDocs'))
+                    except Exception, e:
+                        pass
+                    dirPath = os.path.join(tempDirPath, 'clientRelatedDocs')
+                    emdTypeNameEscaped = self.escapeSymbols(emdTypeName)
+                    emdTypeNameEscaped = emdTypeNameEscaped if len(emdTypeNameEscaped) < 100 else emdTypeNameEscaped[
+                                                                                                  :100]
+
+                    fileName = emdTypeNameEscaped + u'-' + str(idSource) + tail
+                    filePath = os.path.join(dirPath, fileName)
+                    newFile = open(filePath, "wb")
+                    newFile.write(fileString)
+                    newFile.close()
+
+                    # и загружаем временный файл в хранилище
+                    webdav = CWebDAVInterface()
+                    webdav.setWebDAVUrl(QtGui.qApp.getWebDAVUrl())
+                    tmpDavFile = webdav.uploadFile(filePath)
+                    webdav.saveFile(tmpDavFile)
+
+                    # и запишем данные в бд
+                    davPath = tmpDavFile.getPath()
+                    itemRecord.setValue('path', toVariant(davPath))
+                    itemRecord.setValue('saved', toVariant(True))
+                    db = QtGui.qApp.db
+                    table = db.table('Client_ElectronicMedicalDocument')
+                    db.insertRecord(table, itemRecord)
+                    QtGui.QMessageBox.warning(self,
+                                              u'Успех',
+                                              u'Файл успешно сохранен!',
+                                              QtGui.QMessageBox.Ok,
+                                              QtGui.QMessageBox.Ok)
+            else:
+                if result and 'Description' in result:
+                    raise Exception(result['Description'])
+                else:
+                    raise Exception(u'Неожидаемые данные')
+        except Exception, e:
+            QtGui.QMessageBox.critical(self,
+                                       u'Ошибка получения файла',
+                                       exceptionToUnicode(e),
+                                       QtGui.QMessageBox.Ok,
+                                       QtGui.QMessageBox.Ok)
+
+    # @pyqtSignature('')
+    def EMDOpenDocument(self):
+        row = self.tblAmbCardEMD.currentIndex().row()
+        itemRecord = self.tblAmbCardEMD.model().getRecordByRow(row)
+        idSource = forceString(itemRecord.value('sourceEMD_id'))
+        medDocumentType = forceInt(itemRecord.value('typeEMD_id'))
+        filePath = forceString(itemRecord.value('path'))
+
+        if not filePath:
+            path = self.serviceUrl + 'documents/{0}/{1}'.format(medDocumentType, idSource)
+            url = unicode(path)
+            QtGui.QDesktopServices.openUrl(QUrl.fromEncoded(url))
+        else:
+            interface = QtGui.qApp.webDAVInterface
+            url = interface.client._geturl(posixpath.join(filePath))
+            QtGui.QDesktopServices.openUrl(QUrl(url))
+
+    def formatDate(self, val):
+        return str(val.toString(Qt.ISODate))
+
+    def EMDRequest(self):
+        db = QtGui.qApp.db
+        begDate = self.formatDate(self.edtEMDBegDate.date())
+        endDate = self.formatDate(self.edtEMDEndDate.date().addDays(1))
+        clientId = self._clientId
+        lpu_guid = forceString(db.translate('Organisation', 'id', QtGui.qApp.currentOrgId(), 'usishCode'))
+        if self.serviceUrl :
+            self.serviceUrl  = self.serviceUrl .replace('\\\\', '//')
+            self.serviceUrl  = urlparse.urljoin(self.serviceUrl , '/api/local/services/ExtendedMSE/')
+
+        QtGui.qApp.setWaitCursor()
+        try:
+            params = {
+                "patientID": clientId,
+                "lpuID": lpu_guid,
+                "startDateRange": begDate,
+                "endDateRange": endDate
+            }
+            data = None
+            try:
+                response = requests.post(self.serviceUrl + 'documents', json=params)
+                jsonData = response.json()
+                if response.status_code == 200:
+                    if forceBool(jsonData['Data']):
+                        message = forceString(jsonData['Description'])
+                        data = jsonData['Data']
+                    else:
+                        message = forceString(jsonData['Description'])
+                        QtGui.QMessageBox().information(self, u'Информация', message, QtGui.QMessageBox.Close)
+                        return
+                elif response.status_code >= 400:
+                    message = forceString(jsonData['detail'])
+                    QtGui.QMessageBox.critical(self, u'Ошибка', u'Произошла ошибка:\n' + message,
+                                                 QtGui.QMessageBox.Close)
+                    return
+                else:
+                    return
+            except Exception, e:
+                QtGui.QMessageBox.critical(self, u'Ошибка', u'Произошла ошибка:\n' + exceptionToUnicode(e), QtGui.QMessageBox.Close)
+                return
+
+            tableElectronicMedicalDocument = db.table('Client_ElectronicMedicalDocument')
+            for elem in data:
+                if elem['RegId'] in self.tblAmbCardEMD.model().model().regIdList:
+                    continue
+                record = tableElectronicMedicalDocument.newRecord()
+                record.setValue('createPerson_id', toVariant(QtGui.qApp.userId))
+                record.setValue('createDatetime', toVariant(QDateTime.currentDateTime()))
+                record.setValue('modifyPerson_id', toVariant(QtGui.qApp.userId))
+                record.setValue('modifyDatetime', toVariant(QDateTime.currentDateTime()))
+                record.setValue('master_id', toVariant(clientId))
+                record.setValue('createDateEMD', toVariant(convertEmdDateStringToDateTime(elem['CreationDate'])))
+                record.setValue('orgEMD_id', toVariant(elem['Organization']))
+                record.setValue('orgEMDName', toVariant(elem['OrganizationName']))
+                record.setValue('typeEMD_id', toVariant(elem['MedDocumentType']))
+                record.setValue('typeEMDName', toVariant(elem['MedDocumentTypeName']))
+                record.setValue('sourceEMD_id', toVariant(elem['IdSource']))
+                record.setValue('regDate', toVariant(convertEmdDateStringToDateTime(elem['RegDate'])))
+                record.setValue('reg_id', toVariant(elem['RegId']))
+                self.tblAmbCardEMD.model().model()._items.append(record)
+                self.tblAmbCardEMD.model().model().regIdList.append(elem['RegId'])
+            self.tblAmbCardEMD.model().model().reset()
+            QtGui.qApp.restoreOverrideCursor()
+            QtGui.QMessageBox.warning(self,
+                                      u'Успех',
+                                      u'Данные об ЭМД получены!',
+                                      QtGui.QMessageBox.Ok,
+                                      QtGui.QMessageBox.Ok)
+        except Exception as e:
+            QtGui.QMessageBox.critical(self,
+                                       u'Ошибка регистрации направления',
+                                       exceptionToUnicode(e),
+                                       QtGui.QMessageBox.Ok,
+                                       QtGui.QMessageBox.Ok)
+        finally:
+            QtGui.qApp.restoreOverrideCursor()
 
 
     def initKBiR(self):
@@ -554,28 +764,22 @@ class CAmbCardMixin(CConstructHelperMixin):
     def resetWidgets(self):
         # self.ambCardContentTabEnabled()
         self.getComboBoxesFilterParamsByClient(self._clientId)
-        self.on_cmdAmbCardDiagnosticsButtonBox_reset()
-        self.on_cmdAmbCardStatusButtonBox_reset()
-        self.on_cmdAmbCardDiagnosticButtonBox_reset()
-        self.on_cmdAmbCardCureButtonBox_reset()
-        self.on_cmdAmbCardMiscButtonBox_reset()
-        self.on_cmdAmbCardVisitButtonBox_reset()
-        self.on_cmdAmbCardSurveyButtonBox_reset()
-        if self.__ambCardKBiRIsInitialised:
-            self.on_cmdAmbCardKBiRButtonBox_reset()
-
-        self.on_cmdAmbCardDiagnosticsButtonBox_apply()
-        self.on_cmdAmbCardStatusButtonBox_apply()
-        self.on_cmdAmbCardDiagnosticButtonBox_apply()
-        self.on_cmdAmbCardCureButtonBox_apply()
-        self.on_cmdAmbCardMiscButtonBox_apply()
-        self.on_cmdAmbCardSurveyButtonBox_apply()
-        self.on_cmdAmbCardFilesButtonBox_apply()
-        if self.__ambCardKBiRIsInitialised:
-            self.on_cmdAmbCardKBiRButtonBox_apply()
+        self.modelAmbCardDiagnostics.setIdList([])
+        self.modelAmbCardStatusActions.setIdList([])
+        self.modelAmbCardDiagnosticActions.setIdList([])
+        self.modelAmbCardCureActions.setIdList([])
+        self.modelAmbCardMiscActions.setIdList([])
+        self.modelAmbCardVisits.setIdList([])
+        self.modelAmbCardFiles.setItems([])
+        self.modelAmbCardEMD.setItems([])
+        self.modelAmbCardSurveyActions.setIdList([])
+        if self.tblAmbCardKBiRActions.model():
+            if len(self.tblAmbCardKBiRActions.model().idList()) == 0:
+                self.tblAmbCardKBiRActions.model().setIdList([])
 
         self.__ambCardVisitIsInitialised = False
         self.__ambCardFilesIsInitialised = False
+        self.__ambCardEMDIsInitialised = False
         self.ambCardMonitoringIsInitialised = False
         self.__ambCardDiagnosticsFilter = {}
         self.__ambCardVisitsFilter = {}
@@ -2861,6 +3065,46 @@ class CAmbCardMixin(CConstructHelperMixin):
                                    u'Action': 3,
                                    u'ProphylaxisPlanning': 4, }
             db = QtGui.qApp.db
+
+            item_record_value = [forceRef(i._record.value('master_id')) for i in fileItems]
+
+            def mapEvent(listId):
+                db = QtGui.qApp.db
+                tableE = db.table(u'Event')
+                _mapEvent = {}
+
+                condE = [
+                    tableE['id'].inlist(listId),
+                    tableE['deleted'].eq(0),
+                ]
+                eventRecord = db.getRecordList(tableE, 'id, eventType_id, externalId', condE)
+                for record in eventRecord:
+                    _mapEvent[forceRef(record.value('id'))] = record
+
+                return _mapEvent
+
+            def mapAction(listId):
+                db = QtGui.qApp.db
+                _mapAction = {}
+
+
+                tableA = db.table(u'Action')
+                tableAT = db.table('ActionType')
+                cols = [
+                    tableA['id'],
+                    tableA['actionType_id'],
+                    tableAT['group_id'],
+                ]
+                query = tableA.leftJoin(tableAT, tableAT['id'].eq(tableA['actionType_id']))
+                actionRecord = db.getRecordList(query, cols, [tableA['id'].inlist(listId)])
+                for record in actionRecord:
+                    _mapAction[forceRef(record.value('id'))] = record
+
+                return _mapAction
+
+            _mapEvent = mapEvent(item_record_value)
+            _mapAction = mapAction(item_record_value)
+            
             for item in fileItems:
                 docTableName = forceString(item._record.value('objectTableName'))
                 if docTableName == u'Event':
@@ -2871,7 +3115,9 @@ class CAmbCardMixin(CConstructHelperMixin):
                         tableE['id'].eq(eventId),
                         tableE['deleted'].eq(0),
                     ]
-                    eventRecord = db.getRecordEx(tableE, 'eventType_id, externalId', condE)
+                    eventRecord = _mapEvent.get(eventId, None)
+                    if not eventRecord:
+                        eventRecord = db.getRecordEx(tableE, 'eventType_id, externalId', condE)
                     eventTypeId = forceRef(eventRecord.value('eventType_id'))
                     externalId = forceString(eventRecord.value('externalId'))
                     if eventTypeId:
@@ -2887,7 +3133,9 @@ class CAmbCardMixin(CConstructHelperMixin):
                         tableAT['group_id'],
                     ]
                     query = tableA.leftJoin(tableAT, tableAT['id'].eq(tableA['actionType_id']))
-                    actionRecord = db.getRecordEx(query, cols, [tableA['id'].eq(actionId)])
+                    actionRecord = _mapAction.get(actionId, None)
+                    if not actionRecord:
+                        actionRecord = db.getRecordEx(query, cols, [tableA['id'].eq(actionId)])
                     actionTypeId = forceRef(actionRecord.value('actionType_id'))
                     actionTypeGroupId = forceRef(actionRecord.value('group_id'))
                     if actionTypeId:
@@ -3117,6 +3365,135 @@ class CAmbCardMixin(CConstructHelperMixin):
             if self.cmbAmbCardFilesExternalId.currentIndex() and self.cmbAmbCardFilesExternalId.isEnabled():
                 filter['externalId'] = forceString(self.cmbAmbCardFilesExternalId.currentText())
         self.modelAmbCardFiles.loadItems(self._clientId, filter)
+
+    def on_cmdAmbCardEMDButtonBox_clicked(self, button):
+        buttonCode = self.cmdAmbCardEMDButtonBox.standardButton(button)
+        if buttonCode == QtGui.QDialogButtonBox.Reset:
+            self.on_cmdAmbCardEMDButtonBox_reset()
+
+    def on_cmdAmbCardEMDButtonBox_reset(self):
+        self.filteredModelElectronicMedicalDocument.clearFilters()
+        self.edtEmdCreateStartDate.setDate(QDate().currentDate().addYears(-1))
+        self.edtEmdCreateEndDate.setDate(QDate().currentDate())
+        self.edtEmdRegStartDate.setDate(QDate().currentDate().addYears(-1))
+        self.edtEmdRegEndDate.setDate(QDate().currentDate())
+        self.edtEmdMONameFilter.setText(u'')
+        self.edtEmdTypeNameFilter.setText(u'')
+        self.edtEmdRemdIdent.setText(u'')
+
+    def setEmdTypeFilter(self):
+        # TODO это кошмарный костыль, в некоторых случаях настройка сбрасывается, принято решение не ковыряться в кишках qt
+        # проверить функционал после перехода на qt5, возможно баг qt4
+        table = self.tblAmbCardEMD
+        header = table.horizontalHeader()
+        hiddenSections = []
+
+        textEMDType = self.edtEmdTypeNameFilter.text()
+        if textEMDType:
+            self.filteredModelElectronicMedicalDocument.setFilter('typeEMDName', textEMDType,
+                                                                  CSortFilterProxyTableModel.MatchContains)
+        else:
+            self.filteredModelElectronicMedicalDocument.removeFilter('typeEMDName')
+
+        for i in hiddenSections:
+            header.hideSection(i)
+
+    def setMONameFilter(self):
+        table = self.tblAmbCardEMD
+        header = table.horizontalHeader()
+        hiddenSections = []
+        for i, col in enumerate(table.model().cols()):
+            if header.isSectionHidden(i):
+                hiddenSections.append(i)
+
+        textMOName = self.edtEmdMONameFilter.text()
+        if textMOName:
+            self.filteredModelElectronicMedicalDocument.setFilter('orgEMDName', textMOName,
+                                                                  CSortFilterProxyTableModel.MatchContains)
+        else:
+            self.filteredModelElectronicMedicalDocument.removeFilter('orgEMDName')
+
+        for i in hiddenSections:
+            header.hideSection(i)
+
+    def setEmdRegDateFilter(self):
+        table = self.tblAmbCardEMD
+        header = table.horizontalHeader()
+        hiddenSections = []
+        for i, col in enumerate(table.model().cols()):
+            if header.isSectionHidden(i):
+                hiddenSections.append(i)
+
+        emdRegStartDate = self.edtEmdRegStartDate.date()
+        emdRegEndDate = self.edtEmdRegEndDate.date()
+        if emdRegStartDate or emdRegEndDate:
+            self.filteredModelElectronicMedicalDocument.setFilter('regDate', (emdRegStartDate, emdRegEndDate),
+                                                                  CSortFilterProxyTableModel.MatchBetween)
+        else:
+            self.filteredModelElectronicMedicalDocument.removeFilter('regDate')
+
+        for i in hiddenSections:
+            header.hideSection(i)
+
+    def setEmdCreateDateFilter(self):
+        table = self.tblAmbCardEMD
+        header = table.horizontalHeader()
+        hiddenSections = []
+        for i, col in enumerate(table.model().cols()):
+            if header.isSectionHidden(i):
+                hiddenSections.append(i)
+
+        emdCreateStartDate = self.edtEmdCreateStartDate.date()
+        emdCreateEndDate = self.edtEmdCreateEndDate.date()
+        if emdCreateStartDate or emdCreateEndDate:
+            self.filteredModelElectronicMedicalDocument.setFilter('createDateEMD',
+                                                                  (emdCreateStartDate, emdCreateEndDate),
+                                                                  CSortFilterProxyTableModel.MatchBetween)
+        else:
+            self.filteredModelElectronicMedicalDocument.removeFilter('createDateEMD')
+
+        for i in hiddenSections:
+            header.hideSection(i)
+
+    def setEmdRemdIdent(self):
+        table = self.tblAmbCardEMD
+        header = table.horizontalHeader()
+        hiddenSections = []
+        for i, col in enumerate(table.model().cols()):
+            if header.isSectionHidden(i):
+                hiddenSections.append(i)
+
+        emdRemdIdent = self.edtEmdRemdIdent.text()
+        if emdRemdIdent:
+            self.filteredModelElectronicMedicalDocument.setFilter('reg_id', emdRemdIdent,
+                                                                  CSortFilterProxyTableModel.MatchContains)
+        else:
+            self.filteredModelElectronicMedicalDocument.removeFilter('reg_id')
+
+        for i in hiddenSections:
+            header.hideSection(i)
+
+    def _downloadCdaTemplateStyleFromWebDav(self, dirPath):
+        filePath = os.path.join(dirPath, 'cdatemplate.style')
+        if not os.path.isfile(filePath):
+            # загружаем, если файла нет
+            client = CWebDAVClient(QtGui.qApp.getWebDAVUrl())
+            url = '/tmp/mseResult/cdatemplate.style'
+            client.downloadFile(url, filePath)
+        return filePath
+
+
+    def escapeSymbols(self, s):
+        return unicode(s).replace('<', '_').replace('>', '_').replace('"', '_').replace('\'', '_').replace('/',
+                                                                                                           '_').replace(
+            '\\', '_').replace(':', '_')
+
+    def on_tblAmbCardEMD_popupMenuAboutToShow(self):
+        self.actEMDSaveDocument.setEnabled(True)
+        row = self.tblAmbCardEMD.currentIndex().row()
+        isDocSaved = forceBool(self.tblAmbCardEMD.model().getRecordByRow(row).value('saved'))
+        if isDocSaved:
+            self.actEMDSaveDocument.setEnabled(False)
 
 
     @pyqtSlot(int)
@@ -3503,11 +3880,15 @@ class CAmbCardMixin(CConstructHelperMixin):
 
         self.btnAmbCardPrint.setMenu(menu)
         self.btnAmbCardGraph.setVisible(index == self.tabAmbCardContent.indexOf(self.tabAmbCardSurvey))
-        if index == self.tabAmbCardContent.indexOf(self.tabAmbCardVisit):
+        if index == self.tabAmbCardContent.indexOf(self.tabAmbCardVisit):  # Визиты
+            if len(self.modelAmbCardVisits.idList()) == 0:
+                self.on_cmdAmbCardVisitButtonBox_reset()
             if not self.__ambCardVisitIsInitialised:
                 self.on_cmdAmbCardVisitButtonBox_apply()
                 self.__ambCardVisitIsInitialised = True
-        elif index == self.tabAmbCardContent.indexOf(self.tabAttachedFiles):
+        elif index == self.tabAmbCardContent.indexOf(self.tabAttachedFiles):  # Файлы
+            if len(self.modelAmbCardFiles.items) == 0:
+                self.on_cmdAmbCardFilesButtonBox_apply()
             if self._clientId != self._ambCardFilesUserId:
                 self.__ambCardFilesIsInitialised = False
                 self._ambCardFilesUserId = self._clientId
@@ -3517,21 +3898,56 @@ class CAmbCardMixin(CConstructHelperMixin):
             if not self.__ambCardFilesIsInitialised:
                 self.updateAmbCardFiles({'docTableName': u'All'})
                 self.__ambCardFilesIsInitialised = True
-        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardMonitoring):
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardDiagnostics):  # Диагнозы
+            if len(self.modelAmbCardDiagnostics.idList()) == 0:
+                self.on_cmdAmbCardDiagnosticsButtonBox_reset()
+                self.on_cmdAmbCardDiagnosticsButtonBox_apply()
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardSurvey):  # Опрос
+            if len(self.modelAmbCardSurveyActions.idList()) == 0:
+                self.on_cmdAmbCardSurveyButtonBox_reset()
+                self.on_cmdAmbCardSurveyButtonBox_apply()
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardMonitoring):  # Монитор
             self.updateAmbCardMonitoring(self.currentClientId())
-        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardStatus):
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardStatus):  # Статус
+            if len(self.modelAmbCardStatusActions.idList()) == 0:
+                self.on_cmdAmbCardStatusButtonBox_reset()
+                self.on_cmdAmbCardStatusButtonBox_apply()
             self.updateAmbCardPrintActionAction(self.tblAmbCardStatusActions.currentIndex())
-        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardDiagnostic):
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardDiagnostic):  # Диагностика
+            if len(self.modelAmbCardDiagnosticActions.idList()) == 0:
+                self.on_cmdAmbCardDiagnosticButtonBox_reset()
+                self.on_cmdAmbCardDiagnosticButtonBox_apply()
             self.updateAmbCardPrintActionAction(self.tblAmbCardDiagnosticActions.currentIndex())
-        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardCure):
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardCure):  # Лечение
+            if len(self.modelAmbCardCureActions.idList()) == 0:
+                self.on_cmdAmbCardCureButtonBox_reset()
+                self.on_cmdAmbCardCureButtonBox_apply()
             self.updateAmbCardPrintActionAction(self.tblAmbCardCureActions.currentIndex())
-        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardMisc):
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardMisc):  # Мероприятия
+            if len(self.modelAmbCardMiscActions.idList()) == 0:
+                self.on_cmdAmbCardMiscButtonBox_reset()
+                self.on_cmdAmbCardMiscButtonBox_apply()
             self.updateAmbCardPrintActionAction(self.tblAmbCardMiscActions.currentIndex())
-        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardKBiR):
+        elif index == self.tabAmbCardContent.indexOf(self.tabEMD): # ЭМД
+            if not self.__ambCardEMDIsInitialised:
+                self.filteredModelElectronicMedicalDocument.model().loadItems(self._clientId)
+                self.__ambCardEMDIsInitialised = True
+        elif index == self.tabAmbCardContent.indexOf(self.tabAmbCardKBiR):  # Карты беременной и родильницы
+            if self.tblAmbCardKBiRActions.model():
+                if len(self.tblAmbCardKBiRActions.model().idList()) == 0:
+                    if self.__ambCardKBiRIsInitialised:
+                        self.on_cmdAmbCardKBiRButtonBox_reset()
+                    if self.__ambCardKBiRIsInitialised:
+                        self.on_cmdAmbCardKBiRButtonBox_apply()
+            elif self.tblAmbCardKBiRActions.model() is None:
+                if self.__ambCardKBiRIsInitialised:
+                    self.on_cmdAmbCardKBiRButtonBox_reset()
+                if self.__ambCardKBiRIsInitialised:
+                    self.on_cmdAmbCardKBiRButtonBox_apply()
             if not self.__ambCardKBiRIsInitialised:
                 self.initKBiR()
                 self.on_cmdAmbCardKBiRButtonBox_apply()
-        self.actAmbCardPrintActions.setVisible(index in (1, 2, 3, 4, 8))
+        self.actAmbCardPrintActions.setVisible(index in (1, 2, 3, 4, 11))
 
     def updateAmbCardMonitoring(self, clientId):
         if not self.ambCardMonitoringIsInitialised and clientId:
@@ -3729,13 +4145,20 @@ class CAmbCardMixin(CConstructHelperMixin):
     def on_actAmbCardPrintActions_triggered(self):
         index = self.tabAmbCardContent.currentIndex()
         if index:
-            table, title = [ (self.tblAmbCardStatusActions,      u'статус'),
-                             (self.tblAmbCardDiagnosticActions,  u'диагностика'),
-                             (self.tblAmbCardCureActions,        u'лечение'),
-                             (self.tblAmbCardMiscActions,        u'прочие мероприятия'),
-                             (None,                              u'ЭМД'),
-                             (self.tblAmbCardKBiRActions,        u'Карты беременной и роженицы')
-                           ][index-1]
+            table, title = (
+                (None,                              u'диагнозы'),
+                (self.tblAmbCardStatusActions,      u'статус'),
+                (self.tblAmbCardDiagnosticActions,  u'диагностика'),
+                (self.tblAmbCardCureActions,        u'лечение'),
+                (self.tblAmbCardMiscActions,        u'прочие мероприятия'),
+                (None,                              u'ЭЭД'),
+                (None,                              u'визиты'),
+                (None,                              u'файлы'),
+                (None,                              u'ЭМД'),
+                (self.tblAmbCardSurveyActions,      u'опрос'),
+                (None,                              u'мониторинг'),
+                (self.tblAmbCardKBiRActions,        u'Карты беременной и роженицы')
+            )[index]
             table.setReportHeader(u'Список мероприятий (%s) пациента' % title)
             table.setReportDescription(getClientBanner(self.currentClientId()))
             table.printContent()
@@ -4458,3 +4881,100 @@ class CAmbCardFilterProxyActionPropertiesTableView(CActionPropertiesTableView):
 class CAmbCardSortFilterProxyTableModel(CSortFilterProxyTableModel):
     def sort(self, column, order=Qt.AscendingOrder):
         pass
+
+class CElectronicMedicalDocumentModel(CInDocTableModel):
+    def __init__(self, parent):
+        CInDocTableModel.__init__(self, 'Client_ElectronicMedicalDocument', 'id', 'master_id', parent)
+        self.addCol(CBoolInDocTableCol( u'Сохранено', 'saved', 5), QVariant.Bool).setReadOnly()
+        self.addCol(CDateTimeInDocTableCol(u'Дата формирования ЭМД', 'createDateEMD', 15, canBeEmpty=True)).setReadOnly()
+        self.addCol(CInDocTableCol(u'МО, передавшая ЭМД', 'orgEMD_id', 15)).setReadOnly()
+        self.addCol(CInDocTableCol(u'Наименование МО, передавшей ЭМД', 'orgEMDName', 15)).setReadOnly()
+        self.addCol(CInDocTableCol(u'Тип ЭМД', 'typeEMD_id', 15)).setReadOnly()
+        self.addCol(CInDocTableCol(u'Название типа ЭМД', 'typeEMDName', 15)).setReadOnly()
+        self.addCol(CInDocTableCol(u'ЭМД в источнике', 'sourceEMD_id', 15)).setReadOnly()
+        self.addCol(CDateTimeInDocTableCol(u'Дата регистрации ЭМД в РЭМД', 'regDate', 15, canBeEmpty=True)).setReadOnly()
+        self.addCol(CInDocTableCol(u'Идентификатор ЭМД в РЭМД', 'reg_id', 15)).setReadOnly()
+        self.addHiddenCol('path')
+        self.readOnly = False
+        self.setEnableAppendLine(False)
+        self.regIdList = []
+
+    def idList(self):
+        return self.itemIdList()
+
+    def setReadOnly(self, value=True):
+        self.readOnly = value
+
+    def getEmptyRecord(self):
+        result = CInDocTableModel.getEmptyRecord(self)
+        result.append(QtSql.QSqlField('include', QVariant.Bool))
+        return result
+
+
+    def flags(self, index):
+        if self.readOnly:
+            return Qt.ItemIsSelectable | Qt.ItemIsEnabled
+        if index.column() != 0:
+            return Qt.ItemIsSelectable | Qt.ItemIsEnabled
+        return CInDocTableModel.flags(self, index)
+
+
+    def getCheckedItems(self):
+        checkedItems = []
+        for item in self._items:
+            if forceBool(item.value('saved')):
+                checkedItems.append(item)
+        return checkedItems
+
+
+    def loadItems(self, masterId, showAllItems=False):
+        db = QtGui.qApp.db
+        cols = []
+        self.regIdList = []
+        for col in self._cols:
+            if not col.external():
+                cols.append(col.fieldName())
+        cols.append(self._idFieldName)
+        cols.append(self._masterIdFieldName)
+        if self._idxFieldName:
+            cols.append(self._idxFieldName)
+        for col in self._hiddenCols:
+            cols.append(col)
+        table = self._table
+        filter = [table[self._masterIdFieldName].eq(masterId)]
+        if self._filter:
+            filter.append(self._filter)
+        if table.hasField('deleted'):
+            filter.append(table['deleted'].eq(0))
+        if self._idxFieldName:
+            order = [self._idxFieldName, self._idFieldName]
+        else:
+            order = [self._idFieldName]
+        self._items = db.getRecordList(table, cols, filter, order)
+        for item in self._items:
+            regId = forceString(item.value('reg_id'))
+            self.regIdList.append(regId)
+        self.reset()
+
+
+    def saveItems(self, masterId):
+        if self._items is not None:
+            db = QtGui.qApp.db
+            table = self._table
+            masterId = toVariant(masterId)
+            masterIdFieldName = self._masterIdFieldName
+            idFieldName = self._idFieldName
+            idList = []
+            for idx, record in enumerate(self._items):
+                if forceBool(record.value('saved')):
+                    record.setValue(masterIdFieldName, masterId)
+                    if self._idxFieldName:
+                        record.setValue(self._idxFieldName, toVariant(idx))
+                    if self._extColsPresent:
+                        outRecord = self.removeExtCols(record)
+                    else:
+                        outRecord = record
+                    id = db.insertOrUpdate(table, outRecord)
+                    record.setValue(idFieldName, toVariant(id))
+                    idList.append(id)
+                    self.saveDependence(idx, id)

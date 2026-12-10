@@ -80,7 +80,7 @@ class CActionPropertyTemplateEditor(CItemEditorBaseDialog, Ui_ActionPropertyTemp
         self.setupUi(self)
         self.setWindowTitleEx(u'Шаблон свойства')
 ###        self.cmbGroup.setTable('ActionPropertyTemplate')
-        self.cmbService.setTable('rbService')
+        # self.cmbService.setTable('rbService')
         self.setupDirtyCather()
 
 

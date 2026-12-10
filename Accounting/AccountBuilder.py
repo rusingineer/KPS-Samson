@@ -1751,10 +1751,13 @@ class CAccountBuilder(CMapActionTypeIdToServiceIdList):
                                         value = getIdentification('EventType', eventTypeId, 'AccTFOMS', raiseIfNonFound=False)
                                         self.mapEventTypeToTFOMSAccIdent[eventTypeId] = value if value is not None else ''
                                     if value in ['nipt']:
-                                        stmt = """SELECT NULL FROM ClientAttach 
-                                                  WHERE client_id = {0} AND LPU_id = {1} AND deleted = 0 
-                                                  AND begDate <= {2} AND (endDate is NULL OR endDate >= {2});
-                                        """.format(clientId, orgId, db.formatDate(eventEndDate))
+                                        stmt = """SELECT NULL FROM ClientAttach ca
+                                                    LEFT JOIN rbAttachType at ON ca.attachType_id = at.id
+                                                    LEFT JOIN rbFinance f ON at.finance_id = f.id
+                                                  WHERE client_id = {0} AND LPU_id = {1} AND ca.deleted = 0 
+                                                  AND ca.begDate <= {2} AND (ca.endDate is NULL OR ca.endDate >= {2})
+                                                  AND at.code IN ('1', '2') AND f.code = '2';
+                                        """.format(clientId, lpuId, db.formatDate(eventEndDate))
                                         query = db.query(stmt)
                                         if query.size() > 0:
                                             sum = 0
@@ -2125,12 +2128,12 @@ AND NOT EXISTS(SELECT NULL FROM ActionProperty ap2
                                 INNER JOIN rbService ON rbService.code = Event_CSG.CSGCode
                                 LEFT JOIN Action ON Action.eventCSG_id=Event_CSG.id AND Action.deleted=0
                                 LEFT JOIN Person ON Person.id = IFNULL(Action.person_id, Event.execPerson_id)
-                                LEFT JOIN rbMesSpecification ON rbMesSpecification.id = Event.mesSpecification_id
+                                LEFT JOIN rbMesSpecification ON rbMesSpecification.id = Event_CSG.csgSpecification_id
                                 left join Account_Item ON Account_Item.event_id = Event.id and Account_Item.eventCSG_id = Event_CSG.id
                                     and Account_Item.refuseType_id is not null and Account_Item.reexposeItem_id is null and Account_Item.deleted = 0''',
                                 '''Event.execDate, Event.cureMethod_id, Event.result_id, Event.eventType_id,
                                  Event.client_id, Event_CSG.CSGCode, Event_CSG.begDate, Event_CSG.endDate, Event_CSG.MKB, 
-                                 Person.tariffCategory_id, rbMesSpecification.level, Event.relative_id,
+                                 Person.tariffCategory_id, rbMesSpecification.code AS csgSpecCode, rbMesSpecification.level, Event.relative_id,
                                  rbService.id AS service_id, Event.id AS event_id, Account_Item.id as oldAccId, Event_CSG.krit, Person.orgStructure_id
                                  , IF(substr(Event_CSG.CSGCode, 4) = 'st02.001', 
                                  IF(EXISTS(SELECT 1 FROM Event_CSG ec WHERE ec.master_id = Event.id AND substr(ec.CSGCode, 4) IN ('st02.003', 'st02.004') 
@@ -2161,6 +2164,7 @@ AND NOT EXISTS(SELECT NULL FROM ActionProperty ap2
             csgKritId = forceRef(record.value('krit'))
             personOrgStructId = forceRef(record.value('orgStructure_id'))
             hasChildbirthCsg = forceString(record.value('hasChildbirthCsg'))
+            csgSpecCode     = forceString(record.value('csgSpecCode'))
 
             for tariff in tariffList:
                 if self.isTariffApplicable(tariff, eventId, cureMethodId, resultId, mesLevel, tariffCategoryId, csgEndDate):
@@ -2227,7 +2231,7 @@ AND NOT EXISTS(SELECT NULL FROM ActionProperty ap2
                                 if hasCancerHemaBloodProfile(eventId):
                                     coeff += childGemOnkoCoef
                                     usedCoeffDict['sl002'] = childGemOnkoCoef
-                                elif not (hasKSLPDetiCancelation(eventId) > 0):
+                                elif csgSpecCode != 'kslp_deti':
                                     coeff += childCoef
                                     usedCoeffDict['sl001'] = childCoef
 
@@ -2330,7 +2334,25 @@ AND NOT EXISTS(SELECT NULL FROM ActionProperty ap2
 
                         ishodOb = isInterruptedCase(eventId)
                         if ishodOb in ['108', '208']:
-                            interruptReason = '1'
+                            stmt = u"""SELECT
+                                          a.id
+                                        FROM Action a
+                                          INNER JOIN ActionType at ON a.actionType_id = at.id 
+                                            AND at.flatCode = 'ControlListOnko' 
+                                          LEFT JOIN ActionProperty ap ON a.id = ap.action_id AND ap.deleted = 0
+                                          LEFT JOIN ActionPropertyType apt ON ap.type_id = apt.id AND apt.deleted = 0
+                                          LEFT JOIN ActionProperty_String aps ON ap.id = aps.id
+                                        WHERE a.deleted = 0
+                                          AND a.event_id = {0}
+                                          AND DATE(a.endDate) = {1}
+                                          AND apt.name = 'Тип лечения'
+                                          AND aps.value IN ('Лекарственная противоопухолевая терапия', 'Химиолучевая терапия')
+                            """.format(eventId, db.formatDate(csgEndDate))
+                            query = db.query(stmt)
+                            if query.size():
+                                interruptReason = '7'
+                            else:
+                                interruptReason = '1'
                         elif ishodOb in ['104', '204']:
                             interruptReason = '2'
                         elif ishodOb in ['103', '203']:
@@ -3780,7 +3802,25 @@ where Action.deleted = 0
     interruptReason = None
     interruptCoeff = None
     if ishodOb in ['108', '208']:
-        interruptReason = '1'
+        stmt = u"""SELECT
+                      a.id
+                    FROM Action a
+                      INNER JOIN ActionType at ON a.actionType_id = at.id 
+                        AND at.flatCode = 'ControlListOnko' 
+                      LEFT JOIN ActionProperty ap ON a.id = ap.action_id AND ap.deleted = 0
+                      LEFT JOIN ActionPropertyType apt ON ap.type_id = apt.id AND apt.deleted = 0
+                      LEFT JOIN ActionProperty_String aps ON ap.id = aps.id
+                    WHERE a.deleted = 0
+                      AND a.event_id = {0}
+                      AND DATE(a.endDate) = {1}
+                      AND apt.name = 'Тип лечения'
+                      AND aps.value IN ('Лекарственная противоопухолевая терапия', 'Химиолучевая терапия')
+        """.format(eventId, db.formatDate(eventEndDate))
+        query = db.query(stmt)
+        if query.size():
+            interruptReason = '7'
+        else:
+            interruptReason = '1'
     elif ishodOb in ['104', '204']:
         interruptReason = '2'
     elif ishodOb in ['103', '203']:
@@ -4322,9 +4362,12 @@ def evalPriceActionsForKrasnodar(actionId, eventId, orgId, isInternalOrg, isTFOM
         # ТТ 4973 "Счета. Выставление антенатального скрининга НИПТ"
         if eventTypeIdentification in ['nipt']:
             stmt = """SELECT NULL FROM ClientAttach ca 
-                      WHERE ca.client_id = (SELECT client_id FROM Event WHERE id = {0}) AND LPU_id = {1} AND deleted = 0 
-                      AND begDate <= {2} AND (endDate is NULL OR endDate >= {2});
-            """.format(eventId, orgId, QtGui.qApp.db.formatDate(eventEndDate))
+                        LEFT JOIN rbAttachType at ON ca.attachType_id = at.id
+                        LEFT JOIN rbFinance f ON at.finance_id = f.id
+                      WHERE ca.client_id = (SELECT client_id FROM Event WHERE id = {0}) AND LPU_id = {1} AND ca.deleted = 0 
+                      AND ca.begDate <= {2} AND (ca.endDate is NULL OR ca.endDate >= {2})
+                      AND at.code IN ('1', '2') AND f.code = '2';
+            """.format(eventId, QtGui.qApp.currentOrgId(), QtGui.qApp.db.formatDate(eventEndDate))
             query = QtGui.qApp.db.query(stmt)
             if query.size() > 0:
                 summa = 0

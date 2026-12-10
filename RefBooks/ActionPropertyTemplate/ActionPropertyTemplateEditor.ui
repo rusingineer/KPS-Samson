@@ -139,7 +139,7 @@
     </widget>
    </item>
    <item row="8" column="1" colspan="7">
-    <widget class="CRBComboBox" name="cmbService"/>
+    <widget class="CRBServiceComboBox" name="cmbService"/>
    </item>
    <item row="0" column="0">
     <widget class="QLabel" name="lblCode">
@@ -389,9 +389,9 @@
  </widget>
  <customwidgets>
   <customwidget>
-   <class>CRBComboBox</class>
+   <class>CRBServiceComboBox</class>
    <extends>QComboBox</extends>
-   <header>library/crbcombobox.h</header>
+   <header>RefBooks/Service/RBServiceComboBox.h</header>
   </customwidget>
   <customwidget>
    <class>CActionPropertyTemplateComboBox</class>

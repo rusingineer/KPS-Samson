@@ -18,7 +18,7 @@ from PyQt4 import QtGui
 from PyQt4.QtCore import SIGNAL, Qt, pyqtSignature, QDateTime, QTimer, QVariant
 
 from library.DialogBase import CDialogBase
-from library.Utils import forceBool, forceRef, forceInt, toVariant, forceStringEx, addDotsEx, forceBool
+from library.Utils import forceBool, forceRef, forceInt, toVariant, forceStringEx, addDotsEx, forceBool, forceString
 from library.TableModel import CTableModel, CTextCol, CEnumCol, CDesignationCol, CRefBookCol, CDateCol
 from library.crbcombobox import CRBComboBox
 
@@ -78,6 +78,7 @@ class CRBActionTypeGroup(CDialogBase, Ui_RBActionTypeGroupList):
         self._enSnils = 0
         self._speciality = None
         self._access = None
+        self._orgStructure = None
         self._begDate = QDateTime()
         self._endDate = QDateTime()
         self._searchString = ''
@@ -100,6 +101,9 @@ class CRBActionTypeGroup(CDialogBase, Ui_RBActionTypeGroupList):
 
     def getTemplateSpeciality(self):
         return self._speciality
+
+    def getTemplateOrgStructure(self):
+        return self._orgStructure
 
     def getTemplateAccess(self):
         return self._access
@@ -217,6 +221,17 @@ class CRBActionTypeGroup(CDialogBase, Ui_RBActionTypeGroupList):
         self.cmbCreatePerson.blockSignals(False)
         self.modelActionTypeGroups.reloadData()
 
+
+    @pyqtSignature('int')
+    def on_cmbOrgStructure_currentIndexChanged(self, index):
+        self._owner = None
+        self._orgStructure = self.cmbOrgStructure.value()
+        self.cmbCreatePerson.blockSignals(True)
+        self.cmbCreatePerson.setValue(self._owner)
+        self.cmbCreatePerson.blockSignals(False)
+        self.modelActionTypeGroups.reloadData()
+        
+
     @pyqtSignature('int')
     def on_cmbAccess_currentIndexChanged(self, index):
         """Обработчик смены индекса в комбобоксе 'Доступ'"""
@@ -288,7 +303,8 @@ class CActionTypeGroupsModel(CTableModel):
         self.addColumn(CDesignationCol(u'Автор', ['createPerson_id'], ('vrbPerson', 'name'), 10))
         self.addColumn(CDesignationCol(u'Специальность', ['createPerson_id'], [('Person', 'speciality_id'), ('rbSpeciality', 'name')], 10))
         self.addColumn(CDateCol(u'Дата создания', ['createDatetime'], 10))
-        self.addColumn(CEnumCol(u'Доступ', ['availability'], [u'Все', u'Специальность автора', u'Автор'], 12))
+        self.addColumn(CDesignationCol(u'Подразделение', ['createPerson_id'], [('Person', 'orgStructure_id'), ('OrgStructure', 'name')], 10))
+        self.addColumn(CEnumCol(u'Доступ', ['availability'], [u'Все', u'Специальность автора', u'Автор', u'Подразделение автора'], 12))
         self.loadField('createPerson_id')
         self.setTable('ActionTypeGroup')
         self._loaded = False
@@ -315,10 +331,15 @@ class CActionTypeGroupsModel(CTableModel):
         enableSNILS = self._parent.getEnSnils()
         specialityId = self._parent.getTemplateSpeciality()
         searchString = self._parent.getSearchString()
+        orgStructureId = self._parent.getTemplateOrgStructure()
         cond = tableAction['deleted'].eq(0)
         if ownerId is None:
             if specialityId is not None:
                 cond = db.joinAnd([cond, tablePerson['speciality_id'].eq(specialityId)])
+            if orgStructureId is not None:
+                    cond = db.joinAnd([cond, u'''((Person.orgStructure_id = %(userOrgStructure)s) 
+                                        or (FIND_IN_SET( Person.orgStructure_id , 
+                                       getChildDepartments(%(userOrgStructure)s))> 0 ))''' % {u'userOrgStructure': forceString(orgStructureId)}])
         else:
             if enableSNILS:
                 ownerSNILS = db.translate(tablePerson, 'id', ownerId, 'SNILS')

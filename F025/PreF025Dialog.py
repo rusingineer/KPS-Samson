@@ -743,6 +743,10 @@ ORDER BY ActionType.class, idx, id'''% {'event': event,
     def on_edtNameFilter_textChanged(self, text):
         self.__modelSortActions.setNameFilter(unicode(text))
 
+    @pyqtSignature('QString')
+    def on_edtCodeFilter_textChanged(self, text):
+        self.__modelSortActions.setCodeFilter(unicode(text))
+
 
 class CPreModel(CInDocTableModel):
     __pyqtSignals__ = ('sumChanged()',

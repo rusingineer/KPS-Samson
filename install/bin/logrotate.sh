@@ -54,3 +54,5 @@ find /opt/hl7server/Logs/ -type f -mtime +1 -exec gzip {} \;
 service hl7server status | grep active || echo "$(date '+%Y-%m-%d_%T') hl7server остановлен, перезапускаем" >> /opt/hl7server/ERROR.log
 service hl7server status | grep active || echo service hl7server restart
 
+# TMK
+pkill -f "TMK"

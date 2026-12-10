@@ -20,6 +20,7 @@ from PyQt4 import QtCore, QtGui
 from PyQt4.QtCore import *
 
 from Orgs.Utils import *
+from Reports.Utils import getCirculatoryMKBCond
 from library import xlwt
 from library.database import *
 
@@ -109,39 +110,7 @@ WHERE
     cond.append(tableEventType['form'].inlist(["025", "030", "003"]))
 
     addDateInRange(cond, tableEvent['execDate'], begDate, endDate)
-    cond.append(db.joinOr([tableDiagnosis['MKB'].eq("E78")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I05"), tableDiagnosis['MKB'].le("I09")])
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I10"), tableDiagnosis['MKB'].le("I15")])
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I20"), tableDiagnosis['MKB'].le("I25")])
-                              , tableDiagnosis['MKB'].eq("I26")
-                              , tableDiagnosis['MKB'].eq("I27.0")
-                              , tableDiagnosis['MKB'].eq("I27.2")
-                              , tableDiagnosis['MKB'].eq("I27.8")
-                              , tableDiagnosis['MKB'].eq("I28")
-                              , tableDiagnosis['MKB'].eq("I33")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I34"), tableDiagnosis['MKB'].le("I37")])
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I38"), tableDiagnosis['MKB'].le("I39")])
-                              , tableDiagnosis['MKB'].eq("I40")
-                              , tableDiagnosis['MKB'].eq("I41")
-                              , tableDiagnosis['MKB'].eq("I42")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I44"), tableDiagnosis['MKB'].le("I49")])
-                              , tableDiagnosis['MKB'].eq("I50.0")
-                              , tableDiagnosis['MKB'].eq("I50.1")
-                              , tableDiagnosis['MKB'].eq("I50.9")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I51.0"), tableDiagnosis['MKB'].le("I51.2")])
-                              , tableDiagnosis['MKB'].eq("I51.4")
-                              , tableDiagnosis['MKB'].eq("I65.2")
-                              , tableDiagnosis['MKB'].eq("I67.8")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("I69.0"), tableDiagnosis['MKB'].le("I69.4")])
-                              , tableDiagnosis['MKB'].eq("I71")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("Q20"), tableDiagnosis['MKB'].le("Q28")])
-                              , tableDiagnosis['MKB'].eq("Z95.0")
-                              , tableDiagnosis['MKB'].eq("Z95.1")
-                              , db.joinAnd([tableDiagnosis['MKB'].ge("Z95.2"), tableDiagnosis['MKB'].le("I95.4")])
-                              , tableDiagnosis['MKB'].eq("I95.5")
-                              , tableDiagnosis['MKB'].eq("I95.8")
-                              , tableDiagnosis['MKB'].eq("I95.9")
-                           ]))
+    cond.append(getCirculatoryMKBCond(tableDiagnosis))
 
     if areaId:
         orgStructureIdList = getOrgStructureDescendants(areaId)

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'C:\projects\Samson\UP_s11\client\RefBooks\ActionType\ActionTypeEditor.ui'
+# Form implementation generated from reading ui file 'D:\prerelease\RefBooks\ActionType\ActionTypeEditor.ui'
 #
 # Created by: PyQt4 UI code generator 4.11.4
 #
@@ -89,8 +89,8 @@ class Ui_ActionTypeEditorDialog(object):
         self.frameAge.setFrameShadow(QtGui.QFrame.Raised)
         self.frameAge.setObjectName(_fromUtf8("frameAge"))
         self.horizontalLayout_2 = QtGui.QHBoxLayout(self.frameAge)
-        self.horizontalLayout_2.setSpacing(4)
         self.horizontalLayout_2.setMargin(0)
+        self.horizontalLayout_2.setSpacing(4)
         self.horizontalLayout_2.setObjectName(_fromUtf8("horizontalLayout_2"))
         self.cmbBegAgeUnit = QtGui.QComboBox(self.frameAge)
         sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Maximum, QtGui.QSizePolicy.Fixed)
@@ -325,7 +325,7 @@ class Ui_ActionTypeEditorDialog(object):
         self.lblExposeDateSelector.setSizePolicy(sizePolicy)
         self.lblExposeDateSelector.setObjectName(_fromUtf8("lblExposeDateSelector"))
         self.gridLayout.addWidget(self.lblExposeDateSelector, 28, 0, 1, 1)
-        self.cmbNomenclativeService = CRBComboBox(self.tabMain)
+        self.cmbNomenclativeService = CRBServiceComboBox(self.tabMain)
         self.cmbNomenclativeService.setObjectName(_fromUtf8("cmbNomenclativeService"))
         self.gridLayout.addWidget(self.cmbNomenclativeService, 1, 1, 1, 4)
         self.cmbServiceType = CActionServiceTypeComboBox(self.tabMain)
@@ -473,6 +473,15 @@ class Ui_ActionTypeEditorDialog(object):
         self.chkEditOrgStructure = QtGui.QCheckBox(self.tabMain)
         self.chkEditOrgStructure.setObjectName(_fromUtf8("chkEditOrgStructure"))
         self.gridLayout.addWidget(self.chkEditOrgStructure, 12, 7, 1, 1)
+        self.chkEditIsUrgent = QtGui.QCheckBox(self.tabMain)
+        self.chkEditIsUrgent.setObjectName(_fromUtf8("chkEditIsUrgent"))
+        self.gridLayout.addWidget(self.chkEditIsUrgent, 13, 7, 1, 1)
+        self.chkShowPerson = QtGui.QCheckBox(self.tabMain)
+        self.chkShowPerson.setObjectName(_fromUtf8("chkShowPerson"))
+        self.gridLayout.addWidget(self.chkShowPerson, 14, 7, 1, 1)
+        self.chkOnlyOnePerDay = QtGui.QCheckBox(self.tabMain)
+        self.chkOnlyOnePerDay.setObjectName(_fromUtf8("chkOnlyOnePerDay"))
+        self.gridLayout.addWidget(self.chkOnlyOnePerDay, 19, 2, 1, 1)
         self.tabWidget.addTab(self.tabMain, _fromUtf8(""))
         self.tabDefaults = QtGui.QWidget()
         self.tabDefaults.setObjectName(_fromUtf8("tabDefaults"))
@@ -847,8 +856,8 @@ class Ui_ActionTypeEditorDialog(object):
         self.widget = QtGui.QWidget(self.splitter_2)
         self.widget.setObjectName(_fromUtf8("widget"))
         self.verticalLayout_4 = QtGui.QVBoxLayout(self.widget)
-        self.verticalLayout_4.setSpacing(4)
         self.verticalLayout_4.setMargin(0)
+        self.verticalLayout_4.setSpacing(4)
         self.verticalLayout_4.setObjectName(_fromUtf8("verticalLayout_4"))
         self.lblPFSpeciality = QtGui.QLabel(self.widget)
         self.lblPFSpeciality.setObjectName(_fromUtf8("lblPFSpeciality"))
@@ -859,8 +868,8 @@ class Ui_ActionTypeEditorDialog(object):
         self.widget_2 = QtGui.QWidget(self.splitter_2)
         self.widget_2.setObjectName(_fromUtf8("widget_2"))
         self.verticalLayout_5 = QtGui.QVBoxLayout(self.widget_2)
-        self.verticalLayout_5.setSpacing(4)
         self.verticalLayout_5.setMargin(0)
+        self.verticalLayout_5.setSpacing(4)
         self.verticalLayout_5.setObjectName(_fromUtf8("verticalLayout_5"))
         self.lblPFOrgStructures = QtGui.QLabel(self.widget_2)
         self.lblPFOrgStructures.setObjectName(_fromUtf8("lblPFOrgStructures"))
@@ -873,8 +882,8 @@ class Ui_ActionTypeEditorDialog(object):
         self.tabProperties = QtGui.QWidget()
         self.tabProperties.setObjectName(_fromUtf8("tabProperties"))
         self.gridLayout_2 = QtGui.QGridLayout(self.tabProperties)
-        self.gridLayout_2.setSpacing(4)
         self.gridLayout_2.setMargin(4)
+        self.gridLayout_2.setSpacing(4)
         self.gridLayout_2.setObjectName(_fromUtf8("gridLayout_2"))
         self.tblProperties = CActionPropertyTypeInDocTableView(self.tabProperties)
         self.tblProperties.setObjectName(_fromUtf8("tblProperties"))
@@ -1378,13 +1387,13 @@ class Ui_ActionTypeEditorDialog(object):
         self.cmbBegAgeUnit.setItemText(2, _translate("ActionTypeEditorDialog", "Н", None))
         self.cmbBegAgeUnit.setItemText(3, _translate("ActionTypeEditorDialog", "М", None))
         self.cmbBegAgeUnit.setItemText(4, _translate("ActionTypeEditorDialog", "Г", None))
-        self.edtBegAgeCount.setInputMask(_translate("ActionTypeEditorDialog", "000; ", None))
+        self.edtBegAgeCount.setInputMask(_translate("ActionTypeEditorDialog", "000", None))
         self.lblAgeSep.setText(_translate("ActionTypeEditorDialog", "по", None))
         self.cmbEndAgeUnit.setItemText(1, _translate("ActionTypeEditorDialog", "Д", None))
         self.cmbEndAgeUnit.setItemText(2, _translate("ActionTypeEditorDialog", "Н", None))
         self.cmbEndAgeUnit.setItemText(3, _translate("ActionTypeEditorDialog", "М", None))
         self.cmbEndAgeUnit.setItemText(4, _translate("ActionTypeEditorDialog", "Г", None))
-        self.edtEndAgeCount.setInputMask(_translate("ActionTypeEditorDialog", "000; ", None))
+        self.edtEndAgeCount.setInputMask(_translate("ActionTypeEditorDialog", "000", None))
         self.lblActionTypeValidTo.setText(_translate("ActionTypeEditorDialog", " по ", None))
         self.edtBegDate.setToolTip(_translate("ActionTypeEditorDialog", "На поведение системы не влияет, применяется для управления данными в БД альтернативными интерфейсами.", None))
         self.edtBegDate.setDisplayFormat(_translate("ActionTypeEditorDialog", "dd.MM.yyyy", None))
@@ -1444,6 +1453,9 @@ class Ui_ActionTypeEditorDialog(object):
         self.btnSetName.setToolTip(_translate("ActionTypeEditorDialog", "Установить наименование по наименованию номенклатурной услуги", None))
         self.btnSetName.setText(_translate("ActionTypeEditorDialog", "...", None))
         self.chkEditOrgStructure.setText(_translate("ActionTypeEditorDialog", "Редактировать поле Подразделение", None))
+        self.chkEditIsUrgent.setText(_translate("ActionTypeEditorDialog", "Редактировать срочность", None))
+        self.chkShowPerson.setText(_translate("ActionTypeEditorDialog", "Показывать в интерфейсе должность исполнителя", None))
+        self.chkOnlyOnePerDay.setText(_translate("ActionTypeEditorDialog", "Не более одного в день", None))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabMain), _translate("ActionTypeEditorDialog", "Основная информация", None))
         self.groupBox.setTitle(_translate("ActionTypeEditorDialog", "Настройка видимости колонок свойств в редакторе Действия", None))
         self.chkPropertyAssignedVisible.setText(_translate("ActionTypeEditorDialog", "Колонка «назначено»", None))
@@ -1579,12 +1591,13 @@ class Ui_ActionTypeEditorDialog(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabActionFunctions), _translate("ActionTypeEditorDialog", "Функции действия", None))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabIdentification), _translate("ActionTypeEditorDialog", "Идентификация", None))
 
-from Orgs.OrgComboBox import CPolyclinicComboBox
-from library.crbcombobox import CRBComboBox
-from library.InDocTable import CInDocTableView
-from Orgs.PersonComboBoxEx import CPersonWithOrgListComboBoxEx
-from Orgs.OrgStructComboBoxes import CStorageComboBox
-from RefBooks.ActionType.ActionPropertyTypeInDocTableView import CActionPropertyTypeInDocTableView
 from Events.ActionServiceType import CActionServiceTypeComboBox
 from Events.ActionStatus import CActionStatusComboBox
+from Orgs.OrgComboBox import CPolyclinicComboBox
+from Orgs.OrgStructComboBoxes import CStorageComboBox
+from Orgs.PersonComboBoxEx import CPersonWithOrgListComboBoxEx
+from RefBooks.ActionType.ActionPropertyTypeInDocTableView import CActionPropertyTypeInDocTableView
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
 from library.DateEdit import CDateEdit
+from library.InDocTable import CInDocTableView
+from library.crbcombobox import CRBComboBox

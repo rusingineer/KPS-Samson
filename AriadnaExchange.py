@@ -562,6 +562,16 @@ and aps.value = '{number}'""".format(externalSystemId=self.externalSystemId, num
                 except AttributeError:
                     orderInfoCategoryCode = ''
 
+                additionalFormProp = action._action.getPropertyByShortName('additionalForm')
+                if additionalFormProp and additionalFormProp.getValue() and additionalFormProp.type().descr:
+                    additionalForm = AdditionalForm()
+                    additionalForm.code = additionalFormProp.type().descr
+                    additionalForm.value = additionalFormProp.getValue()
+                    if isinstance(observation.additionalForm, list):
+                        observation.additionalForm.append(additionalForm)
+                    else:
+                        observation.additionalForm = [additionalForm]
+
                 # заполняем услуги
                 services = set()
                 for prop in action._action.getProperties():
@@ -731,6 +741,9 @@ and aps.value = '{number}'""".format(externalSystemId=self.externalSystemId, num
                         if prop:
                             # При загрузке результата повторно нужно очищать это свойство
                             prop.setValue(None)
+
+                        # Последний код теста для понимания нужно ли записать значение или добавить к уже записаному
+                        lastTestCode = None
 
                         for rep in observation.reports:
                             for res in rep.results:
@@ -933,8 +946,14 @@ and aps.value = '{number}'""".format(externalSystemId=self.externalSystemId, num
                                         prop.setValue(res.description)
 
                                 if testCode == '770700113':  # код теста для Обработки материала
+                                    # TT 5055 "ЛИС. Ариадна. Сделать загрузку показателей через точку с запятой, если из лис приходит два показателя с одним кодом теста" (первый этап)
+                                    if hasCancelingTest:
+                                        if res.resultValue:
+                                            newNote = u'; '.join(filter(None, [forceString(action._record.value('note')), res.resultValue]))
+                                            action._record.setValue('note', toVariant(newNote))
+                                    else:
+                                        action._record.setValue('note', toVariant(u'Исследование отменено: {0}'.format(res.resultValue)))
                                     hasCancelingTest = True
-                                    action._record.setValue('note', toVariant(u'Исследование отменено: {0}'.format(res.resultValue)))
                                     if not finishDate:
                                         finishDate = rep.finishDate
                                     if not verifier:
@@ -956,7 +975,12 @@ and aps.value = '{number}'""".format(externalSystemId=self.externalSystemId, num
                                                 prop = action.getPropertyByTest(testId)
                                                 if prop:
                                                     if res.resultValue:
-                                                        prop.setValue(res.resultValue)
+                                                        # TT 5055 "ЛИС. Ариадна. Сделать загрузку показателей через точку с запятой, если из лис приходит два показателя с одним кодом теста"
+                                                        if testCode == lastTestCode:
+                                                            newValue = u'; '.join(filter(None, [prop.getValue(), res.resultValue]))
+                                                            prop.setValue(newValue)
+                                                        else:
+                                                            prop.setValue(res.resultValue)
                                                     elif res.protocol:
                                                         protocolText = u''
                                                         for item in res.protocol:
@@ -991,6 +1015,7 @@ and aps.value = '{number}'""".format(externalSystemId=self.externalSystemId, num
                                                                             verifierSNILS = identification.number
                                                     isTestFounding = True
                                                     break
+                                        lastTestCode = testCode
                                     except:
                                         isTestFounding = False
                                     finally:

@@ -129,6 +129,7 @@ class CActionsTableView(CInDocTableView):
         if getattr(self.model(), '__groupingAllowed__', False):
             self.model().afterRowsDeleting()
         self.emitDelRows()
+        self._parent.onActionCurrentChanged()
 
 
     def emitDelRows(self):

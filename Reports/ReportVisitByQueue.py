@@ -237,7 +237,7 @@ class CReportVisitBySchedule(CReportVisitByQueue):
                ' LEFT JOIN Client       ON Client.id = Schedule_Item.client_id'                \
                ' LEFT JOIN vVisitExt    ON vVisitExt.client_id = Schedule_Item.client_id'      \
                                          ' AND %(visitCond)s'                                  \
-                                         ' AND DATE(vVisitExt.date) = Schedule.date'           \
+                                         ' AND DATE(vVisitExt.date) >= Schedule.date'          \
                ' WHERE %(cond)s'                                                               \
                ' ORDER BY %(order)s' % dict( visitCond = visitCond,
                                              cond = db.joinAnd(cond),

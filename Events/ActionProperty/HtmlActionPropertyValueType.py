@@ -11,7 +11,7 @@
 ## условиям GNU GPL версии 3 или любой более поздней версии.
 ##
 #############################################################################
-
+import re
 from PyQt4 import QtGui
 from PyQt4.QtCore import QObject, QVariant, SIGNAL
 
@@ -45,11 +45,21 @@ class CHtmlActionPropertyValueType(CActionPropertyValueType):
 
         def setValue(self, value):
             v = forceString(value)
+            v = v.replace(u'\x00', u'').replace(u'\ufeff', u'').replace(u'\ufffc', u'')
+            self._originalValue = v 
             self.setHtml(v)
 
 
         def value(self):
-            return unicode(self.toHtml())
+            currentText = unicode(self.toHtml())
+            if hasattr(self, '_originalValue') and currentText == self._originalValue:
+                return currentText
+            
+            badChars = u'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\ufeff\ufffc]'
+            cleanedText = re.sub(badChars, u'', currentText)
+            cleanedText = cleanedText.rstrip()
+            
+            return cleanedText
 
 
         def contextMenuEvent(self, event):

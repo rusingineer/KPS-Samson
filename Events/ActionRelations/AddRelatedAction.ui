@@ -78,7 +78,7 @@
          <property name="orientation">
           <enum>Qt::Horizontal</enum>
          </property>
-         <widget class="CTableView" name="tblActionTypes"/>
+         <widget class="CInDocTableView" name="tblActionTypes"/>
         </widget>
        </item>
       </layout>
@@ -90,9 +90,9 @@
  <layoutdefault spacing="4" margin="4"/>
  <customwidgets>
   <customwidget>
-   <class>CTableView</class>
+   <class>CInDocTableView</class>
    <extends>QTableView</extends>
-   <header>library/TableView.h</header>
+   <header>library/InDocTable.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

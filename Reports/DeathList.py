@@ -26,7 +26,7 @@ from Reports.Utils      import getExistsStringPropertyCurrEvent
 
 
 def selectData(begDate, endDate, busyness, MKBFilter, MKBFrom, MKBTo, place, cause, foundBy, foundation, includeSelected, relegateOrgId, excludeSelected):
-    stmt="""
+    stmt=u"""
 SELECT
   Client.lastName,
   Client.firstName,
@@ -43,7 +43,13 @@ SELECT
   PDiagnosis.MKBEx AS PMKBEx,
   FDiagnosis.MKB AS FMKB,
   FDiagnosis.MKBEx AS FMKBEx,
-  rbResult.name AS result
+  rbResult.name AS result,
+  concat(concat(CAST(Client.id as char(25)),' / '),CAST((case  when Event.externalId in ('',NULL) then se.externalId  else Event.externalId end) as char(25))) AS newNumber,
+  vp.name AS vrachName,
+  OrgStructure.name AS orgName,
+  concat(concat(se.days,' дней '),concat(se.hours,' часов ')) AS period,
+  case se.days  when 0 then 'Да' else 'Нет' end AS in24Death,
+  case Event.isAutopsyType when 0 then 'патологоанатомическое' when 1 then 'судебно-медицинское' end AS isAutopsyType
 FROM
   Event
   LEFT JOIN EventType ON EventType.id = Event.eventType_id
@@ -61,11 +67,29 @@ FROM
   LEFT JOIN rbDiagnosisType AS FDiagnosisType ON FDiagnosisType.id = FDiagnostic.diagnosisType_id
   LEFT JOIN Diagnosis  AS FDiagnosis ON FDiagnosis.id = FDiagnostic.diagnosis_id
   LEFT JOIN rbResult ON rbResult.id = Event.result_id
+  
+  LEFT JOIN vrbPersonWithSpeciality vp ON Event.execPerson_id = vp.id
+  LEFT JOIN OrgStructure ON (OrgStructure.id = vp.orgStructure_id)
+  LEFT JOIN
+  (SELECT el.client_id, el.externalId, 
+  case when hour(el.execDate)<hour(el.setDate) then  DATEDIFF(date_sub(el.execDate, interval 1 day),el.setDate) else  DATEDIFF(el.execDate,el.setDate)  end days,
+  case when hour(el.execDate)<hour(el.setDate) then 24 -(hour(el.setDate)-hour(el.execDate)) else hour(el.execDate)-hour(el.setDate) end hours
+  FROM  Event el 
+  LEFT JOIN Diagnostic d ON d.event_id = el.id AND d.diagnosisType_id=1 AND d.deleted=0
+  LEFT JOIN rbDiagnosticResult rd ON d.result_id = rd.id
+  WHERE el.eventType_id in (SELECT et.id from EventType et INNER JOIN rbMedicalAidType ma ON ma.id = et.medicalAidType_id WHERE ma.code in ('1','7'))
+  AND rd.code in ('105','205')
+  AND el.setDate = (SELECT max(e.setDate)
+  FROM Event e 
+  LEFT JOIN Diagnostic d1 ON d1.event_id = e.id AND d1.diagnosisType_id=1 AND d1.deleted=0
+  LEFT JOIN rbDiagnosticResult rd1 ON d1.result_id = rd1.id
+  WHERE e.client_id = el.client_id  AND rd1.code in ('105','205') 
+  AND e.eventType_id in (select et.id from EventType et INNER JOIN rbMedicalAidType ma ON ma.id = et.medicalAidType_id WHERE ma.code in ('1','7')))) se  ON  se.client_id = Event.client_id 
 
 WHERE
   EventType.code = '15'
   AND PDiagnosisType.code = '8'
-  AND FDiagnosisType.code = '4'
+  AND (FDiagnosisType.code = '4' or FDiagnosisType.code = '42')
   AND %s
 ORDER BY Client.lastName, Client.firstName, Client.patrName, Client.sex, Event.setDate, Event.id
     """
@@ -162,12 +186,18 @@ class CDeathList(CReport):
 
         tableColumns = [
             ('5%', [u'№'],       CReportBase.AlignRight),
-            ('5%', [u'№ спр.'],  CReportBase.AlignRight),
-            ('25%',[u'ФИО'],     CReportBase.AlignLeft),
-            ('25%',[u'Адрес,\nЗанятость'],      CReportBase.AlignLeft),
-            ('10%',[u'дата смерти и\nвозраст'], CReportBase.AlignLeft),
-            ('15%',[u'предварительный\nи заключительный\nдиагноз'], CReportBase.AlignLeft),
-            ('15%',[u'вскрытие,\nрезультат'],  CReportBase.AlignLeft),
+            ('5%', [u'Код пациента/\nНомер истории'],  CReportBase.AlignRight),
+            ('20%',[u'ФИО'],     CReportBase.AlignLeft),
+            ('15%',[u'Адрес,\nЗанятость'],      CReportBase.AlignLeft),
+            ('5%',[u'дата смерти и\nвозраст'], CReportBase.AlignLeft),
+            ('15%',[u'ФИО ответственного врача'], CReportBase.AlignLeft),
+            ('5%',[u'закрепленное отделение\nответственного врача'], CReportBase.AlignLeft),
+            ('5%',[u'число дней \nгоспитализации'], CReportBase.AlignLeft),
+            ('5%',[u'досуточная\nлетальность'], CReportBase.AlignLeft),
+            ('5%',[u'предварительный\nи заключительный\nдиагноз'], CReportBase.AlignLeft),
+            ('5%',[u'доп. МКБ\n(внешняя причина))'], CReportBase.AlignLeft),
+            ('5%',[u'вскрытие,\nрезультат'],  CReportBase.AlignLeft),
+            ('5%',[u'тип\nвскрытия'],  CReportBase.AlignLeft),
             ]
 
         doc = QtGui.QTextDocument()
@@ -190,7 +220,7 @@ class CDeathList(CReport):
 
             autopsy  = forceBool(record.value('autopsy'))
             table.setText(i, 0, n)
-            table.setText(i, 1, forceString(record.value('number')))
+            table.setText(i, 1, forceString(record.value('newNumber')))
             table.setText(i, 2, formatName(record.value('lastName'),
                                            record.value('firstName'),
                                            record.value('patrName')))
@@ -200,10 +230,20 @@ class CDeathList(CReport):
             date  = forceDate(record.value('date'))
             age   = calcAge(birthDate, date)
             table.setText(i, 4, u'%s\n%s' % (forceString(date), age))
-            table.setText(i, 5, u'%s\n%s' % (forceString(record.value('PMKB')),
+
+            table.setText(i, 5, forceString(record.value('vrachName')))
+            table.setText(i, 6, forceString(record.value('orgName')))
+            table.setText(i, 7, forceString(record.value('period')))
+            table.setText(i, 8, forceString(record.value('in24Death')))
+
+            table.setText(i, 9, u'%s\n%s' % (forceString(record.value('PMKB')),
                                              forceString(record.value('FMKB'))))
-            table.setText(i, 6, u'%s\n%s' % (u'проводилось' if autopsy else u'не проводилось',
+            table.setText(i, 10, u'%s\n%s' % (forceString(record.value('PMKBEx')),
+                                             forceString(record.value('FMKBEx'))))
+
+            table.setText(i, 11, u'%s\n%s' % (u'проводилось' if autopsy else u'не проводилось',
                                              forceString(record.value('result'))))
+            table.setText(i, 12, forceString(record.value('isAutopsyType')))
         return doc
 
 

@@ -311,6 +311,10 @@ class CPreF131Dialog(CDialogBase, Ui_PreF131Dialog):
     def on_edtNameFilter_textChanged(self, text):
         self.__modelSortActions.setNameFilter(unicode(text))
 
+    @pyqtSignature('QString')
+    def on_edtCodeFilter_textChanged(self, text):
+        self.__modelSortActions.setCodeFilter(unicode(text))
+
 
 class CPreModel(CInDocTableModel):
     def setData(self, index, value, role=Qt.EditRole):

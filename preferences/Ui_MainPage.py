@@ -32,6 +32,7 @@ class Ui_mainPage(object):
         self.gridLayout.setObjectName(_fromUtf8("gridLayout"))
         self.chkOnlyDoctors = QtGui.QCheckBox(mainPage)
         self.chkOnlyDoctors.setText(_fromUtf8(""))
+        self.chkOnlyDoctors.setChecked(True)
         self.chkOnlyDoctors.setObjectName(_fromUtf8("chkOnlyDoctors"))
         self.gridLayout.addWidget(self.chkOnlyDoctors, 8, 1, 1, 1)
         self.label = QtGui.QLabel(mainPage)
@@ -210,7 +211,7 @@ class Ui_mainPage(object):
         self.lblCmbPersonFilter.setToolTip(_translate("mainPage", "Возможность прямого ввода только тех врачей, которые отфильтрованы в выпадающем диалоге.", None))
         self.lblCmbPersonFilter.setText(_translate("mainPage", "Ограничивать непосредственный выбор сотрудника по подразделению", None))
         self.btnSelectOrganisation.setText(_translate("mainPage", "...", None))
-        self.lblOnlyDoctors.setText(_translate("mainPage", "Выбор сотрудников только с врачебными специальностями", None))
+        self.lblOnlyDoctors.setText(_translate("mainPage", "Выбор только врачебных должностей", None))
         self.lblPathBrowser.setText(_translate("mainPage", "Адрес браузера в системе", None))
         self.btnSelectBrowserDir.setText(_translate("mainPage", "...", None))
 

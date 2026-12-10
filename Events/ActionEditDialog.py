@@ -445,7 +445,8 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
         row = index.row()
         if 0 <= row < model.rowCount():
             actionProperty = model.getProperty(row)
-            dialog = CPropertyEditorAmbCard(self, self.clientId, self.clientSex, self.clientAge, self.eventTypeId, actionProperty)
+            relativeId = forceRef(QtGui.qApp.db.translate('Event', 'id', self.action.getEventId(), 'relative_id'))
+            dialog = CPropertyEditorAmbCard(self, self.clientId, self.clientSex, self.clientAge, self.eventTypeId, actionProperty, relativeId)
             try:
                 if dialog.exec_():
                     actionProperty = dialog.actionProperty
@@ -505,7 +506,10 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
 
 
     def exec_(self):
-        QtGui.qApp.setCounterController(CCounterController(self))
+        counterController = QtGui.qApp.counterController()
+        if not counterController:
+            QtGui.qApp.setCounterController(CCounterController(self))
+            counterController = QtGui.qApp.counterController()
         QtGui.qApp.setJTR(self)
         result = None
         try:
@@ -1619,6 +1623,8 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
         setLineEditValue(self.edtOffice,        record, 'office')
         setRBComboBoxValue(self.cmbAssistant,   record, 'assistant_id')
         setLineEditValue(self.edtNote,          record, 'note')
+        self.cmbOrgStructure.setEnabled(actionType.editOrgStructure)
+        self.chkIsUrgent.setEnabled(actionType.editIsUrgent)
         self.cmbOrgStructure.setValue(forceRef(record.value('orgStructure_id')))
         self.edtQuantity.setValue(forceInt(record.value('quantity')))
         self.edtDuration.setValue(forceInt(record.value('duration')))
@@ -2204,6 +2210,8 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
             db = QtGui.qApp.db
             table = db.table('vrbPersonWithSpecialityAndPost')
             self.cmbPerson.setFilter(table['speciality_id'].inlist(specIdList))
+        self.cmbOrgStructure.setEnabled(actionType.editOrgStructure)
+        self.chkIsUrgent.setEnabled(actionType.editIsUrgent)
 
         # UO TT2906 --
         self.reloadUOButtonStatus()

@@ -223,7 +223,14 @@ class COrgIsPayer23ComboBox(COrgComboBox):
     def setWithoutKTFOMS(self, value):
         cond = u" and infisCode not in ('8008', '9007')" if value else u''
         self.setFilter(u'deleted = 0 and isInsurer = 1 and isActive = 1  and head_id is null and substr(area, 1, 2) = \'23\'%s' % cond)
-    
+
+
+class COrgIsPayerFPUMPComboBox(COrgComboBox):
+    def __init__(self, parent):
+        COrgComboBox.__init__(self, parent)
+        self.setNameField("CONCAT(smoCode, ' | ', shortName)")
+        self.setFilter(u"deleted = 0 and isInsurer = 1 and isActive = 1 and head_id is null and `area` like '23%'")
+        self.setAddNone(True, u'не задано')
 
 # class COrgInDocTableColEx(COrgInDocTableCol):
 #

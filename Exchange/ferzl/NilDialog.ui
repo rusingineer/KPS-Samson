@@ -60,7 +60,7 @@
         </widget>
        </item>
        <item row="0" column="1">
-        <widget class="CDateEdit" name="edtDateKhodatSince">
+        <widget class="CDateEdit" name="edtWhenAdmittedSince">
          <property name="enabled">
           <bool>true</bool>
          </property>
@@ -80,7 +80,7 @@
         </widget>
        </item>
        <item row="0" column="3">
-        <widget class="CDateEdit" name="edtDateKhodatTill">
+        <widget class="CDateEdit" name="edtWhenAdmittedTill">
          <property name="enabled">
           <bool>true</bool>
          </property>

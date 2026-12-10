@@ -204,7 +204,23 @@ class CActionsSummaryModel(CInDocTableModel):
         except:
             newBottom = len(self.itemIndex)-1
         self.emit(SIGNAL('dataChanged(QModelIndex, QModelIndex)'), self.index(newTop, 0), self.index(newBottom, len(self.cols())-1))
+        self.updateUet(newTop, newBottom)
         # self.regenerate()
+
+
+    def updateUet(self, top, bottom):
+        for i in xrange(top, bottom + 1):
+            try:
+                item = self.items()[i]
+            except IndexError:
+                break
+            uet = self.colUet.getUet(item.value('amount'), item)
+            self.items()[i].setValue('uet', toVariant(uet))
+        try:
+            self.eventEditor.updateTotalUet()
+            self.eventEditor._recountCommonUet()
+        except:
+            pass
 
 
     def onModelReset(self):

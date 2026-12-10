@@ -11,7 +11,7 @@
 ## условиям GNU GPL версии 3 или любой более поздней версии.
 ##
 #############################################################################
-
+import re
 from PyQt4 import QtGui
 from PyQt4.QtCore import QVariant
 
@@ -85,6 +85,20 @@ class CBlankSerialActionPropertyValueType(CActionPropertyValueType):
 
         def setValue(self, value):
             CBlankComboBoxActions.setValue(self, forceString(value) if forceString(value) else forceString(CBlankComboBoxActions.text(self)))
+            if value:
+                self._originalValue = forceString(value)
+
+
+        def value(self):
+            currentText = CBlankComboBoxActions.value(self)
+            if hasattr(self, '_originalValue') and currentText == self._originalValue:
+                return currentText
+            
+            badChars = u'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\ufeff\ufffc]'
+            cleanedText = re.sub(badChars, u'', currentText)
+            cleanedText = cleanedText.rstrip()
+            
+            return cleanedText
 
 
         def getOrgStructureId(self, personId):

@@ -523,10 +523,10 @@ class CRBSelectionModel(QtGui.QItemSelectionModel):
                 self.setCurrentIndex(correctIndex,
                                      QtGui.QItemSelectionModel.Clear | QtGui.QItemSelectionModel.Select | QtGui.QItemSelectionModel.Current)
             else:
-                QtGui.QItemSelectionModel.select(self, correctIndex, command)
+                QtGui.QItemSelectionModel.select(self, correctIndex, command | QtGui.QItemSelectionModel.Rows)
 
         else:
-            QtGui.QItemSelectionModel.select(self, indexOrSelection, command)
+            QtGui.QItemSelectionModel.select(self, indexOrSelection, command | QtGui.QItemSelectionModel.Rows)
 
 
 #        index = None

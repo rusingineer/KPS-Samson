@@ -168,7 +168,7 @@ class CActionPropertyType(object):
 
         if self.isVector:
             vector  = value
-            indexes = range(len(vector))
+            indexes = range(len(vector)) if value else []
         else:
             if value is not None: # иначе не сохраняются нулевые значения тестов
                 vector  = [value]

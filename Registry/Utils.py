@@ -809,6 +809,28 @@ def getClientPhones(clientId):
     return result
 
 
+def getClientDisability(clientId):
+    db = QtGui.qApp.db
+    table = db.table('TempInvalid')
+    cond  = []
+    cond.append(table['client_id'].eq(clientId))
+    cond.append(table['deleted'].eq(0))
+    cond.append(table['type'].eq(1))
+    tableTempInvalidDocument = db.table('rbTempInvalidDocument')
+    queryTable = table.leftJoin(tableTempInvalidDocument, tableTempInvalidDocument['id'].eq(table['doctype_id']))
+    records = db.getRecordList(queryTable,
+                               [tableTempInvalidDocument['name']],
+                               cond,
+                               u'TempInvalid.issueDate DESC', 
+                               1)
+    result = []
+    for record in records:
+        typeName = forceString(record.value(0))
+        #dateDueTo
+        result.append((typeName, None))
+    return result
+
+
 def formatClientPhones(phones):
     return ', '.join([(phone[0]+': '+phone[1]+' ('+phone[2]+')') if phone[2] else (phone[0]+': '+phone[1]) for phone in phones])
 
@@ -1188,7 +1210,7 @@ def getClientContingentTypeIdList(clientId):
     # Пол, Возраст и соц.статус имеют приоритет перед событиями и МЭС
     db = QtGui.qApp.db
     tableRbContingentType = db.table('rbContingentType')
-    result = db.getIdList(tableRbContingentType, where='isClientContingentTypeIdCK(%d, rbContingentType.id) > 0 AND priority > 0' % clientId, order='priority desc')
+    result = db.getIdList(tableRbContingentType, where='isClientContingentTypeIdCK(%d, rbContingentType.id) > 0 AND priority > 0' % clientId, order='priority desc, name asc')
     return result
 
 
@@ -1270,6 +1292,17 @@ def formatClientContingentType(clientId, contingentTypeId):
 #    зеленый - попадает в контингент, имеет Закрытое Событие
     color = {0: u'#0000CD', 1: u'#FF0000', 2: u'#CC9900', 3: u'#00FF00'}.get(typeCondValue+contingentHasTypeCond, u'#000000')
     contingentTypeCode = forceString(QtGui.qApp.db.translate('rbContingentType', 'id', contingentTypeId, 'code'))
+    request_contingent_color = u"""select ck.color from rbContingentType_ContingentKind ctck
+    left join rbContingentType ct on ct.id = ctck.master_id
+    left join rbContingentKind ck on ck.id = ctck.contingentKind_id
+    where ct.code like '"""
+    request_contingent_color = request_contingent_color + contingentTypeCode + "'"
+    color_query = db.query(request_contingent_color)
+    if color_query.next():
+        color_record = color_query.record()
+        color_contingentKind = forceString(color_record.value('color'))
+        if color_contingentKind:
+            color = color_contingentKind
     return contingentTypeCode, color
 
 def getClientResearch(clientId):
@@ -1616,11 +1649,14 @@ def getClientInfo(clientId, hasRegAddress=True, hasLocAddress=True, date=None, d
                         continue
 
     result.clientConsents = temp_list_consents if len(temp_list_consents)>0 else []
-    result.clientContingentTypeId = getClientContingentTypeId(clientId)
     result.contacts = getClientPhones(clientId)
+    
+    result.clientContingentTypeId = getClientContingentTypeId(clientId)
     result.clientContingentTypeIdList = getClientContingentTypeIdList(clientId)
+
     result.epidCase = None
     result.workRelationship = {}
+    result.disability = getClientDisability(clientId)
 
     documentRecord = getClientDocument(clientId)
     result.documentRecord = documentRecord
@@ -2039,6 +2075,7 @@ def getClientBanner(clientId, atDate=None):
         cols.append('getClientInfoQuoting(id, CURDATE()) as quoting')
     if showingClientContingent != 2:
         cols.append('getClientInfoContingent(id, {0}) as contingents'.format(showingClientContingent))
+    cols.append('getClientInfoContingentKind(id, {0}) as contingentKind'.format(db.formatDate(atDate) if atDate else 'CURDATE()'))
     if showingAttaches:
         cols.append('getClientInfoAttach(id, 0, {0}, {1}) as permanentAttach'.format(db.formatDate(atDate) if atDate else 'NULL', forceInt(QtGui.qApp.checkGlobalPreference('23:SynchronizeAttachment', u'да'))))
         cols.append('getClientInfoAttach(id, 1, {0}, {1}) as temporaryAttach'.format(db.formatDate(atDate) if atDate else 'NULL', forceInt(QtGui.qApp.checkGlobalPreference('23:SynchronizeAttachment', u'да'))))
@@ -2117,7 +2154,9 @@ def getClientBanner(clientId, atDate=None):
         contingents = forceString(record.value('contingents'))
         if contingents:
             bannerHTML.append(u'Наблюдаемый контингент: ' + contingents)
-
+    contingentKind = forceString(record.value('contingentKind'))
+    if contingentKind:
+        bannerHTML.append(contingentKind)
     if showingObservationGroup:
         observationGroup = forceString(record.value('observationGroup'))
         if observationGroup:
@@ -5977,6 +6016,7 @@ class CClientRelationComboBoxPatron(CROComboBox):
 
 
     def setClientId(self, clientId):
+        self.clear()
         self._clientId = clientId
         self.addItem(u'не задано', QVariant(None))
         db = QtGui.qApp.db
@@ -6916,27 +6956,30 @@ def createDiagnosticRecords(diagnosisList, execPersonId=None, clientId=None, rem
                 tableDiagnostic['stage_id'],
                 tableDiagnostic['phase_id'],
                 ]
-        lastDiagnosticRecord = db.getRecordList(tableDiagnostic, cols, cond, 'id DESC')[0]
+        diagnosticRecordList = db.getRecordList(tableDiagnostic, cols, cond, 'id DESC')
+        # попадаются исторические диагнозы, привязанные только к больничным листам. Падает 106 форма при сохранении
+        if diagnosticRecordList:
+            lastDiagnosticRecord = diagnosticRecordList[0]
 
-        newDiagnosticRecord = tableDiagnostic.newRecord()
-        newDiagnosticRecord.setValue('event_id', toVariant(eventId))
-        newDiagnosticRecord.setValue('diagnosis_id', toVariant(item.value('id')))
-        newDiagnosticRecord.setValue('TNMS', toVariant(lastDiagnosticRecord.value('TNMS')))
-        newDiagnosticRecord.setValue('diagnosisType_id', toVariant(lastDiagnosticRecord.value('diagnosisType_id')))
-        newDiagnosticRecord.setValue('character_id', toVariant(lastDiagnosticRecord.value('character_id')))
-        newDiagnosticRecord.setValue('stage_id', toVariant(lastDiagnosticRecord.value('stage_id')))
-        newDiagnosticRecord.setValue('phase_id', toVariant(lastDiagnosticRecord.value('phase_id')))
-        newDiagnosticRecord.setValue('dispanser_id', toVariant(removeDispanserId))
-        newDiagnosticRecord.setValue('sanatorium', toVariant(0))
-        newDiagnosticRecord.setValue('hospital', toVariant(0))
-        newDiagnosticRecord.setValue('person_id', toVariant(execPersonId))
-        specialityId = forceRef(QtGui.qApp.db.translate('Person', 'id', execPersonId, 'speciality_id'))
-        newDiagnosticRecord.setValue('speciality_id', toVariant(specialityId))
-        newDiagnosticRecord.setValue('setDate', toVariant(removeDate))
-        newDiagnosticRecord.setValue('endDate', toVariant(removeDate))
-        newDiagnosticRecord.setValue('notes', toVariant(''))
+            newDiagnosticRecord = tableDiagnostic.newRecord()
+            newDiagnosticRecord.setValue('event_id', toVariant(eventId))
+            newDiagnosticRecord.setValue('diagnosis_id', toVariant(item.value('id')))
+            newDiagnosticRecord.setValue('TNMS', toVariant(lastDiagnosticRecord.value('TNMS')))
+            newDiagnosticRecord.setValue('diagnosisType_id', toVariant(lastDiagnosticRecord.value('diagnosisType_id')))
+            newDiagnosticRecord.setValue('character_id', toVariant(lastDiagnosticRecord.value('character_id')))
+            newDiagnosticRecord.setValue('stage_id', toVariant(lastDiagnosticRecord.value('stage_id')))
+            newDiagnosticRecord.setValue('phase_id', toVariant(lastDiagnosticRecord.value('phase_id')))
+            newDiagnosticRecord.setValue('dispanser_id', toVariant(removeDispanserId))
+            newDiagnosticRecord.setValue('sanatorium', toVariant(0))
+            newDiagnosticRecord.setValue('hospital', toVariant(0))
+            newDiagnosticRecord.setValue('person_id', toVariant(execPersonId))
+            specialityId = forceRef(QtGui.qApp.db.translate('Person', 'id', execPersonId, 'speciality_id'))
+            newDiagnosticRecord.setValue('speciality_id', toVariant(specialityId))
+            newDiagnosticRecord.setValue('setDate', toVariant(removeDate))
+            newDiagnosticRecord.setValue('endDate', toVariant(removeDate))
+            newDiagnosticRecord.setValue('notes', toVariant(''))
 
-        db.insertRecord('Diagnostic', newDiagnosticRecord)
+            db.insertRecord('Diagnostic', newDiagnosticRecord)
 
 
 def createEvent(clientId, removeDate):
@@ -6957,6 +7000,16 @@ def createEvent(clientId, removeDate):
 
     eventId = db.insertRecord('Event', newEventRecord)
     return eventId
+
+def convertEmdDateStringToDateTime(value):
+    if value:
+        value = value.replace('T', '-').replace(':', '-')
+        value = value.split('-')
+        value = value[:5]
+        value = [int(i) for i in value]
+        year, month, day, hour, minute = value
+        return QDateTime(year, month, day, hour, minute)
+    return
 
 
 # Логичнее перенести в utils, т.к. используется в нескольких местах

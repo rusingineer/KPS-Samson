@@ -231,7 +231,7 @@ class CForm12(CReport):
         orgStructureIdList = params.get('orgStructureIdList', None)
         ageCond = ''
         if orgStructureIdList:
-            condOrgstruct = 'AND ' + db.table('Person').alias('p')['orgStructure_id'].inlist(orgStructureIdList)
+            condOrgstruct = 'AND ' + db.table('Person')['orgStructure_id'].inlist(orgStructureIdList)
         else:
             condOrgstruct = ''
         if isRetirementAge and ageTo > 0:

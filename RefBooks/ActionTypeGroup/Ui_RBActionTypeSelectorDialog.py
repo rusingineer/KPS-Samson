@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'C:\Projects\Samson\UP_s11\client_test\RefBooks\ActionTypeGroup\RBActionTypeSelectorDialog.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\RefBooks\ActionTypeGroup\RBActionTypeSelectorDialog.ui'
 #
-# Created: Thu Aug 14 14:39:12 2025
+# Created: Thu Oct 22 17:16:29 2026
 #      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
@@ -55,7 +55,7 @@ class Ui_ActionTypeSelectorDialog(object):
         self.lblService = QtGui.QLabel(self.verticalLayoutWidget)
         self.lblService.setObjectName(_fromUtf8("lblService"))
         self.formLayout.setWidget(0, QtGui.QFormLayout.LabelRole, self.lblService)
-        self.cmbService = CRBComboBox(self.verticalLayoutWidget)
+        self.cmbService = CRBServiceComboBox(self.verticalLayoutWidget)
         sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Preferred)
         sizePolicy.setHorizontalStretch(0)
         sizePolicy.setVerticalStretch(0)
@@ -240,7 +240,8 @@ class Ui_ActionTypeSelectorDialog(object):
         self.btnNew.setText(_translate("ActionTypeSelectorDialog", "Вставка F9", None))
 
 from library.TreeView import CTreeView
-from library.crbcombobox import CRBComboBox
 from RefBooks.ActionTypeGroup.ComboBoxWithEventHandler import CComboBoxWithKeyEventHandler
+from library.crbcombobox import CRBComboBox
 from library.TableView import CTableView
 from Events.ActionServiceType import CActionServiceTypeComboBox
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox

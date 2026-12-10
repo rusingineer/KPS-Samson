@@ -32,6 +32,7 @@ from PyQt4.QtCore import (
     pyqtSignal,
 )
 
+from collections import deque
 from library.Utils import forceDateTime, forceRef, forceString, forceInt, toVariant
 from library.CertComboBox import extractCertInfo
 from library.MSCAPI       import MSCApi
@@ -107,7 +108,8 @@ class CAttachedFile:
         self.additionalSignaturesList = None  # Используется, в том числе для хранения не сохраненных в БД подписей
         self.htmlTemplate = None
 
-        self.isLost        = False
+        self.isLost = False
+        self.isLoadPath = True
 
 
     def _setRemoteFile(self, filePath, size, lastModified):
@@ -187,7 +189,7 @@ class CAttachedFile:
             db = QtGui.qApp.db
             table = db.table('Action_FileAttach_Signature')
             cond = db.joinAnd([table['deleted'].eq(0), table['master_id'].eq(masterId)])
-            records = db.getRecordList(table, '*', cond)
+            records = db.getRecordList(table, 'id, signatureBytes, signer_id, signingDatetime, signerTitle', cond)
         else:
             records = sign_records
         self.additionalSignatures = []
@@ -216,7 +218,7 @@ class CAttachedFile:
         if pt_records is None:
             db = QtGui.qApp.db
             table = db.table(tableName + '_PrintTemplate')
-            record = db.getRecord(table, '*', masterId)
+            record = db.getRecord(table, 'id, html, template_id', masterId)
         else:
             record = pt_records[0] if pt_records else None
         if record:
@@ -308,6 +310,13 @@ class CAttachedFile:
     def remoteFile(cls, path, size, lastModified):
         result = cls()
         result._setRemoteFile(path, size, lastModified)
+        return result
+
+    @classmethod
+    def emptyTemplate(cls, path):
+        result = cls()
+        result.isLoadPath = False
+        result._setRemoteFile(path, 1, QDateTime().currentDateTime())
         return result
 
 
@@ -422,7 +431,7 @@ class CAttachedFilesLoader:
             return []
 
     @staticmethod
-    def loadAllItems(interface, clientId, filterFiles):
+    def loadAllItems(interface, clientId, filterFiles, emptyTemplate=False):
         records = []
         result = []
         recordMap = {}
@@ -508,9 +517,60 @@ class CAttachedFilesLoader:
         for record in records:
             path = forceString(record.value('path'))
             recordMap[path] = record
+
+        def cachingAdditionalSignatures(recordMap):
+            _map = {}
+            listMasterId = []
+
+            for path in recordMap:
+                listMasterId.append(forceRef(recordMap[path].value('id')))
+
+            if listMasterId:
+                db = QtGui.qApp.db
+                table = db.table('Action_FileAttach_Signature')
+                cond = db.joinAnd([table['deleted'].eq(0), table['master_id'].inlist(listMasterId)])
+                records = db.getRecordList(table, 'id, signatureBytes, signer_id, signingDatetime, signerTitle, master_id', cond)
+
+                for record in records:
+                    _map[forceRef(record.value('master_id'))] = record
+
+                for path in recordMap:
+                    recId = forceRef(recordMap[path].value('id'))
+                    if recId not in _map:
+                        _map[recId] = []
+
+            return _map
+
+        def cachingHtmlTemplate(recordMap):
+            _map = {}
+            listMasterId = []
+
+            for path in recordMap:
+                listMasterId.append(forceRef(recordMap[path].value('id')))
+
+            if listMasterId:
+                db = QtGui.qApp.db
+                table = db.table('Action_FileAttach_PrintTemplate')
+                cond = [table['id'].inlist(listMasterId)]
+                records = db.getRecordList(table, 'id, html, template_id', cond)
+                for record in records:
+                    _map[forceRef(record.value('id'))] = [record]
+
+                for path in recordMap:
+                    recId = forceRef(recordMap[path].value('id'))
+                    if recId not in _map:
+                        _map[recId] = None
+
+            return _map
+
+        _cachingAdditionalSignatures = cachingAdditionalSignatures(recordMap)
+        _cachingHtmlTemplate = cachingHtmlTemplate(recordMap)
         for path in recordMap:
-            item = interface.createAttachedFileItem(path)
-            item.setRecord(recordMap[path])
+            item = interface.createAttachedFileItem(path, emptyTemplate=emptyTemplate)
+            item.interDaw = interface
+            item.setRecord(recordMap[path],
+                           sign_records=_cachingAdditionalSignatures.get(forceRef(recordMap[path].value('id')), None),
+                           pt_records=_cachingHtmlTemplate.get(forceRef(recordMap[path].value('id')), None))
             result.append(item)
         return result
 
@@ -594,6 +654,7 @@ class CAttachedFilesModel(QAbstractTableModel):
         self.items = []
         self._action = None
         self.personsCache = CTableRecordCache(QtGui.qApp.db, 'vrbPersonWithSpeciality', '*')
+        self._oldloadCol = deque(maxlen=5)
 
 
     def setInterface(self, interface):
@@ -675,10 +736,17 @@ class CAttachedFilesModel(QAbstractTableModel):
         if role == Qt.DisplayRole:
             row = index.row()
             column = index.column()
+            self._oldloadCol.append(column)
             item = self.items[row]
             if column == 0:
                 return QVariant(item.id)
             if column == 1:
+                if item.isLoadPath is False and len(set(self._oldloadCol)) > 1:
+                    for itm in self.items[row: row+50]:
+                        status, attFile, leng, lastmodif = itm.interDaw.loadAttachedFileItemLater(itm.getPath())
+                        if status == True:
+                            itm._setRemoteFile(attFile, leng, lastmodif)
+                        itm.isLoadPath = True
                 return QVariant(item.newName)
             if column == 2:
                 return QVariant(item.comment)

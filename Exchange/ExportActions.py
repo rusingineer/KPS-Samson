@@ -46,7 +46,7 @@ actionTypeFields = (
         'closeEvent', 'addVisit', 'exposeDateSelector', 'expirationDate', 'isRestrictExpirationDate', 'generateAfterEventExecDate',
         'isPlannedEndDateRequired', 'showBegDate', 'editStatus', 'editBegDate', 'editEndDate', 'editNote', 'editExecPers', 'begDate', 'endDate',
         'isDoesNotInvolveExecutionCourse', 'isExecPersonRequired', 'isMKBRequired', 'duplication', 'ignoreVisibleRights',
-        'editSetPerson', 'editOrg', 'editOrgStructure'
+        'editSetPerson', 'editOrg', 'editOrgStructure', 'editIsUrgent'
     )
 
 actionPropertyTypeFields = (

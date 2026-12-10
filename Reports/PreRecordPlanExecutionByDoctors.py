@@ -38,6 +38,7 @@ def selectData(params):
     specialityId      = params.get('specialityId', None)
     personId          = params.get('personId', None)
     isOvertime        = params.get('isOvertime', 0)
+    placedInQueueTMK  = params.get('placedInQueueTMK', None)
 
     appointmentType = params.get('appointmentType', CSchedule.atAmbulance)
 
@@ -81,9 +82,17 @@ def selectData(params):
         colsOvertime = u''
         gruopBy = u''
 
+    if placedInQueueTMK:
+        colsRecordType = u'Schedule_Item.`recordType`,'
+        gruopByRecordType = u', recordType'
+    else:
+        colsRecordType = u''
+        gruopByRecordType = u''
+
     stmt =  '''SELECT
                  COUNT(1) AS cnt,
                 %(colsOvertime)s
+                %(colsRecordType)s
                  Schedule.person_id,
                  (Schedule.person_id <=> Schedule_Item.recordPerson_id) AS isSamePerson,
                  (Person.org_id <=> RP.org_id) AS isSameOrg,
@@ -103,11 +112,13 @@ def selectData(params):
                  LEFT JOIN rbPost       ON rbPost.id = RP.post_id
                  WHERE %(whereCond)s
                GROUP BY %(groupBy)s person_id, appointmentType, isSamePerson, isSameOrg,
-                          recorderHasSpeciality, recordClassExt, isVisited'''
-    st=stmt % (dict(colsOvertime = colsOvertime,
-                                   whereCond  = db.joinAnd(cond),
-                                   groupBy    = gruopBy
-                                   ))
+                          recorderHasSpeciality, recordClassExt, isVisited %(gruopByRecordType)s'''
+    st=stmt % (dict(colsOvertime        = colsOvertime,
+                    whereCond           = db.joinAnd(cond),
+                    colsRecordType      =colsRecordType,
+                    gruopByRecordType   =gruopByRecordType,
+                    groupBy    = gruopBy
+                    ))
     return db.query(st)
 
 
@@ -172,6 +183,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
     def build(self, params):
         #description = '\n'.join(self.getDescription(params))
         isOvertime = params.get('isOvertime', 0)
+        placedInQueueTMK = params.get('placedInQueueTMK', None)
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
         cursor.setCharFormat(CReportBase.ReportTitle)
@@ -183,6 +195,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
         self.makeTable(cursor,
                        doc,
                        isOvertime,
+                       placedInQueueTMK,
                        params,
                        params.get('groupByOrgStructure', None),
                        params.get('hidePersons', None),
@@ -193,6 +206,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
 
 
     def analyzeDataOvertime(self, query, params, reportResize):
+        placedInQueueTMK = params.get('placedInQueueTMK', None)
         reportData = {}
 
         while query.next():
@@ -205,6 +219,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
             isVisited       = forceBool(record.value('isVisited'))
             cnt             = forceInt(record.value('cnt'))
             overtime        = forceBool(record.value('overtime'))
+            recordType      = forceInt(record.value('recordType'))
 
             personData = reportData.get(personId, None)
             if not personData:
@@ -217,60 +232,68 @@ class CPreRecordPlanExecutionByDoctors(CReport):
                     personData[4] += cnt # выполнено
 
                 if recordClass == 1: # инфомат
-                    personData[18] += cnt # инфомат
+                    personData[22 if placedInQueueTMK else 18] += cnt # инфомат
                     if isVisited:
-                        personData[20] += cnt # инфомат
+                        personData[24 if placedInQueueTMK else 20] += cnt # инфомат
                 elif recordClass == 2:
-                    personData[22] += cnt # call-center
+                    personData[26 if placedInQueueTMK else 22] += cnt # call-center
                     if isVisited:
-                        personData[24] += cnt # call-center
+                        personData[28 if placedInQueueTMK else 24] += cnt # call-center
                 elif recordClass in (3, 5, 6, 7):
-                    personData[26] += cnt # интернет
+                    personData[30 if placedInQueueTMK else 26] += cnt # интернет
                     if isVisited:
-                        personData[28] += cnt # интернет
+                        personData[32 if placedInQueueTMK else 28] += cnt # интернет
                 else: # samson
                     if isSamePerson:
-                        personData[6] += cnt # актив
+                        personData[6] += cnt # Актив (НКТ)
                         if isVisited:
-                            personData[8] += cnt # актив
+                            personData[8] += cnt # Актив (НКТ)
+                    elif isSamePerson and recordType == 4 and placedInQueueTMK:
+                        personData[10] += cnt # Актив (НКТ-ТМК)
+                        if isVisited:
+                            personData[12] += cnt # Актив (НКТ-ТМК)
                     elif isSameOrg and recorderHasSpeciality:
-                        personData[10] += cnt # консультация
+                        personData[14 if placedInQueueTMK else 10] += cnt # консультация
                         if isVisited:
-                            personData[12] += cnt # консультация
+                            personData[16 if placedInQueueTMK else 12] += cnt # консультация
                     elif isSameOrg or personId is None:
-                        personData[14] += cnt # сотр.ЛПУ
+                        personData[18 if placedInQueueTMK else 14] += cnt # сотр.ЛПУ
                         if isVisited:
-                            personData[16] += cnt # сотр.ЛПУ
+                            personData[20 if placedInQueueTMK else 16] += cnt # сотр.ЛПУ
             else:
                 personData[1] += cnt # записано
                 if isVisited:
                     personData[3] += cnt # выполнено
 
                 if recordClass == 1: # инфомат
-                    personData[17] += cnt # инфомат
+                    personData[21 if placedInQueueTMK else 17] += cnt # инфомат
                     if isVisited:
-                        personData[19] += cnt # инфомат
+                        personData[23 if placedInQueueTMK else 19] += cnt # инфомат
                 elif recordClass == 2:
-                    personData[21] += cnt # call-center
+                    personData[25 if placedInQueueTMK else 21] += cnt # call-center
                     if isVisited:
-                        personData[23] += cnt # call-center
+                        personData[27 if placedInQueueTMK else 23] += cnt # call-center
                 elif recordClass in (3, 5, 6, 7):
-                    personData[25] += cnt # интернет
+                    personData[29 if placedInQueueTMK else 25] += cnt # интернет
                     if isVisited:
-                        personData[27] += cnt # интернет
+                        personData[31 if placedInQueueTMK else 27] += cnt # интернет
                 else: # samson
                     if isSamePerson:
-                        personData[5] += cnt # актив
+                        personData[5] += cnt # Актив (НКТ)
                         if isVisited:
-                            personData[7] += cnt # актив
+                            personData[7] += cnt # Актив (НКТ)
                     elif isSameOrg and recorderHasSpeciality:
-                        personData[9] += cnt # консультация
+                        personData[13 if placedInQueueTMK else 9] += cnt # консультация
                         if isVisited:
-                            personData[11] += cnt # консультация
+                            personData[15 if placedInQueueTMK else 11] += cnt # консультация
                     elif isSameOrg or personId is None:
-                        personData[13] += cnt # сотр.ЛПУ
+                        personData[17 if placedInQueueTMK else 13] += cnt # сотр.ЛПУ
                         if isVisited:
-                            personData[15] += cnt # сотр.ЛПУ
+                            personData[19 if placedInQueueTMK else 15] += cnt # сотр.ЛПУ
+                    if isSamePerson and recordType == 4 and placedInQueueTMK:
+                        personData[9] += cnt # Актив (НКТ-ТМК)
+                        if isVisited:
+                            personData[11] += cnt # Актив (НКТ-ТМК)
 
         begRecordDate     = params.get('begRecordDate', None)
         endRecordDate     = params.get('endRecordDate', None)
@@ -303,6 +326,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
 
 
     def analyzeData(self, query, params, reportResize):
+        placedInQueueTMK = params.get('placedInQueueTMK', None)
         reportData = {}
 
         while query.next():
@@ -314,6 +338,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
             recordClass     = forceInt(record.value('recordClassExt'))
             isVisited       = forceBool(record.value('isVisited'))
             cnt             = forceInt(record.value('cnt'))
+            recordType      = forceInt(record.value('recordType'))
 
             personData = reportData.get(personId, None)
             if not personData:
@@ -325,30 +350,34 @@ class CPreRecordPlanExecutionByDoctors(CReport):
                 personData[2] += cnt # выполнено
 
             if recordClass == 1: # инфомат
-                personData[9] += cnt # инфомат
+                personData[11 if placedInQueueTMK else 9] += cnt # инфомат
                 if isVisited:
-                    personData[10] += cnt # инфомат
+                    personData[12 if placedInQueueTMK else 10] += cnt # инфомат
             elif recordClass == 2:
-                personData[11] += cnt # call-center
+                personData[13 if placedInQueueTMK else 11] += cnt  # call-center
                 if isVisited:
-                    personData[12] += cnt # call-center
+                    personData[14 if placedInQueueTMK else 12] += cnt # call-center
             elif recordClass in (3, 5, 6, 7):
-                personData[13] += cnt # интернет
+                personData[15 if placedInQueueTMK else 13] += cnt # интернет
                 if isVisited:
-                    personData[14] += cnt # интернет
+                    personData[16 if placedInQueueTMK else 14] += cnt # интернет
             else: # samson
                 if isSamePerson:
-                    personData[3] += cnt # актив
+                    personData[3] += cnt # Актив (НКТ)
                     if isVisited:
-                        personData[4] += cnt # актив
+                        personData[4] += cnt # Актив (НКТ)
                 elif isSameOrg and recorderHasSpeciality:
-                    personData[5] += cnt # консультация
+                    personData[7 if placedInQueueTMK else 5] += cnt # консультация
                     if isVisited:
-                        personData[6] += cnt # консультация
+                        personData[8 if placedInQueueTMK else 6] += cnt # консультация
                 elif recordClass==0:
-                    personData[7] += cnt # сотр.ЛПУ
+                    personData[9 if placedInQueueTMK else 7] += cnt # сотр.ЛПУ
                     if isVisited:
-                        personData[8] += cnt # сотр.ЛПУ
+                        personData[10 if placedInQueueTMK else 8] += cnt # сотр.ЛПУ
+                if isSamePerson and recordType == 4 and placedInQueueTMK:
+                    personData[5] += cnt # Актив (НКТ-ТМК)
+                    if isVisited:
+                        personData[6] += cnt # Актив (НКТ-ТМК)
                         
 
         begRecordDate     = params.get('begRecordDate', None)
@@ -423,7 +452,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
         return result
 
 
-    def makeTable(self, cursor, doc, isOvertime, params, groupByOrgStructure, hidePersons, topOrgStructureId, appointmentType):
+    def makeTable(self, cursor, doc, isOvertime, placedInQueueTMK, params, groupByOrgStructure, hidePersons, topOrgStructureId, appointmentType):
         if isOvertime:
             type = u'На дому' if appointmentType == CSchedule.atHome else u'Амбулаторно'
             tableColumns = [('3%', [u'№',               u'',              u'',           u'',           u'',     u''],           CReportBase.AlignLeft),
@@ -433,7 +462,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
                             ('3%', [u'',                u'',              u'',           u'',           u'',     u'сверхплана'], CReportBase.AlignRight),
                             ('3%', [u'',                u'Выполнено',     u'',           u'',           u'',     u'планово'],    CReportBase.AlignRight),
                             ('3%', [u'',                u'',              u'',           u'',           u'',     u'сверхплана'], CReportBase.AlignRight),
-                            ('3%', [u'',                u'Актив',         u'',           u'',           u'зап.', u'планово'],    CReportBase.AlignRight),
+                            ('3%', [u'',                u'Актив (НКТ)',   u'',           u'',           u'зап.', u'планово'],    CReportBase.AlignRight),
                             ('3%', [u'',                u'',              u'',           u'',           u'',     u'сверхплана'], CReportBase.AlignRight),
                             ('3%', [u'',                u'',              u'',           u'',           u'вып.', u'планово'],    CReportBase.AlignRight),
                             ('3%', [u'',                u'',              u'',           u'',           u'',     u'сверхплана'], CReportBase.AlignRight),
@@ -459,10 +488,19 @@ class CPreRecordPlanExecutionByDoctors(CReport):
                             ('3%', [u'',                u'',              u'',           u'',           u'',     u'сверхплана'], CReportBase.AlignRight)
                            ]
 
+            if placedInQueueTMK:
+                for clmn in [
+                    ('3%', [u'', u'Актив (НКТ-ТМК)', u'', u'', u'зап.', u'планово'], CReportBase.AlignRight),
+                    ('3%', [u'', u'', u'', u'', u'', u'сверхплана'], CReportBase.AlignRight),
+                    ('3%', [u'', u'', u'', u'', u'вып.', u'планово'], CReportBase.AlignRight),
+                    ('3%', [u'', u'', u'', u'', u'', u'сверхплана'], CReportBase.AlignRight),
+                ]:
+                    tableColumns.insert(11, clmn)
+
             table = createTable(cursor, tableColumns)
             table.mergeCells(0, 0, 6, 1)
             table.mergeCells(0, 1, 6, 1)
-            table.mergeCells(0, 2, 1, 29)
+            table.mergeCells(0, 2, 1, 29 if placedInQueueTMK else 33)
             table.mergeCells(1, 2, 5, 1)
             table.mergeCells(1, 3, 4, 2)
             table.mergeCells(2, 3, 4, 1)
@@ -473,23 +511,45 @@ class CPreRecordPlanExecutionByDoctors(CReport):
             table.mergeCells(1, 7, 3, 4)
             table.mergeCells(4, 7, 1, 2)
             table.mergeCells(4, 9, 1, 2)
-            table.mergeCells(1, 11, 3, 4)
-            table.mergeCells(4, 11, 1, 2)
-            table.mergeCells(4, 13, 1, 2)
-            table.mergeCells(1, 15, 1, 16)
-            table.mergeCells(2, 15, 2, 4)
-            table.mergeCells(4, 15, 1, 2)
-            table.mergeCells(4, 17, 1, 2)
-            table.mergeCells(2, 19, 1, 12)
-            table.mergeCells(3, 19, 1, 4)
-            table.mergeCells(4, 19, 1, 2)
-            table.mergeCells(4, 21, 1, 2)
-            table.mergeCells(3, 23, 1, 4)
-            table.mergeCells(4, 23, 1, 2)
-            table.mergeCells(4, 25, 1, 2)
-            table.mergeCells(3, 27, 1, 4)
-            table.mergeCells(4, 27, 1, 2)
-            table.mergeCells(4, 29, 1, 2)
+            if placedInQueueTMK:
+                table.mergeCells(1, 11, 3, 4)
+                table.mergeCells(4, 11, 1, 2)
+                table.mergeCells(4, 13, 1, 2)
+                table.mergeCells(1, 15, 3, 4)
+                table.mergeCells(4, 15, 1, 2)
+                table.mergeCells(4, 17, 1, 2)
+                table.mergeCells(1, 19, 1, 16)
+                table.mergeCells(2, 19, 2, 4)
+                table.mergeCells(4, 19, 1, 2)
+                table.mergeCells(4, 21, 1, 2)
+                table.mergeCells(2, 23, 1, 12)
+                table.mergeCells(3, 23, 1, 4)
+                table.mergeCells(4, 23, 1, 2)
+                table.mergeCells(4, 25, 1, 2)
+                table.mergeCells(3, 27, 1, 4)
+                table.mergeCells(4, 27, 1, 2)
+                table.mergeCells(4, 29, 1, 2)
+                table.mergeCells(3, 31, 1, 4)
+                table.mergeCells(4, 31, 1, 2)
+                table.mergeCells(4, 33, 1, 2)
+            else:
+                table.mergeCells(1, 11, 3, 4)
+                table.mergeCells(4, 11, 1, 2)
+                table.mergeCells(4, 13, 1, 2)
+                table.mergeCells(1, 15, 1, 16)
+                table.mergeCells(2, 15, 2, 4)
+                table.mergeCells(4, 15, 1, 2)
+                table.mergeCells(4, 17, 1, 2)
+                table.mergeCells(2, 19, 1, 12)
+                table.mergeCells(3, 19, 1, 4)
+                table.mergeCells(4, 19, 1, 2)
+                table.mergeCells(4, 21, 1, 2)
+                table.mergeCells(3, 23, 1, 4)
+                table.mergeCells(4, 23, 1, 2)
+                table.mergeCells(4, 25, 1, 2)
+                table.mergeCells(3, 27, 1, 4)
+                table.mergeCells(4, 27, 1, 2)
+                table.mergeCells(4, 29, 1, 2)
         else:
             type = u'На дому' if appointmentType == CSchedule.atHome else u'Амбулаторно'
             tableColumns = [('5%', [u'№',                      u'',          u'',           u''],     CReportBase.AlignLeft),
@@ -497,7 +557,7 @@ class CPreRecordPlanExecutionByDoctors(CReport):
                             ('5%', [type,     u'План',         u'',          u'',           u''],     CReportBase.AlignRight),
                             ('5%', [u'',      u'Запись',       u'',          u'',           u''],     CReportBase.AlignRight),
                             ('5%', [u'',      u'Выполнено',    u'',          u'',           u''],     CReportBase.AlignRight),
-                            ('5%', [u'',      u'Актив',        u'',          u'',           u'зап.'], CReportBase.AlignRight),
+                            ('5%', [u'',      u'Актив (НКТ)',  u'',          u'',           u'зап.'], CReportBase.AlignRight),
                             ('5%', [u'',      u'',             u'',          u'',           u'вып.'], CReportBase.AlignRight),
                             ('5%', [u'',      u'Консультация', u'',          u'',           u'зап.'], CReportBase.AlignRight),
                             ('5%', [u'',      u'',             u'',          u'',           u'вып.'], CReportBase.AlignRight),
@@ -511,22 +571,46 @@ class CPreRecordPlanExecutionByDoctors(CReport):
                             ('5%', [u'',      u'',             u'',          u'',           u'вып.'], CReportBase.AlignRight)
                            ]
 
+            if placedInQueueTMK:
+                # tableColumns[1][0] = '10%'
+                for clmn in [
+                    ('5%', [u'', u'Актив (НКТ-ТМК)', u'', u'', u'зап.'], CReportBase.AlignRight),
+                    ('5%', [u'', u'', u'', u'', u'вып.'], CReportBase.AlignRight),
+                ]:
+                    tableColumns.insert(7, clmn)
+
             table = createTable(cursor, tableColumns)
             table.mergeCells(0, 0, 5, 1)
             table.mergeCells(0, 1, 5, 1)
-            table.mergeCells(0, 2, 1, 16)
-            table.mergeCells(1, 2, 4, 1)
-            table.mergeCells(1, 3, 4, 1)
-            table.mergeCells(1, 4, 4, 1)
-            table.mergeCells(1, 5, 3, 2)
-            table.mergeCells(1, 7, 3, 2)
-            table.mergeCells(1, 9, 1, 8)
-            table.mergeCells(2, 9, 2, 2)
-            table.mergeCells(1, 10, 1, 8)
-            table.mergeCells(2, 11, 1, 6)
-            table.mergeCells(3, 11, 1, 2)
-            table.mergeCells(3, 13, 1, 2)
-            table.mergeCells(3, 15, 1, 2)
+            if placedInQueueTMK:
+                table.mergeCells(0, 2, 1, 18)
+                table.mergeCells(1, 2, 4, 1)
+                table.mergeCells(1, 3, 4, 1)
+                table.mergeCells(1, 4, 4, 1)
+                table.mergeCells(1, 5, 3, 2)
+                table.mergeCells(1, 7, 3, 2)
+                table.mergeCells(1, 9, 3, 2)
+                table.mergeCells(1, 11, 1, 8)
+                table.mergeCells(2, 11, 2, 2)
+                table.mergeCells(1, 12, 1, 8)
+                table.mergeCells(2, 13, 1, 6)
+                table.mergeCells(3, 13, 1, 2)
+                table.mergeCells(3, 15, 1, 2)
+                table.mergeCells(3, 17, 1, 2)
+            else:
+                table.mergeCells(0, 2, 1, 16)
+                table.mergeCells(1, 2, 4, 1)
+                table.mergeCells(1, 3, 4, 1)
+                table.mergeCells(1, 4, 4, 1)
+                table.mergeCells(1, 5, 3, 2)
+                table.mergeCells(1, 7, 3, 2)
+                table.mergeCells(1, 9, 1, 8)
+                table.mergeCells(2, 9, 2, 2)
+                table.mergeCells(1, 10, 1, 8)
+                table.mergeCells(2, 11, 1, 6)
+                table.mergeCells(3, 11, 1, 2)
+                table.mergeCells(3, 13, 1, 2)
+                table.mergeCells(3, 15, 1, 2)
 
         reportResize = len(tableColumns) - 2
         reportData = self.analyzeDataOvertime(selectData(params), params, reportResize) if isOvertime else self.analyzeData(selectData(params), params, reportResize)
@@ -638,6 +722,7 @@ class CPreRecordDoctorsDialog(CDialogBase, Ui_PreRecordPlanExecutionByDoctorsDia
         self.cmbPerson.setValue(params.get('personId', None))
         self.chkGroupByOrgStructure.setChecked(bool(params.get('groupByOrgStructure', None)))
         self.chkHidePersons.setChecked(bool(params.get('hidePersons', None)))
+        self.chkPlacedInQueueTMK.setChecked(bool(params.get('placedInQueueTMK', None)))
         if params.get('appointmentType', CSchedule.atAmbulance) == CSchedule.atHome:
             self.cmbAppointmentType.setCurrentIndex(1)
         else:
@@ -658,6 +743,7 @@ class CPreRecordDoctorsDialog(CDialogBase, Ui_PreRecordPlanExecutionByDoctorsDia
                     personId          = self.cmbPerson.value(),
                     groupByOrgStructure = self.chkGroupByOrgStructure.isChecked(),
                     hidePersons       = self.chkHidePersons.isChecked(),
+                    placedInQueueTMK  = self.chkPlacedInQueueTMK.isChecked(),
                     appointmentType   = CSchedule.atAmbulance if self.cmbAppointmentType.currentIndex() == 0 else CSchedule.atHome,
                     isOvertime        = self.chkOvertime.isChecked()
                    )

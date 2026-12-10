@@ -360,6 +360,10 @@ class CActionPropertiesTableModel(QAbstractTableModel):
             elif QtGui.qApp.preferences.propertyColor:
                 if role == Qt.BackgroundColorRole and (property.type().penalty > 0 or property.type().isFill) and not property.getValue():
                     return QVariant(QtGui.QBrush(QtGui.QColor(QtGui.qApp.preferences.propertyColor)))
+            elif QtGui.qApp.checkGlobalPreference(u'highlightRequiredFields', u'да'):
+                if role == Qt.BackgroundColorRole and (property.type().penalty > 0 or property.type().isFill) and not property.getValue():
+                    return QVariant(QtGui.QBrush(QtGui.QColor('#FFFF7F')))
+                
             if role == Qt.FontRole:
                 evaluation = property.getEvaluation()
                 if evaluation and abs(evaluation) == 2:

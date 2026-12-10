@@ -114,8 +114,8 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
             # обновить содержимое виджета редактирования строки выбранными файлами
             selected = []
             for index in view.selectionModel().selectedRows():
-                selected.append('"{}"'.format(forceString(index.data())))
-            lineEdit.setText(' '.join(selected))
+                selected.append(u'"{}"'.format(forceString(index.data())))
+            lineEdit.setText(u' '.join(selected))
 
         dialog = QtGui.QFileDialog(parent, windowTitle=caption)
         dialog.setFileMode(dialog.ExistingFiles)

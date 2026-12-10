@@ -151,6 +151,16 @@ type_polis_oms = {
 
 }
 
+ATTACH_AREA_TYPE_SORT_ORDER = {
+        '1': 0,  # терапевтический — сверху
+        '2': 1,  # акушерско-гинекологический
+        '3': 2,  # стоматологический
+        '5': 3,  # ФАП
+        '4': 4,  # СМП — внизу
+    }
+
+def attach_area_type_sort_key(item):
+    return ATTACH_AREA_TYPE_SORT_ORDER.get(forceString(item.get('attach_areaType', None)), 99)
 
 class Ferzl_service:
     def __init__(self):
@@ -202,12 +212,13 @@ class Ferzl_service:
                 
                 if response_data:
                     # Проверяем наличие ошибок в ответе
-                    errors = response_data.get('errors')
+                    errors = response_data.get('errors', None)
                     if errors:
                         error_item = errors.get('errorItem', {})
                         error_message = forceString(error_item.get('message') or '')
+                        error_code = forceString(error_item.get('code', ''))
                         result_dict['massage'] = error_message
-                        return {'result': False, 'elements': error_message}
+                        return {'result': False, 'elements': error_message, 'error_code': error_code}
                     # Проверяем наличие статуса
                     status = response_data.get('status')
                     if status:
@@ -228,15 +239,21 @@ class Ferzl_service:
                         policy_pcyNum = forceString(info.get('policyNumEnp', None))
                         policy_pcySer = forceString(info.get('policySer', None))
                         policy_pcyDateB = forceString(info.get('policyValidFrom', None))
+                        policy_pcyDateTo = forceString(info.get('policyValidTo', None))
                         # policy_enp = forceString(info.get('policyNumEnp',None))
                         policy_pcyType = forceString(info.get('policyType', None))
                         policy_pcyStatus = forceString(info.get('policyStatus', None))
                         policy_gender = forceString(info.get('gender', None))
+                        birthDay = forceString(info.get('birthDay', None))
                         fio = forceString(info.get('fio', None))
 
                         policy_dict = {}
                         if fio:
                             message = message + u'\nФИО: ' + fio
+                        if birthDay:
+                            birthDay = datetime.strptime(birthDay, '%Y-%m-%d')
+                            birthDay = birthDay.date().strftime('%d.%m.%Y')
+                            message = message + u'\nДата рождения:  ' + birthDay
                         if policy_gender:
                             message = message + u'\nПол: ' + getNrData_gender[policy_gender]
                         if policy_pcySer:
@@ -252,21 +269,33 @@ class Ferzl_service:
                             policy_pcyDateB = policy_pcyDateB.date().strftime('%d.%m.%Y')
                             # policy_dict['policy_pcyDateB'] = policy_pcyDateB
                             message = message + u'\nДата начала действия:  ' + policy_pcyDateB
+                        if policy_pcyDateTo:
+                            policy_pcyDateTo = datetime.strptime(policy_pcyDateTo, '%Y-%m-%d')
+                            policy_pcyDateTo = policy_pcyDateTo.date().strftime('%d.%m.%Y')
+                            # policy_dict['policy_pcyDateB'] = policy_pcyDateB
+                            message = message + u'\nДата окончания действия:  ' + policy_pcyDateTo
+                        
                         if policy_pcyType:
                             # policy_dict['policy_pcyType'] = policy_pcyType
                             message = message + u'\nТип полиса: ' + type_polis_oms[policy_pcyType]
+
                         if policy_insurfCode:
-                            smt = u"""SELECT Organisation.fullName as fullName
-                                                FROM Organisation_Identification
-                                                INNER JOIN rbAccountingSystem ON rbAccountingSystem.id = Organisation_Identification.system_id
-                                                INNER JOIN Organisation ON Organisation.id = Organisation_Identification.master_id
-                                                WHERE rbAccountingSystem.urn = 'urn:oid:1.2.643.5.1.13.2.1.1.635' AND Organisation_Identification.value = {0}""".format(policy_insurfCode)
-                            query = QtGui.qApp.db.query(smt)
-                            if query.next():
-                                fullName = query.record().value('fullName')
+                            db = QtGui.qApp.db
+                            table_org = db.table('Organisation')
+                            cond = [table_org['isActive'].eq(1),
+                                    table_org['isInsurer'].eq(1),
+                                    table_org['deleted'].eq(0),
+                                    table_org['head_id'].isNull(),
+                                    table_org['smoCode'].eq(forceString(policy_insurfCode))]
+                            if policy_terrCode:
+                                cond.append(table_org['OKATO'].eq(forceString(policy_terrCode)))
+                            record = db.getRecordEx(table_org, 'fullName', cond)
+                            if record:
+                                fullName = forceString(record.value('fullName'))
                                 if fullName:
                                     message = message + u'\nНаименование СМО: ' + forceString(fullName)
                             message = message + u'\nКод СМО: ' + policy_insurfCode
+
                         if policy_terrCode:
                             message = message + u'\nOKATO: ' + policy_terrCode
                             
@@ -297,6 +326,7 @@ class Ferzl_service:
             else:
                 return {'result': False, 'elements': None}
             # return result_dict
+        return dict()
 
     def getfindPersonsByPersCriteria(self, params_dict={}):
 
@@ -438,7 +468,7 @@ class Ferzl_service:
             if isinstance(jsonRequest, dict) and jsonRequest.get('success') is False:
                 error = jsonRequest.get('error') or {}
                 result_dict['massage'] = forceString(error.get('message') or jsonRequest.get('message') or '')
-                return {'result': False, 'elements': result_dict['massage']}
+                return {'result': False, 'massges_info': result_dict['massage']}
             
             oip, policy, attach, person = None, None, None, None
             firstName, surname, patronymic, birthDay, gender, deathDate, whenMerged = None, None, None, None, None, None, None
@@ -699,7 +729,7 @@ class Ferzl_service:
                     attach = result_dict['elements'].get('attach', None)
                     if attach:
                         if len(attach)> 0:
-                            for item in attach:
+                            for item in sorted(attach, key=attach_area_type_sort_key):
                                 message = message +u'\n'
                                 if item.get('attach_areaType', None):
                                     message = message + u'Профиль прикрепления: ' + getPersonData_areaType.get(forceString(item.get('attach_areaType'))) + u'\n'
@@ -710,11 +740,23 @@ class Ferzl_service:
                                 if item.get('attach_dateAttachE', None):
                                     message = message + u'Дата окончания прикрепления: ' + item.get('attach_dateAttachE') + u'\n'
                                 if item.get('attach_moCode', None):
-                                    mo_request = u"SELECT shortName FROM Organisation WHERE smoCode = '" + forceString(item.get('attach_moCode')) + "' AND deleted = 0 AND isActive = 1 LIMIT 1 "
+                                    mo_request = u"SELECT shortName FROM Organisation WHERE smoCode = '" + forceString(item.get('attach_moCode')) + "' AND deleted = 0 AND isActive = 1 AND head_id IS NULL LIMIT 1"
                                     mo_query = QtGui.qApp.db.query(mo_request)
                                     if mo_query.next():
                                         shortName = mo_query.record().value('shortName')
                                         message = message + u"МО прикрепления: " + forceString(item.get('attach_moCode')) + u' - ' + forceString(shortName) + u'\n'
+                                if item.get('attach_depId', None):
+                                    mo_request = u"SELECT m.name AS shortName FROM `v1.2.643.2.69.1.1.1.64` m WHERE m.depart_oid = '" + forceString(
+                                        item.get('attach_depId')) + "' AND deleted = 0  LIMIT 1 "
+                                    mo_query = QtGui.qApp.db.query(mo_request)
+                                    if mo_query.next():
+                                        shortName = mo_query.record().value('shortName')
+                                        message = message + u"Подразделение: " + forceString(shortName) + u'\n'
+                                    else:
+                                        message = message + u"Подразделение: " + forceString(
+                                            item.get('attach_depId', None))
+                                else:
+                                    message = message + u''  # u"МО прикрепления: -"
                                 if item.get('attach_moFId', None):
                                     message = message + u'Идентификатор филиала МО: ' + item.get('attach_moFId') + u'\n'
                                 if item.get('attach_moOkato', None):
@@ -1861,7 +1903,7 @@ None, None, None, None, None, None, None, None, None, None, None, None, None, No
             dataJson['data']['patronymicEstim'] = clientInfo.patrName
             dataJson['data']['gender'] = clientInfo.sexCode
             if clientInfo.SNILS:
-                dataJson['data']['gender'] = unformatSNILS(clientInfo.SNILS)
+                dataJson['data']['snils'] = unformatSNILS(clientInfo.SNILS)
             for socStatusTypeId in clientInfo.socStatuses:
                 if CSocStatusTypeCache.getCode(socStatusTypeId) == u'м643':
                     dataJson['data']['ctznOksm'] = 'RUS'

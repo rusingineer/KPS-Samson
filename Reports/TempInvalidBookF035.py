@@ -180,6 +180,7 @@ def selectData(params):
     cols.append(u"COALESCE ({0}, {1}) AS expert4".format(
         getPropertyValue(u'Эксперт 4', u'expert4', u'ActionProperty_Person').replace(u'AS expert4', u''),
         getPropertyValue(u'Эксперт 4', u'expert4', u'ActionProperty_String').replace(u'AS expert4', u'')))
+    cols.append(u"(select vp.name from vrbPerson vp where vp.id = Action.`person_id`) as `executor`")
     cols.append(u'''(SELECT rbSocStatusType.name
 FROM rbSocStatusType
 INNER JOIN rbSocStatusClassTypeAssoc ON rbSocStatusClassTypeAssoc.type_id = rbSocStatusType.id
@@ -188,6 +189,13 @@ INNER JOIN ClientSocStatus ON (ClientSocStatus.socStatusClass_id = rbSocStatusCl
 WHERE rbSocStatusClass.code = 9 AND ClientSocStatus.client_id = Client.id AND ClientSocStatus.deleted = 0
 ORDER BY ClientSocStatus.begDate DESC, ClientSocStatus.endDate DESC
 LIMIT 1) AS socStatus''')
+    if params.get('numberVk', 0):
+        cols.append(u'''(SELECT APS.value FROM ActionProperty AS AP
+INNER JOIN ActionPropertyType AS APT ON AP.type_id = APT.id
+INNER JOIN ActionProperty_String AS APS ON APS.id = AP.id
+WHERE AP.action_id = Action.id AND APT.actionType_id = Action.actionType_id
+AND Action.id IS NOT NULL AND APS.value != '' AND APT.deleted = 0 AND AP.deleted = 0 
+AND APT.name = 'Номер' LIMIT 1) AS numberVK''')
 
     return db.getRecordList(queryTable, cols, cond, u'Action.endDate, expertNumberExpertise')
 
@@ -271,6 +279,7 @@ class CTempInvalidBookF035(CReport):
         isRegAddress = params.get('isRegAddress', 0)
         isNumberPolicy = params.get('isNumberPolicy', 0)
         isClientId = params.get('isClientId', 0)
+        isnumberVk = params.get('numberVk', 0)
         cursor.insertBlock()
         tableColumns = [
             ('2%', [u'N п/п', u'', u'1' ], CReportBase.AlignLeft),
@@ -293,8 +302,11 @@ class CTempInvalidBookF035(CReport):
             ('4.9%', [u'Дата получения заключения МСЭ или других учреждений, срок его действия', u'', u'18'], CReportBase.AlignLeft),
             ('4.9%', [u'Дополнительная информация по заключению других (специализиро-ванных) учреждений. Примечания', u'', u'19'], CReportBase.AlignLeft),
             ('4.9%', [u'Основной состав экспертов', u'', u'20'], CReportBase.AlignLeft),
-            ('4.9%', [u'Подписи экспертов', u'', u'21'], CReportBase.AlignLeft),
+            ('4.9%', [u'Подписи экспертов', u'', u'21'], CReportBase.AlignLeft)
             ]
+
+        if isnumberVk:
+            tableColumns.append(('4.9%', [u'Номер протокола', u'', u'22'], CReportBase.AlignLeft))
 
         table = createTable(cursor, tableColumns, duplicateHeaderOnNewPage=False)
         table.mergeCells(0, 0, 2, 1)
@@ -314,6 +326,8 @@ class CTempInvalidBookF035(CReport):
         table.mergeCells(0, 18, 2, 1)
         table.mergeCells(0, 19, 2, 1)
         table.mergeCells(0, 20, 2, 1)
+        if isnumberVk:
+            table.mergeCells(0, 21, 2, 1)
 
         cnt = params.get('cntUser', 1)
         actionIdList = []
@@ -379,8 +393,12 @@ class CTempInvalidBookF035(CReport):
                 expert4 = forceString(record.value('expert4'))
                 expert4 = getPersonName(expert4) if expert4.isdigit() else expert4
                 expert4 = expert4 + u',' if expert4.replace(u' ', u'') != u"" else expert4
-                expert = u'\n'.join(name for name in [expert1, expert2, expert3, expert4] if name)
+                executor = forceString(record.value('executor'))
+                expert = u'\n'.join(name for name in [expert1, expert2, expert3, expert4, executor] if name)
                 expert = expert[:-1]
+                numberVK = None
+                if isnumberVk:
+                    numberVK = forceString(record.value('numberVK'))
 
                 i = table.addRow()
                 table.setText(i, 0, cnt)
@@ -403,6 +421,8 @@ class CTempInvalidBookF035(CReport):
                 table.setText(i, 17, dateMSE)
                 table.setText(i, 18, u'\n'.join(name for name in [reasonMSEName, restrictionMSEName, disabilityMSEName, dateLastMSEName] if name))
                 table.setText(i, 19, expert)
+                if isnumberVk:
+                    table.setText(i, 21, numberVK)
                 cnt += 1
 
         return doc

@@ -304,11 +304,15 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
 
     @pyqtSignature('')
     def on_btnPlanning_clicked(self):
+        lenActions = len(self.modelActionsSummary.items())
         actionListToNewEvent = []
-        self.prepare(self.clientId, self.eventTypeId, self.orgId, self.personId, self.eventDate, self.eventDate, None, None, None, None, None, isEdit=True)
-        self.initPrevEventTypeId(self.eventTypeId, self.clientId)
-        self.initPrevEventId(None)
+        self.prepare(self.clientId, self.eventTypeId, self.orgId, self.personId, self.eventDate, self.eventDate, None, None, None, None, None, isEdit=True) 
+        if not self.prevEventId:
+            self.initPrevEventTypeId(self.eventTypeId, self.clientId)
+            self.initPrevEventId(None)
         self.addActions(actionListToNewEvent)
+        if lenActions != len(self.modelActionsSummary.items()):
+            self.setIsDirty(True)
 
 
     @pyqtSignature('')
@@ -457,13 +461,35 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
                 presentActionTypes.append(actionTypeId)
                 if not self.checkMaxOccursLimit(actionTypeId) and actionTypeId not in maxOccursLimitActionTypes:
                     maxOccursLimitActionTypes.append(actionTypeId)
+                    
+        if self.prevEventId: # не добавлять поступление, если продолжение
+            db = QtGui.qApp.db
+            if self.prevEventId:
+                tableAction = db.table('Action')
+                prevActionTypeIds = db.getDistinctIdList(tableAction, 'actionType_id', [
+                    tableAction['event_id'].eq(self.prevEventId),
+                    tableAction['deleted'].eq(0)
+                ])
+                for atId in prevActionTypeIds:
+                    if forceString(atId) not in presentActionTypes:
+                        presentActionTypes.append(forceString(atId))
+
+            # tableActionType = db.table('ActionType') На случай, если вообще не надо добавлять
+            # receivedActionTypeIds = db.getDistinctIdList(tableActionType, 'id', [
+            #     tableActionType['flatCode'].like(u'received%'),
+            #     tableActionType['deleted'].eq(0)
+            # ])
+            # for atId in receivedActionTypeIds:
+            #     if forceString(atId) not in presentActionTypes:
+            #         presentActionTypes.append(forceString(atId))
+            
         form = getEventTypeForm(eventTypeId)
         if (form != u'090' and QtGui.qApp.userHasRight(urAccessF025planner)) or (form == u'090' and QtGui.qApp.userHasAnyRight([urAccessF090planner,])):
             dlg = CPreF025Dialog(self, self.contractTariffCache)
             try:
                 dlg.setBegDateEvent(eventSetDatetime.date() if isinstance(eventSetDatetime, QDateTime) else eventSetDatetime)
                 dlg.prepare(clientId, eventTypeId, eventDate, self.personId, self.personSpecialityId, self.personTariffCategoryId, 
-                            flagHospitalization, actionTypeIdValue, tissueTypeId, self.itemId(), presentActionTypes = presentActionTypes, maxOccursLimitActionTypes = maxOccursLimitActionTypes)
+                            flagHospitalization, actionTypeIdValue, tissueTypeId, eventId = self.itemId(), presentActionTypes = presentActionTypes, maxOccursLimitActionTypes = maxOccursLimitActionTypes)
                 if dlg.diagnosticsTableIsNotEmpty() or dlg.actionsTableIsNotEmpty():
                     if not dlg.exec_():
                         return False
@@ -501,6 +527,8 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
                           self.tabMisc.modelAPActions]):
                 if actionTypeId in model.actionTypeIdList:
                     if actionTypeId in idListActionType and not actionByNewEvent:
+                        if self.prevEventId:
+                            continue
                         addActionTypeRowAndEmitSignal(model, actionTypeId, amount)
                         i = self.modelActionsSummary.itemIndex.index((iModel, model.rowCount()-2))
                         self.onActionChanged(i)
@@ -1290,8 +1318,8 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
             if len(items) > 0:
                 item = items[0]
                 MKB = forceStringEx(item.value('MKB'))
-                if (MKB >= u'O00' and MKB <= u'O99.99') or (MKB >= u'Z30' and MKB <= u'Z39.99'):
-                    isEnabled = True
+                rec = db.getRecordEx('rbMKB_vimis', 'code', ['rbMKB_vimis.profile = "AKINEO"', 'rbMKB_vimis.code = "{}"'.format(MKB)])
+                isEnabled = forceBool(rec.value(0)) if rec else False
             if not isEnabled:
                 return True
             actionId = None

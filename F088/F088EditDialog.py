@@ -1603,9 +1603,13 @@ class CF088EditDialog(CItemEditorBaseDialog, Ui_F088Dialog):
     @pyqtSignature('int')
     def on_cmbClientRelationRepresentative_currentIndexChanged(self, value):
         if not self.isRelationRepresentativeSetClientId:
-            self.recordEvent.setValue('relative_id', toVariant(self.cmbClientRelationRepresentative.value()))
-            self.tabNotes.cmbClientRelationConsents.setClientId(self.clientId)
-            self.tabNotes.cmbClientRelationConsents.setValue(forceRef(self.recordEvent.value('relative_id')))
+            self.isRelationRepresentativeSetClientId = True
+            try:
+                self.recordEvent.setValue('relative_id', toVariant(self.cmbClientRelationRepresentative.value()))
+                self.tabNotes.cmbClientRelationConsents.setClientId(self.clientId)
+                self.tabNotes.cmbClientRelationConsents.setValue(forceRef(self.recordEvent.value('relative_id')))
+            finally:
+                self.isRelationRepresentativeSetClientId = False
 
 
     @pyqtSignature('int')

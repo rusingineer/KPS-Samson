@@ -894,7 +894,7 @@
         </widget>
        </item>
        <item row="0" column="1">
-        <widget class="CRBComboBox" name="cmbService"/>
+        <widget class="CRBServiceComboBox" name="cmbService"/>
        </item>
        <item row="0" column="3">
         <widget class="CRBComboBox" name="cmbQuotaType"/>
@@ -1029,27 +1029,37 @@
   <customwidget>
    <class>CRBComboBox</class>
    <extends>QComboBox</extends>
-   <header location="global">library/crbcombobox.h</header>
+   <header>library/crbcombobox.h</header>
   </customwidget>
   <customwidget>
    <class>CInDocTableView</class>
    <extends>QTableView</extends>
-   <header location="global">library/InDocTable.h</header>
-  </customwidget>
-  <customwidget>
-   <class>COrgComboBox</class>
-   <extends>QComboBox</extends>
-   <header location="global">Orgs/OrgComboBox.h</header>
-  </customwidget>
-  <customwidget>
-   <class>CTableView</class>
-   <extends>QTableView</extends>
-   <header location="global">library/TableView.h</header>
+   <header>library/InDocTable.h</header>
   </customwidget>
   <customwidget>
    <class>CPersonComboBoxEx</class>
    <extends>QComboBox</extends>
-   <header location="global">Orgs/PersonComboBoxEx.h</header>
+   <header>Orgs/PersonComboBoxEx.h</header>
+  </customwidget>
+  <customwidget>
+   <class>CTableView</class>
+   <extends>QTableView</extends>
+   <header>library/TableView.h</header>
+  </customwidget>
+  <customwidget>
+   <class>COrgComboBox</class>
+   <extends>QComboBox</extends>
+   <header>Orgs/OrgComboBox.h</header>
+  </customwidget>
+  <customwidget>
+   <class>CActionServiceTypeComboBox</class>
+   <extends>QComboBox</extends>
+   <header>Events/ActionServiceType.h</header>
+  </customwidget>
+  <customwidget>
+   <class>CRBServiceComboBox</class>
+   <extends>QComboBox</extends>
+   <header>RefBooks/Service/RBServiceComboBox.h</header>
   </customwidget>
   <customwidget>
    <class>CDbComboBox</class>
@@ -1060,11 +1070,6 @@
    <class>COrgSrtuctureJobsView</class>
    <extends>QTableView</extends>
    <header location="global">Resources/OrgStructureJobs.h</header>
-  </customwidget>
-  <customwidget>
-   <class>CActionServiceTypeComboBox</class>
-   <extends>QComboBox</extends>
-   <header location="global">Events/ActionServiceType.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

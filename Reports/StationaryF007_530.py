@@ -1521,7 +1521,7 @@ def getReceived(isPermanentBed, noProfileBed, bedsSchedule, begDateTime, endDate
     queryTable = queryTable.innerJoin(tableEventType, tableEvent['eventType_id'].eq(tableEventType['id']))
     queryTable = queryTable.innerJoin(tableClient, tableEvent['client_id'].eq(tableClient['id']))
     queryTable = queryTable.innerJoin(tableMovingAction,
-                                      "MovingAction.id = (SELECT min(Action.id) FROM Action WHERE Action.event_id = Event.id AND Action.deleted = 0 AND Action.actionType_id IN ({0}))".format(
+                                      "MovingAction.id = (SELECT Action.id FROM Action WHERE Action.event_id = Event.id AND Action.deleted = 0 AND Action.actionType_id IN ({0}) order by begDate LIMIT 1)".format(
                                           ','.join(
                                               [str(id) for id in actionTypeMovingList]) if actionTypeMovingList else 0))
     queryTable = queryTable.leftJoin(tableAPTHB, db.joinAnd(

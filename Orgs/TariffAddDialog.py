@@ -126,6 +126,7 @@ class CTariffAddDialog(CDialogBase,  Ui_TariffAddDialog):
         self.newRecords = []
         self.updatedRecords = {}
         self.parent.lastAddDialogDate = self.edtDate.date()
+        oldTariff = None
         for record in self.model._items:
             if(record.value("isActive").toBool()):
                 service_id = record.value("id").toInt()[0]

@@ -118,24 +118,63 @@
        <string>Мероприятия</string>
       </property>
       <layout class="QGridLayout" name="gridLayout_2">
-       <property name="margin">
-        <number>4</number>
-       </property>
-       <property name="spacing">
-        <number>4</number>
-       </property>
-       <item row="2" column="2">
-        <spacer name="horizontalSpacer_2">
-         <property name="orientation">
-          <enum>Qt::Horizontal</enum>
+       <item row="0" column="0" colspan="4">
+        <widget class="CSortFilterProxyInDocTableView" name="tblActions"/>
+       </item>
+       <item row="1" column="0" colspan="2">
+        <layout class="QHBoxLayout" name="horizontalLayout_2">
+         <property name="spacing">
+          <number>6</number>
          </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>561</width>
-           <height>20</height>
-          </size>
+         <property name="leftMargin">
+          <number>0</number>
          </property>
-        </spacer>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="lblCode">
+           <property name="text">
+            <string>Код</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLineEdit" name="edtCodeFilter"/>
+         </item>
+        </layout>
+       </item>
+       <item row="1" column="2" colspan="2">
+        <layout class="QHBoxLayout" name="horizontalLayout_3">
+         <property name="leftMargin">
+          <number>0</number>
+         </property>
+         <property name="topMargin">
+          <number>0</number>
+         </property>
+         <property name="rightMargin">
+          <number>0</number>
+         </property>
+         <property name="bottomMargin">
+          <number>0</number>
+         </property>
+         <item>
+          <widget class="QLabel" name="lblName">
+           <property name="text">
+            <string>Название</string>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QLineEdit" name="edtNameFilter"/>
+         </item>
+        </layout>
        </item>
        <item row="2" column="0">
         <widget class="QPushButton" name="btnSelectActions">
@@ -162,7 +201,7 @@
          </property>
         </widget>
        </item>
-       <item row="2" column="1">
+       <item row="2" column="1" colspan="2">
         <widget class="QPushButton" name="btnDeselectActions">
          <property name="sizePolicy">
           <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
@@ -187,11 +226,18 @@
          </property>
         </widget>
        </item>
-       <item row="0" column="0" colspan="4">
-        <widget class="CSortFilterProxyInDocTableView" name="tblActions"/>
-       </item>
-       <item row="1" column="0" colspan="3">
-        <widget class="QLineEdit" name="edtNameFilter"/>
+       <item row="2" column="3">
+        <spacer name="horizontalSpacer_2">
+         <property name="orientation">
+          <enum>Qt::Horizontal</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>561</width>
+           <height>20</height>
+          </size>
+         </property>
+        </spacer>
        </item>
       </layout>
      </widget>
@@ -226,7 +272,6 @@
   <tabstop>btnSelectVisits</tabstop>
   <tabstop>btnDeselectVisits</tabstop>
   <tabstop>tblActions</tabstop>
-  <tabstop>edtNameFilter</tabstop>
   <tabstop>btnSelectActions</tabstop>
   <tabstop>btnDeselectActions</tabstop>
   <tabstop>buttonBox_3</tabstop>

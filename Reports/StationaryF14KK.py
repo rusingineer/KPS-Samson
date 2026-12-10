@@ -738,14 +738,11 @@ def selectDataOperation(params, orgStructureIdList, ageGroup=None):
         age(Client.birthDate, Action.endDate) as clientAge,
         Client.sex as clientSex,
         APOperationDevGroup.value as operationDevGroup,
-        CASE WHEN VOperationType.id IS NOT NULL THEN
-          VOperationType.code
-        WHEN VOperationType.id IS NULL AND ActionType.flatCode = 'oper_pdf' AND APSOperationType.value != '' THEN
-          APSOperationType.value
-        END as operationTypeCode,
+        VOperationType.code as operationTypeCode,
+        APSOperationType.value as operationTypeString,
         (ActionType.flatCode = 'oper_pdf' and rbMedicalAidType.regionalCode in ('401', '402')) as isVMT,
         (APComplication.value is not null) as isComplication,
-        (APLeavedResult.value = 'умер' or rbResult.code = '105') as isResultDeath,
+        ((APLeavedResult.value = 'умер' or rbResult.code = '105') and APResultDeath.value = 1) as isResultDeath,
         (APMKBAfterOperation.value between 'C00' and 'C97.99') as isOncology,
         (trim(APSurgicalPreparation.value) != '') as isMorphologicalStudy
     from Action
@@ -799,6 +796,17 @@ def selectDataOperation(params, orgStructureIdList, ageGroup=None):
                 and APT.deleted = 0
                 and AP.action_id = Action.id
                 and APT.name = 'Тип операции'
+            order by AP.id desc
+            limit 1
+        )
+        left join ActionProperty_Boolean as APResultDeath on APResultDeath.id = (
+            select AP.id
+            from ActionProperty as AP 
+                inner join ActionPropertyType as APT on APT.id = AP.type_id
+            where AP.deleted = 0
+                and APT.deleted = 0
+                and AP.action_id = Action.id
+                and APT.name = 'ПОСЛЕОПЕРАЦИОННАЯ ЛЕТАЛЬНОСТЬ'
             order by AP.id desc
             limit 1
         )
@@ -860,7 +868,7 @@ def selectDataOperation(params, orgStructureIdList, ageGroup=None):
     """
     join = []
     cond = []
-    actionTypeIdList = getActionTypeIdListByFlatCode([u'oper_pdf', u'kesarevo', u'vacuum'])
+    actionTypeIdList = getActionTypeIdListByFlatCode([u'oper_pdf', u'kesarevo', u'vacuum_asp'])
     if orgStructureIdList:
         cond.append(u'Person.orgStructure_id in (%s)' % ','.join([str(id) for id in orgStructureIdList]))
     socStatusClassId = params.get('socStatusClassId', None)
@@ -1475,8 +1483,9 @@ class CStationaryF14KK4000(CStationaryF14KK):
             record = query.record()
             clientAge = forceInt(record.value('clientAge'))
             operationTypeCode = forceString(record.value('operationTypeCode'))
-            if operationTypeCode and not operationTypeCode.isdigit():
-                partsOperationTypeCode = operationTypeCode.split('.', 1)
+            operationTypeString = forceString(record.value('operationTypeString'))
+            if not operationTypeCode and operationTypeString:
+                partsOperationTypeCode = operationTypeString.split('.', 1)
                 operationTypeCode = partsOperationTypeCode[0] if partsOperationTypeCode else u''
             isVMT = forceBool(record.value('isVMT'))
             isComplication = forceBool(record.value('isComplication'))

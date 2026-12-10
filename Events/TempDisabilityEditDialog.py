@@ -15,7 +15,6 @@
 from PyQt4                      import QtGui, QtSql
 from PyQt4.QtCore import Qt, QDate, QString, QVariant, pyqtSignature, SIGNAL
 from Orgs.OrgComboBox import COrgInDocTableCol
-from Orgs.Utils import getOrganisationInfo
 
 from library.DateEdit           import CDateEdit
 from library.interchange        import (
@@ -26,6 +25,7 @@ from library.ICDUtils           import MKBwithoutSubclassification
 from library.InDocTable         import (
                                         CBoolInDocTableCol,
                                         CDateInDocTableCol,
+                                        CEnumInDocTableCol,
                                         CInDocTableCol,
                                         CRBInDocTableCol,
                                         CInDocTableModel
@@ -37,17 +37,15 @@ from library.PrintTemplates     import getPrintButton, applyTemplate
 from library.Utils import (
     forceBool,
     forceDate,
+    formatDate,
     forceInt,
     forceRef,
     forceString,
     forceStringEx,
-    formatDate,
     toVariant,
     calcAgeTuple,
-    trim,
 )
 
-from Events.Action import CAction
 from Events.EventInfo import CEventInfoList
 from Events.MKBInfo             import CMKBInfo
 from Events.TempInvalidInfo     import (
@@ -74,6 +72,7 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
     def __init__(self,  parent, clientCache):
         CItemEditorBaseDialog.__init__(self, parent, 'TempInvalid')
         self.addModels('Documents', CTempDisabilityDocumentsModel(self, clientCache))
+        self.addModels('MES', CTempDisabilityMESModel(self, clientCache))
         self.addObject('actProlong', QtGui.QAction(u'Продлить', self))
         self.addObject('actDuplicate', QtGui.QAction(u'Создать дубликат', self))
         self.addObject('actDelete', QtGui.QAction(u'Удалить', self))
@@ -86,13 +85,15 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
         self.setWindowTitleEx(u'Инвалидность')
         self.setWindowState(Qt.WindowMaximized)
         self.grpMainInfo.setStyleSheet('QGroupBox {font-weight: bold; color:red;}')
-        self.grpTempDisabilityDocuments.setStyleSheet('QGroupBox {font-weight: bold;}')
         
         self.tblDocuments.setModel(self.modelDocuments)
         self.tblDocuments.addPopupAction(self.actProlong)
         self.tblDocuments.addPopupAction(self.actDuplicate)
         self.tblDocuments.addPopupSeparator()
         self.tblDocuments.addPopupAction(self.actDelete)
+        
+        self.tblMES.setModel(self.modelMES)
+        self.tblMES.addPopupAction(self.actDelete)
         
         self.clientCache = clientCache
         self.disabilityRecord = None
@@ -123,7 +124,6 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
         self.defaultBlankMovingId = None
         
         self.cmbDiseaseCharacter.setTable('rbDiseaseCharacter', order='code')
-        #self.cmbDisability.setTable('rbTempInvalidRegime', filter='type = 1')
         
         self.placeRegistry = False
         self.isReasonPrimary = False
@@ -213,10 +213,12 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
             self.edtChildCaseBegDate.setDate(forceDate(self.disabilityRecord.value('childCaseBegDate')))
             self.edtChildCaseEndDate.setDate(forceDate(self.disabilityRecord.value('childCaseEndDate')))
             self.edtReasonNote.setText(forceString(self.disabilityRecord.value('reasonNote')))
-            if self.disabilityRecord.value('childCaseBegDate') or self.disabilityRecord.value('childCaseEndDate'):
+            if forceDate(self.disabilityRecord.value('childCaseBegDate')) or forceDate(self.disabilityRecord.value('childCaseEndDate')):
                 self.chkChildCase.setChecked(True)
             else:
                 self.chkChildCase.setChecked(False)
+            self.chkRehabilitation.setChecked(forceBool(self.disabilityRecord.value('rehabilitation')))
+            self.cmbWorkAble.setCurrentIndex(forceInt(self.disabilityRecord.value('workAble')))
         else:
             self.disabilityRecord = table.newRecord()
             self.disabilityRecord.setValue('master_id', record.value('id'))
@@ -224,12 +226,14 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
             self.disabilityRecord = db.getRecordEx(table, '*', cond)
             
         self.modelDocuments.loadItems(self.itemId())
+        self.modelMES.loadItems(self.itemId())
         
         self.defaultBlankMovingId = None
         self.isReasonPrimary = False
 
         self.setDocumentsSignatures()
         self.tblDocuments.setCurrentRow(0)
+        self.tblMES.setCurrentRow(0)
 
 
     def setDocumentsSignaturesNoSave(self):
@@ -472,8 +476,8 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
         else:
             self.prevId = None
             self.prevState = None
-
-
+  
+    
     def getRecord(self):
         record = CItemEditorBaseDialog.getRecord(self)
         record.setValue('type', 1)
@@ -515,7 +519,32 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
                 self.disabilityRecord.setValue('reasonNote', toVariant(self.edtReasonNote.text()))
             else:
                 self.disabilityRecord.setValue('reasonNote', '')
+            if self.chkRehabilitation.isChecked():
+                self.disabilityRecord.setValue('rehabilitation', toVariant(1))
+            else:
+                self.disabilityRecord.setValue('rehabilitation', toVariant(0))
+            self.disabilityRecord.setValue('workAble', toVariant(self.cmbWorkAble.currentIndex()))
         return record
+
+
+    def getNewRecord(self):
+        oldRecord = self.getRecord()
+        oldRecord.setValue('state', CTempInvalidState.extended)
+        db = QtGui.qApp.db
+        table = db.table('TempInvalid')
+        id = db.updateRecord(table, oldRecord)
+        newRecord = table.newRecord()
+        for i in range(oldRecord.count()):
+            newRecord.setValue(i, oldRecord.value(i)) 
+        newRecord.setValue('id', None)
+        newRecord.setValue('prevId', id)
+        newRecord.setValue('state', CTempInvalidState.opened)
+        newRecord.setValue('createDatetime', toVariant(None))
+        newRecord.setValue('createPerson_id', toVariant(None))
+        newRecord.setValue('modifyDatetime', toVariant(None))
+        newRecord.setValue('modifyPerson_id', toVariant(None))
+        db.insertRecord(table, newRecord)
+        self.setRecord(newRecord)
 
 
     def checkDataEntered(self):
@@ -566,13 +595,14 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
                 self.checkValueMessage(u'Дата начала установления инвалидности "ребенок-инвалид" не может быть больше даты окончания', False, self.edtChildCaseBegDate)
                 return False
         result = self.checkDocuments()
+        result = self.checkMES()
         return result
 
     
     def checkDocuments(self):
         items = self.modelDocuments.items()
+        res = True
         for row, item in enumerate(items):
-            res = True
             orgId = forceInt(item.value('org_id'))
             serial = forceStringEx(item.value('serial'))
             number = forceStringEx(item.value('number'))
@@ -604,6 +634,36 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
                 res = res and self.checkValueMessage(u'Дата выдачи документа не может быть раньше даты начала инвалидности', False, self.tblDocuments, row, item.indexOf('issueDate'))
             if duplicate and not duplicateReason:
                 res = res and self.checkInputMessage(u'Причина выдачи дубликата', False, self.tblDocuments, row, item.indexOf('duplicateReason'))
+        return res
+    
+    
+    def checkMES(self):
+        items = self.modelMES.items()
+        res = True
+        for row, item in enumerate(items):
+            orgId = forceInt(item.value('org_id'))
+            number = forceStringEx(item.value('number'))
+            issueDate = forceDate(item.value('issueDate'))
+            examNumber = forceString(item.value('examinationActNumber'))
+            examDate = forceDate(item.value('examinationDate'))
+            
+            if not orgId:
+                self.checkInputMessage(u'Орган выдачи', False, self.tblMES, row, item.indexOf('org_id'))
+                return False
+            if not number:
+                self.checkInputMessage(u'Номер документа', False, self.tblMES, row, item.indexOf('number'))
+                return False
+            if not issueDate:
+                self.checkInputMessage(u'Дата выдачи документа', False, self.tblMES, row, item.indexOf('issueDate'))
+                return False
+            if not examNumber:
+                self.checkInputMessage(u'Номер протокола МСЭ', False, self.tblMES, row, item.indexOf('examinationActNumber'))
+                return False
+            if not examDate:
+                self.checkInputMessage(u'Дата протокола МСЭ', False, self.tblMES, row, item.indexOf('examinationDate'))
+                return False
+            elif self.edtCaseBegDate.date() and issueDate < self.edtCaseBegDate.date():
+                res = res and self.checkValueMessage(u'Дата выдачи документа не может быть раньше даты начала инвалидности', False, self.tblMES, row, item.indexOf('issueDate'))
         return res
     
 
@@ -712,6 +772,7 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
         tempInvalidId = CItemEditorBaseDialog.save(self)
         if tempInvalidId:
             self.modelDocuments.saveItems(tempInvalidId)
+            self.modelMES.saveItems(tempInvalidId)
         db = QtGui.qApp.db
         db.transaction()
         try:
@@ -728,33 +789,22 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
 
 
     def createContinuation(self):
-        document = self.tblDocuments.currentItem()
-        if document:
-            self.cmbSetType.setCurrentIndex(1) #повторно
-            self.cmbGroup.setValue(None)
-            self.cmbReason.setValue(None)
-            self.edtReasonNote.setText('')
-            self.edtReasonNote.setVisible(False)
-            self.lblReasonNote.setVisible(False)
-            self.edtCaseDateDueTo.setDate(QDate())
-            self.chkCaseDateIndef.setChecked(False)
-            self.edtNextCase.setDate(QDate())
-            self.edtSkipCaseBegDate.setDate(QDate())
-            self.edtSkipCaseEndDate.setDate(QDate())
-            self.cmbSkipCaseReason.setCurrentIndex(0)
-            
-            continuation = self.modelDocuments.getEmptyRecord()
-            continuation.setValue('org_id', forceInt(document.value('org_id')))
-            continuation.setValue('serial', '')
-            continuation.setValue('number', '')
-            continuation.setValue('issueDate',  QDate())
-            #continuation.setValue('busyness',   document.value('busyness'))
-            #continuation.setValue('placeWork',  document.value('placeWork'))
-            continuation.setValue('prevNumber', forceInt(document.value('number')))
-            continuation.setValue('prev_id', forceInt(document.value('id')))
-            self.modelDocuments.addRecord(continuation)
-            if document.value('id') and forceString(document.value('id')) not in self.modelDocuments.prevIds:
-                self.modelDocuments.prevIds.append(forceString(document.value('id')))
+        if self.applyChanges():
+            document = self.tblDocuments.currentItem()
+            if document:
+                self.getNewRecord()
+                self.cmbSetType.setCurrentIndex(1) #повторно
+                
+                continuation = self.modelDocuments.getEmptyRecord()
+                continuation.setValue('org_id', forceInt(document.value('org_id')))
+                continuation.setValue('serial', '')
+                continuation.setValue('number', '')
+                continuation.setValue('issueDate',  QDate())
+                continuation.setValue('prevNumber', forceInt(document.value('number')))
+                continuation.setValue('prev_id', forceInt(document.value('id')))
+                self.modelDocuments.addRecord(continuation)
+                if document.value('id') and forceString(document.value('id')) not in self.modelDocuments.prevIds:
+                    self.modelDocuments.prevIds.append(forceString(document.value('id')))
 
 
     @pyqtSignature('')
@@ -799,25 +849,12 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
         document = self.tblDocuments.currentItem()
         if document and ok:
             self.cmbSetType.setCurrentIndex(1) #повторно
-            self.cmbGroup.setValue(None)
-            self.cmbReason.setValue(None)
-            self.edtReasonNote.setText('')
-            self.edtReasonNote.setVisible(False)
-            self.lblReasonNote.setVisible(False)
-            self.edtCaseDateDueTo.setDate(QDate())
-            self.chkCaseDateIndef.setChecked(False)
-            self.edtNextCase.setDate(QDate())
-            self.edtSkipCaseBegDate.setDate(QDate())
-            self.edtSkipCaseEndDate.setDate(QDate())
-            self.cmbSkipCaseReason.setCurrentIndex(0)
             
             continuation = self.modelDocuments.getEmptyRecord()
             continuation.setValue('org_id', forceInt(document.value('org_id')))
             continuation.setValue('serial', document.value('serial'))
             continuation.setValue('number', document.value('number'))
             continuation.setValue('issueDate', document.value('issueDate'))
-            #continuation.setValue('busyness',   document.value('busyness'))
-            #continuation.setValue('placeWork',  document.value('placeWork'))
             continuation.setValue('duplicate', True)
             continuation.setValue('issueDate', document.value('issueDate'))
             continuation.setValue('prevNumber', document.value('number'))
@@ -829,12 +866,19 @@ class CTempDisabilityEditDialog(CItemEditorBaseDialog, Ui_TempDisabilityEditDial
 
 
     def deleteDocument(self):
-        documentRow = self.tblDocuments.getSelectedRows()
-        document = self.tblDocuments.currentItem()
+        tab = self.tabWidget.currentIndex()
+        if tab == 0:
+            tbl = self.tblDocuments
+            model = self.modelDocuments
+        else:
+            tbl = self.tblMES
+            model = self.modelMES
+        documentRow = tbl.getSelectedRows()
+        document = tbl.currentItem()
         if documentRow:
-            if forceString(document.value('prev_id')) in self.modelDocuments.prevIds:
+            if tab == 0 and forceString(document.value('prev_id')) in self.modelDocuments.prevIds:
                 self.modelDocuments.prevIds.remove(forceString(document.value('prev_id')))
-            self.modelDocuments.removeRow(documentRow[-1])
+            model.removeRow(documentRow[-1])
 
 
     @pyqtSignature('')
@@ -948,11 +992,12 @@ class CTempDisabilityDocumentsModel(CInDocTableModel):
         self.addCol(CInDocTableCol(u'Номер', 'number', 22,  maxLength=12, inputMask='999999999999;'))
         self.addCol(CTempDisabilityDocumentsModel.CIssueDateInDocTableCol( u'Дата выдачи', 'issueDate', 10))
         self.addCol(CInDocTableCol(u'№ акта освидетельствования', 'examinationActNumber', 15).setToolTip(u'№ акта освидетельствования'))
-        self.addCol(CDateInDocTableCol(u'Дата освидетельствования', 'examinationDate', 50).setToolTip(u'Дата освидетельствования'))
+        self.addCol(CDateInDocTableCol(u'Дата акта освидетельствования', 'examinationDate', 50).setToolTip(u'Дата акта освидетельствования'))
         self.addCol(CBoolInDocTableCol(u'Д', 'duplicate', 3).setToolTip(u'Дубликат')).setReadOnly(True)
         self.addCol(CRBInDocTableCol(u'Причина выдачи дубликата', 'duplicateReason_id', 10, 'rbTempInvalidDuplicateReason')).setReadOnly(True)
         self.addHiddenCol('prevNumber')
         self.addHiddenCol('prev_id')
+        self.setFilter('isMSI is NULL')
         self.prevIds = []
 
 
@@ -996,3 +1041,56 @@ class CTempDisabilityDocumentsModel(CInDocTableModel):
         return result
 
 
+class CTempDisabilityMESModel(CInDocTableModel): 
+
+    Col_Org = 0
+    Col_Number = 1
+    Col_BegDate = 2
+    Col_DocNumber = 3
+    Col_DocBegDate = 4
+    Col_Result = 6
+
+    def __init__(self, parent, clientCache):
+        CInDocTableModel.__init__(self, 'TempInvalidDocument', 'id', 'master_id', parent)
+        self.addCol(COrgInDocTableCol(u'Орган выдачи', 'org_id', 30))
+        self.addCol(CInDocTableCol(u'Номер', 'number', 22,  maxLength=12, inputMask='999999999999;'))
+        self.addCol(CTempDisabilityDocumentsModel.CIssueDateInDocTableCol( u'Дата выдачи', 'issueDate', 10))
+        self.addCol(CInDocTableCol(u'№ акта освидетельствования', 'examinationActNumber', 15).setToolTip(u'№ акта освидетельствования'))
+        self.addCol(CDateInDocTableCol(u'Дата освидетельствования', 'examinationDate', 50).setToolTip(u'Дата освидетельствования'))
+        self.addCol(CEnumInDocTableCol(u'Результат', 'result', 10, [u'не задано', u'в полном объеме', u'частично', u'отказ пациента']))
+        self.addHiddenCol('isMSI')
+        self.setFilter('isMSI = 1')
+
+
+    def getEmptyRecord(self):
+        result = CInDocTableModel.getEmptyRecord(self)
+        result.setValue('isMSI', toVariant(1))
+        if QtGui.qApp.userSpecialityId:
+            result.setValue('person_id', toVariant(QtGui.qApp.userId))
+        return result
+
+
+    def getTempInvalidDocumentIdList(self):
+        idList = []
+        for item in self._items:
+            id = forceRef(item.value('id'))
+            if id and id not in idList:
+                idList.append(id)
+        return idList
+
+
+    def loadItems(self, tempInvalidId):
+        CInDocTableModel.loadItems(self, tempInvalidId)
+
+
+    def saveItems(self, masterId):
+        if self._items is not None:
+            CInDocTableModel.saveItems(self, masterId)
+            
+
+    def getDocumentsInfo(self, context):
+        result = context.getInstance(CTempInvalidDocumentItemInfoList, None)
+        for i, item in enumerate(self.items()):
+            id = forceRef(item.value('id'))
+            result.addItem(id or -i-1, item)
+        return result

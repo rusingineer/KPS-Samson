@@ -132,6 +132,7 @@ class CF111EditDialog(CItemEditorBaseDialog, CCheckNetMixin, Ui_F111Dialog):
         self.isCreate = isCreate
         self.action = None
         self.eventId = None
+        self.relativeId = None
         self._eventExecDate = None
         self.eventTypeId = None
         self.eventPurposeId = None
@@ -778,6 +779,7 @@ class CF111EditDialog(CItemEditorBaseDialog, CCheckNetMixin, Ui_F111Dialog):
                 self.eventSetDate = forceDate(self.recordEvent.value('setDate'))
                 self.eventSetDateTime = forceDateTime(self.recordEvent.value('setDate'))
                 self.eventDate = forceDate(self.recordEvent.value('execDate'))
+                self.relativeId = forceRef(self.recordEvent.value('relative_id'))
         self.idx = forceInt(record.value('idx'))
         self.edtNVNBDZKDate.setDate(self.eventDate)
         self.clientId = self.getClientId(self.eventId)

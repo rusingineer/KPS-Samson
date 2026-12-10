@@ -2319,13 +2319,19 @@ class CActionTypeGroupsTemplatesModel(CActionTypeGroupsModel):
         self._class = class_
         tablePerson = db.table('Person')
         queryTable = self._table.leftJoin(tablePerson, tablePerson['id'].eq(self._table['createPerson_id']))
-        cond = [self._table['deleted'].eq(0),
-                self._table['type'].eq(self._type),
-                db.joinOr([self._table['availability'].eq(0),
+        listOfCond = [self._table['availability'].eq(0),
                            db.joinAnd([self._table['availability'].eq(1), self._table['id'].isNotNull(),
                                        tablePerson['speciality_id'].eq(QtGui.qApp.userSpecialityId)]),
-                           db.joinAnd([self._table['availability'].eq(2), tablePerson['id'].eq(QtGui.qApp.userId)]),
-                          ])
+                           db.joinAnd([self._table['availability'].eq(2), tablePerson['id'].eq(QtGui.qApp.userId)]),]
+        if forceString(QtGui.qApp.userOrgStructureId) != u'':
+            listOfCond.append(db.joinAnd([self._table['availability'].eq(3), self._table['id'].isNotNull(),
+                                       u'''((Person.orgStructure_id = %(userOrgStructure)s) 
+                                       or (FIND_IN_SET( %(userOrgStructure)s, 
+                                       getParentDepartments(Person.orgStructure_id))> 0))''' % {u'userOrgStructure': forceString(QtGui.qApp.userOrgStructureId)}
+                                       ]))
+        cond = [self._table['deleted'].eq(0),
+                self._table['type'].eq(self._type),
+                db.joinOr(listOfCond)
                 ]
         if class_ is None:
             if self.last_class is not None:

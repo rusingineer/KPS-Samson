@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'D:\samson\Accounting\AccountingDialog.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\Accounting\AccountingDialog.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Thu Oct 22 16:47:55 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -37,8 +38,8 @@ class Ui_AccountingDialog(object):
         self.layoutWidget = QtGui.QWidget(self.splitter_3)
         self.layoutWidget.setObjectName(_fromUtf8("layoutWidget"))
         self.vboxlayout = QtGui.QVBoxLayout(self.layoutWidget)
-        self.vboxlayout.setMargin(0)
         self.vboxlayout.setSpacing(4)
+        self.vboxlayout.setMargin(0)
         self.vboxlayout.setObjectName(_fromUtf8("vboxlayout"))
         self.splitter = QtGui.QSplitter(self.layoutWidget)
         self.splitter.setOrientation(QtCore.Qt.Vertical)
@@ -174,7 +175,7 @@ class Ui_AccountingDialog(object):
         self.chkAnalysisClientCode.setSizePolicy(sizePolicy)
         self.chkAnalysisClientCode.setObjectName(_fromUtf8("chkAnalysisClientCode"))
         self.gridlayout3.addWidget(self.chkAnalysisClientCode, 4, 0, 1, 1)
-        self.cmbAnalysisService = CRBComboBox(self.groupBox_2)
+        self.cmbAnalysisService = CRBServiceComboBox(self.groupBox_2)
         self.cmbAnalysisService.setEnabled(False)
         self.cmbAnalysisService.setObjectName(_fromUtf8("cmbAnalysisService"))
         self.gridlayout3.addWidget(self.cmbAnalysisService, 6, 1, 1, 3)
@@ -490,8 +491,8 @@ class Ui_AccountingDialog(object):
         self.layoutWidget1 = QtGui.QWidget(self.splitter_3)
         self.layoutWidget1.setObjectName(_fromUtf8("layoutWidget1"))
         self.vboxlayout1 = QtGui.QVBoxLayout(self.layoutWidget1)
-        self.vboxlayout1.setMargin(0)
         self.vboxlayout1.setSpacing(4)
+        self.vboxlayout1.setMargin(0)
         self.vboxlayout1.setObjectName(_fromUtf8("vboxlayout1"))
         self.splitter_2 = QtGui.QSplitter(self.layoutWidget1)
         self.splitter_2.setOrientation(QtCore.Qt.Vertical)
@@ -500,14 +501,14 @@ class Ui_AccountingDialog(object):
         self.layoutWidget2 = QtGui.QWidget(self.splitter_2)
         self.layoutWidget2.setObjectName(_fromUtf8("layoutWidget2"))
         self.vboxlayout2 = QtGui.QVBoxLayout(self.layoutWidget2)
-        self.vboxlayout2.setMargin(0)
         self.vboxlayout2.setSpacing(4)
+        self.vboxlayout2.setMargin(0)
         self.vboxlayout2.setObjectName(_fromUtf8("vboxlayout2"))
         self.groupTotal = QtGui.QGroupBox(self.layoutWidget2)
         self.groupTotal.setObjectName(_fromUtf8("groupTotal"))
         self.hboxlayout = QtGui.QHBoxLayout(self.groupTotal)
-        self.hboxlayout.setMargin(4)
         self.hboxlayout.setSpacing(4)
+        self.hboxlayout.setMargin(4)
         self.hboxlayout.setObjectName(_fromUtf8("hboxlayout"))
         self.lblTotalAccounts = QtGui.QLabel(self.groupTotal)
         self.lblTotalAccounts.setObjectName(_fromUtf8("lblTotalAccounts"))
@@ -556,8 +557,8 @@ class Ui_AccountingDialog(object):
         self.layoutWidget3 = QtGui.QWidget(self.splitter_2)
         self.layoutWidget3.setObjectName(_fromUtf8("layoutWidget3"))
         self.vboxlayout3 = QtGui.QVBoxLayout(self.layoutWidget3)
-        self.vboxlayout3.setMargin(0)
         self.vboxlayout3.setSpacing(4)
+        self.vboxlayout3.setMargin(0)
         self.vboxlayout3.setObjectName(_fromUtf8("vboxlayout3"))
         self.tabWidget_2 = QtGui.QTabWidget(self.layoutWidget3)
         self.tabWidget_2.setObjectName(_fromUtf8("tabWidget_2"))
@@ -691,8 +692,8 @@ class Ui_AccountingDialog(object):
         self.vboxlayout3.addWidget(self.groupAccount)
         self.vboxlayout1.addWidget(self.splitter_2)
         self.hboxlayout1 = QtGui.QHBoxLayout()
-        self.hboxlayout1.setMargin(0)
         self.hboxlayout1.setSpacing(4)
+        self.hboxlayout1.setMargin(0)
         self.hboxlayout1.setObjectName(_fromUtf8("hboxlayout1"))
         self.btnForm = QtGui.QPushButton(self.layoutWidget1)
         self.btnForm.setObjectName(_fromUtf8("btnForm"))
@@ -905,12 +906,13 @@ class Ui_AccountingDialog(object):
         self.btnCheck.setText(_translate("AccountingDialog", "Проверка", None))
         self.btnClose.setText(_translate("AccountingDialog", "Закрыть", None))
 
-from Accounting.Utils import CAccountIdLineEdit, CContractTreeView
 from Orgs.OrgComboBox import COrgComboBox, COrgIsPayer23ComboBox
-from Orgs.OrgStructComboBoxes import COrgStructureComboBox
+from library.crbcombobox import CRBComboBox
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
 from library.CalendarWidget import CCalendarWidget
-from library.DateEdit import CDateEdit
+from Accounting.Utils import CAccountIdLineEdit, CContractTreeView
 from library.DialogButtonBox import CApplyResetDialogButtonBox
 from library.PrintTemplates import CPrintButton
+from Orgs.OrgStructComboBoxes import COrgStructureComboBox
 from library.TableView import CTableView
-from library.crbcombobox import CRBComboBox
+from library.DateEdit import CDateEdit

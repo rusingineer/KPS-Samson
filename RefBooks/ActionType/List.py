@@ -957,9 +957,10 @@ class CActionTypeEditor(CItemEditorBaseDialog, Ui_ActionTypeEditorDialog):
 
         # comboboxes
         self.cmbGroup.setTable('ActionType')
-        self.cmbNomenclativeService.setModel(CRBServiceComboBoxModel(self))
-        self.cmbNomenclativeService.setTable('rbService')
-        self.cmbNomenclativeService.setShowFields(CRBComboBox.showCodeAndName)
+        # у self.cmbNomenclativeService есть своя модель, переназначение не требуется
+        # self.cmbNomenclativeService.setModel(CRBServiceComboBoxModel(self))
+        # self.cmbNomenclativeService.setTable('rbService')
+        # self.cmbNomenclativeService.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbQuotaType.setTable('QuotaType')
         self.cmbQuotaType.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbPrescribedType.setTable('ActionType')
@@ -1124,11 +1125,13 @@ class CActionTypeEditor(CItemEditorBaseDialog, Ui_ActionTypeEditorDialog):
         setDateEditValue(   self.edtBegDate,                   record, 'begDate')
         setDateEditValue(   self.endEndDate,                   record, 'endDate')
         setCheckBoxValue(   self.chkShowBegDate,               record, 'showBegDate')
+        setCheckBoxValue(   self.chkShowPerson,               record, 'showPerson')
         setCheckBoxValue(   self.chkDuplication,               record, 'duplication')
         setCheckBoxValue(   self.chkIgnoreVisibleRights,       record, 'ignoreVisibleRights')
         setCheckBoxValue(   self.chkEditSetPerson,             record, 'editSetPerson')
         setCheckBoxValue(   self.chkEditOrg,                   record, 'editOrg')
         setCheckBoxValue(   self.chkEditOrgStructure,          record, 'editOrgStructure')
+        setCheckBoxValue(   self.chkEditIsUrgent,              record, 'editIsUrgent')
         setCheckBoxValue(   self.chkGenTimetable,              record, 'genTimetable')
         setCheckBoxValue(   self.chkShowTime,                  record, 'showTime')
         setCheckBoxValue(   self.chkRequiredCoordination,      record, 'isRequiredCoordination')
@@ -1137,6 +1140,7 @@ class CActionTypeEditor(CItemEditorBaseDialog, Ui_ActionTypeEditorDialog):
         setSpinBoxValue(    self.edtAmount,                    record, 'amount')
         setComboBoxValue(   self.cmbAmountEvaluation,          record, 'amountEvaluation')
         setSpinBoxValue(    self.edtMaxOccursInEvent,          record, 'maxOccursInEvent')
+        setCheckBoxValue(   self.chkOnlyOnePerDay,             record, 'onlyOnePerDay')
         setSpinBoxValue(    self.edtTicketDuration,            record, 'ticketDuration')
         setCheckBoxValue(   self.chkPropertyAssignedVisible,   record, 'propertyAssignedVisible')
         self.chkPropertyAssignedRequired.setVisible(self.chkPropertyAssignedVisible.isChecked())
@@ -1249,11 +1253,13 @@ class CActionTypeEditor(CItemEditorBaseDialog, Ui_ActionTypeEditorDialog):
         getDateEditValue(   self.edtBegDate,                   record, 'begDate')
         getDateEditValue(   self.endEndDate,                   record, 'endDate')
         getCheckBoxValue(   self.chkShowBegDate,               record, 'showBegDate')
+        getCheckBoxValue(   self.chkShowPerson,               record, 'showPerson')
         getCheckBoxValue(   self.chkDuplication,               record, 'duplication')
         getCheckBoxValue(   self.chkIgnoreVisibleRights,       record, 'ignoreVisibleRights')
         getCheckBoxValue(   self.chkEditSetPerson,             record, 'editSetPerson')
         getCheckBoxValue(   self.chkEditOrg,                   record, 'editOrg')
         getCheckBoxValue(   self.chkEditOrgStructure,          record, 'editOrgStructure')
+        getCheckBoxValue(   self.chkEditIsUrgent,              record, 'editIsUrgent')
         getCheckBoxValue(   self.chkGenTimetable,              record, 'genTimetable')
         getCheckBoxValue(   self.chkShowTime,                  record, 'showTime')
         getCheckBoxValue(   self.chkRequiredCoordination,      record, 'isRequiredCoordination')
@@ -1262,6 +1268,7 @@ class CActionTypeEditor(CItemEditorBaseDialog, Ui_ActionTypeEditorDialog):
         getSpinBoxValue(    self.edtAmount,                    record, 'amount')
         getComboBoxValue(   self.cmbAmountEvaluation,          record, 'amountEvaluation')
         getSpinBoxValue(    self.edtMaxOccursInEvent,          record, 'maxOccursInEvent')
+        getCheckBoxValue(   self.chkOnlyOnePerDay,             record, 'onlyOnePerDay')
         getSpinBoxValue(    self.edtTicketDuration,            record, 'ticketDuration')
         getRBComboBoxValue( self.cmbQuotaType,                 record, 'quotaType_id')
         getCheckBoxValue(   self.chkPropertyAssignedVisible,   record, 'propertyAssignedVisible')
@@ -1840,7 +1847,7 @@ class CServiceByFinanceTypeModel(CInDocTableModel):
         CInDocTableModel.__init__(self, 'ActionType_Service', 'id', 'master_id', parent)
         self.addCol(CRBInDocTableCol(   u'Тип финансирования', 'finance_id', 15, 'rbFinance'))
         self.addCol(
-            CRBSearchInDocTableCol(u'Услуга', 'service_id', 15, 'rbService', showFields=CRBComboBox.showNameAndCode,
+            CRBServiceInDocTableCol(u'Услуга', 'service_id', 15, 'rbService', showFields=CRBComboBox.showNameAndCode,
                                    filter='current_date() between begDate and endDate'))
         self.serviceRecordCache = CTableRecordCache(QtGui.qApp.db, 'rbService', ['id', 'endDate'])
 
@@ -1937,6 +1944,7 @@ class CRelationsModel(CInDocTableModel):
         CInDocTableModel.__init__(self, 'ActionType_Relations', 'id', 'master_id', parent)
         self.addCol(CActionTypeTableCol(u'Подчиненный',   'related_id',40, None, classesVisible=True)).setSortable(True)
         self.addCol(CBoolInDocTableCol(u'Обязательность', 'isRequired', 10)).setSortable(True)
+        self.addCol(CIntInDocTableCol(u'Количество', 'amount', 10, low=1, high=10)).setSortable(True)
         self.masterId = None
 
     
@@ -1994,6 +2002,16 @@ class CRelationsModel(CInDocTableModel):
                     QtGui.QMessageBox.Cancel)
             return False 
         return True
+
+
+    def getEmptyRecord(self):
+        from library.database import CSqlRecord
+        record = CSqlRecord()
+        fields = self.getTableFieldList()
+        for field in fields:
+            record.append( QtSql.QSqlField(field.field) )
+        record.setValue('amount', toVariant(1))
+        return record
 
     def setData(self, index, value, role=Qt.EditRole):
         if role == Qt.EditRole:
@@ -2149,7 +2167,7 @@ class CFindDialog(CDialogBase, Ui_ActionTypeFindDialog):
         self.addModels('ActionTypeFound', CFindActionsTableModel(self, cols, 'ActionType'))
         self.setupUi(self)
         self.setModels(self.tblActionTypeFound,   self.modelActionTypeFound, self.selectionModelActionTypeFound)
-        self.cmbService.setTable('rbService')
+        # self.cmbService.setTable('rbService')
         self.cmbTissueType.setTable('rbTissueType')
         self.setWindowTitle(u'Поиск типа действия')
         self.foundId = None

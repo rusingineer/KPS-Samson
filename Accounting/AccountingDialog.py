@@ -19,6 +19,7 @@ u"""
 from PyQt4                           import QtGui
 from PyQt4.QtCore                     import ( Qt,
                                                QDate,
+                                               QDateTime,
                                                QLocale,
                                                QObject,
                                                SIGNAL,
@@ -122,7 +123,7 @@ from Exchange.ImportPayRefuseR01 import ImportPayRefuseR01Native
 from Exchange.ImportPayRefuseR23      import ImportPayRefuseR23Native
 from Exchange.ImportFLKTFOMSR61 import importFLKTFOMSR61Native
 from Orgs.Contracts                  import CContractEditor
-from Orgs.Utils                       import getOrgStructurePersonIdList
+from Orgs.Utils                       import getOrgStructurePersonIdList, getPersonShortName
 from Registry.ClientEditDialog       import CClientEditDialog
 from Reports.AccountRegistry         import CAccountRegistry
 from Reports.AccountSummary          import CAccountSummary
@@ -257,7 +258,7 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.cmbHistoryPayRefuseType.setTable('rbPayRefuseType', addNone=True)
         self.cmbHistoryPayRefuseType.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbAnalysisClientCodeType.setTable('rbAccountingSystem', True)
-        self.cmbAnalysisService.setTable('rbService',  True)
+        # self.cmbAnalysisService.setTable('rbService',  True)
         self.cmbAnalysisAccountType.setTable('rbAccountType', addNone=True, order='code')
         self.cmbAnalysisAccountType.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbGroupId.addItems([u'Не задано', u'Койко-день', u'Посещение', u'День лечения', u'Вызов бригады СМП', u'Услуга'])
@@ -1342,8 +1343,8 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         table = table.leftJoin(tableEventCSG, tableEventCSG['master_id'].eq(table['Event.id']))
         cond = []
         cond.append(table['Event.deleted'].eq(0))
-        cond.append(table['Event.setDate'].dateGe(begDate))
-        cond.append(table['Event.execDate'].dateLe(endDate))
+        cond.append(table['Event.execDate'].ge(begDate))
+        cond.append(table['Event.execDate'].lt(endDate.addDays(1)))
         cond.append(table['Event.contract_id'].eq(contractId))
         cond.append(table['rbMedicalAidType.regionalCode'].inlist(['111', '112', '401', '402']))
         cond.append(db.joinOr([table['MES_id'].isNotNull(), table['Event_CSG.id'].isNotNull()]))
@@ -1353,7 +1354,7 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         for record in events_to_null:
             eventId = forceInt(record.value('id'))
             record.setValue('MES_id', toVariant(None))
-            db.deleteRecordSimple(tableEventCSG, tableEventCSG['master_id'].eq(eventId))
+            db.deleteRecord(tableEventCSG, tableEventCSG['master_id'].eq(eventId))
             db.updateRecord('Event', record)
         db.commit()
 
@@ -1374,8 +1375,8 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         cond = []
         cond.append(table['Event.deleted'].eq(0))
         cond.append(table['Action.deleted'].eq(0))
-        cond.append(table['Event.setDate'].dateGe(begDate))
-        cond.append(table['Event.execDate'].dateLe(endDate))
+        cond.append(table['Event.execDate'].ge(begDate))
+        cond.append(table['Event.execDate'].lt(endDate.addDays(1)))
         cond.append(table['Event.contract_id'].eq(contractId))
         cond.append(table['rbMedicalAidType.regionalCode'].inlist(['11','12','41','42','401','402']))
         cond.append(table['rbService.infis'].eq(u'B01.069.013'))
@@ -2615,22 +2616,30 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
                                       message,
                                       QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
                                       QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
-            QtGui.qApp.setWaitCursor()
-            try:
-                for eventId in eventsIdToChange:
-                    try:
-                        db.transaction()
-                        cond = [table['id'].eq(eventId)]
-                        record = db.getRecordEx(table, 'id, expose', cond)
-                        record.setValue('expose', toVariant(0))
-                        db.updateRecord(table, record)
-                        db.commit()
-                    except:
-                        db.rollback()
-                        QtGui.qApp.logCurrentException()
-                        raise
-            finally:
-                QtGui.qApp.restoreOverrideCursor()
+            comment, ok = QtGui.QInputDialog.getText(self, u'Внимение!', u'Укажите причину снятия отметки:', QtGui.QLineEdit.Normal)
+            if ok:
+                QtGui.qApp.setWaitCursor()
+                try:
+                    for eventId in eventsIdToChange:
+                        try:
+                            db.transaction()
+                            cond = [table['id'].eq(eventId)]
+                            record = db.getRecordEx(table, 'id, expose, note', cond)
+                            note = forceString(record.value('note'))
+                            userChanged = getPersonShortName(QtGui.qApp.userId)
+                            comment = u', комментарий: ' + comment if comment else u''
+                            note += u'\nСнятие отметки "Выставлять в счёт", пользователь {0}, {1}{2}'.format(
+                                userChanged, forceString(QDateTime.currentDateTime()), comment)
+                            record.setValue('expose', toVariant(0))
+                            record.setValue('note', toVariant(note.strip('\n')))
+                            db.updateRecord(table, record)
+                            db.commit()
+                        except:
+                            db.rollback()
+                            QtGui.qApp.logCurrentException()
+                            raise
+                finally:
+                    QtGui.qApp.restoreOverrideCursor()
     
 
     @pyqtSignature('')

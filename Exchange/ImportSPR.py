@@ -856,7 +856,7 @@ def clearTable(table):
     if not name == 'soc_spr69' and not name =='mes.SPR69':
         db.deleteRecordSimple(table, 'True')
     else:
-        db.query(u'''DELETE FROM {} WHERE datn >= STR_TO_DATE(CONCAT(year(CURDATE()), '-01-01'), '%Y-%m-%d');'''.format(name))
+        db.query(u'''DELETE FROM {} WHERE datn >= STR_TO_DATE(CONCAT(YEAR(CURDATE()) - 1, '-01-01'), '%Y-%m-%d');'''.format(name))
     db.query('SET SQL_SAFE_UPDATES = 1;')
     
 #############################################################################################################################

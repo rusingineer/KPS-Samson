@@ -160,6 +160,7 @@ class CActionType(object):
         self._propertiesByShortName = {}
         self._relatedActionTypes = {}
         self._relatedActionTypesOrder = {}
+        self._relatedActionTypesAmount = {}
         self.initByRecord(record, propertyTypeRecords, relatedActionTypeRecords)
         self.PFOrgStructureLoaded = False
         self.PFSpecialityLoaded = False
@@ -204,6 +205,7 @@ class CActionType(object):
         self.showInForm = forceInt(record.value('showInForm'))
         self.showTime = forceBool(record.value('showTime'))
         self.maxOccursInEvent = forceInt(record.value('maxOccursInEvent'))
+        self.onlyOnePerDay = forceInt(record.value('onlyOnePerDay'))
         self.isMes = forceBool(record.value('isMES'))
         self.nomenclativeServiceId = forceRef(record.value('nomenclativeService_id'))
         self.context = forceString(record.value('context'))
@@ -240,6 +242,8 @@ class CActionType(object):
         self.editSetPerson = forceBool(record.value('editSetPerson'))
         self.editOrg = forceBool(record.value('editOrg'))
         self.editOrgStructure = forceBool(record.value('editOrgStructure'))
+        self.editIsUrgent = forceBool(record.value('editIsUrgent'))
+        self.showPerson = forceBool(record.value('showPerson'))
 
         self._nomenclatureRecordList = None
         self._hasJobTicketPropertyType = False
@@ -326,12 +330,13 @@ class CActionType(object):
     
     def _loadRelatedActionTypes(self, relatedActionTypeRecords=None):
         if relatedActionTypeRecords is None:
-            actionTypeList = QtGui.qApp.db.getRecordList('ActionType_Relations', 'related_id, isRequired, idx', 'master_id={} and related_id IS NOT NULL'.format(self.id), order = 'idx')
+            actionTypeList = QtGui.qApp.db.getRecordList('ActionType_Relations', 'related_id, isRequired, idx, amount', 'master_id={} and related_id IS NOT NULL'.format(self.id), order = 'idx')
         else:
             actionTypeList = relatedActionTypeRecords
         for record in actionTypeList:
             self._relatedActionTypes[forceRef(record.value('related_id'))] = forceBool(record.value('isRequired'))
             self._relatedActionTypesOrder[forceRef(record.value('related_id'))] = forceInt(record.value('idx'))
+            self._relatedActionTypesAmount[forceRef(record.value('related_id'))] = forceInt(record.value('amount'))
         self.RelatedActionTypesLoaded = True
 
 
@@ -373,6 +378,12 @@ class CActionType(object):
         if not self.RelatedActionTypesLoaded:
             self._loadRelatedActionTypes()
         return self._relatedActionTypesOrder
+    
+    
+    def getRelatedActionTypesAmount(self):
+        if not self.RelatedActionTypesLoaded:
+            self._loadRelatedActionTypes()
+        return self._relatedActionTypesAmount
 
 
     def getTestatorIdList(self):

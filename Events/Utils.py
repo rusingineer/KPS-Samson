@@ -73,6 +73,7 @@ orderTexts = [
     u'неотложная',
     ]
 
+codeIsPrimary = [u'-', u'первичный', u'повторный', u'активное посещение', u'перевозка', u'амбулаторно']
 
 inPlanOperatingDay = [u'-',
                       u'ассистент',
@@ -2567,6 +2568,11 @@ class CTableSummaryActionsMenuMixin():
                     newRowSummary = len(model.items())-row+rowSummary-1
                     indexSummary = self.tblActions.model().index(newRowSummary, columnSummary)
                     self.tblActions.setCurrentIndex(indexSummary)
+                    try:
+                        self.updateTotalUet()
+                        self._recountCommonUet()
+                    except:
+                        pass
 
 
 #    @pyqtSignature('')

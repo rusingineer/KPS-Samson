@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'D:\soc-inform\RefBooks\OrgStructure\OrgStructureEditor.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\RefBooks\OrgStructure\OrgStructureEditor.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Thu Oct 22 17:19:27 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -433,7 +434,7 @@ class Ui_ItemEditorDialog(object):
         self.lblService = QtGui.QLabel(self.tabActionTypes)
         self.lblService.setObjectName(_fromUtf8("lblService"))
         self.gridLayout_8.addWidget(self.lblService, 0, 0, 1, 1)
-        self.cmbService = CRBComboBox(self.tabActionTypes)
+        self.cmbService = CRBServiceComboBox(self.tabActionTypes)
         self.cmbService.setObjectName(_fromUtf8("cmbService"))
         self.gridLayout_8.addWidget(self.cmbService, 0, 1, 1, 1)
         self.cmbQuotaType = CRBComboBox(self.tabActionTypes)
@@ -667,11 +668,12 @@ class Ui_ItemEditorDialog(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabEquipment), _translate("ItemEditorDialog", "Использование оборудования", None))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabIdentification), _translate("ItemEditorDialog", "Идентификация", None))
 
-from Events.ActionServiceType import CActionServiceTypeComboBox
 from Orgs.OrgComboBox import COrgComboBox
-from Orgs.PersonComboBoxEx import CPersonComboBoxEx
-from Resources.OrgStructureJobs import COrgSrtuctureJobsView
+from library.crbcombobox import CRBComboBox
 from library.DbComboBox import CDbComboBox
 from library.InDocTable import CInDocTableView
+from Orgs.PersonComboBoxEx import CPersonComboBoxEx
+from Resources.OrgStructureJobs import COrgSrtuctureJobsView
 from library.TableView import CTableView
-from library.crbcombobox import CRBComboBox
+from Events.ActionServiceType import CActionServiceTypeComboBox
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox

@@ -57,49 +57,6 @@
        </rect>
       </property>
       <layout class="QGridLayout" name="gridLayout_8">
-       <item row="0" column="1">
-        <widget class="QGroupBox" name="grpTempDisabilityDocuments">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="MinimumExpanding" vsizetype="Preferred">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="title">
-          <string>&amp;Документы</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignCenter</set>
-         </property>
-         <layout class="QGridLayout" name="gridLayout_3">
-          <property name="leftMargin">
-           <number>1</number>
-          </property>
-          <property name="topMargin">
-           <number>0</number>
-          </property>
-          <property name="rightMargin">
-           <number>1</number>
-          </property>
-          <property name="bottomMargin">
-           <number>1</number>
-          </property>
-          <property name="spacing">
-           <number>0</number>
-          </property>
-          <item row="0" column="0">
-           <widget class="CInDocTableView" name="tblDocuments">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-           </widget>
-          </item>
-         </layout>
-        </widget>
-       </item>
        <item row="0" column="0" rowspan="2">
         <widget class="QGroupBox" name="grpMainInfo">
          <property name="sizePolicy">
@@ -130,13 +87,6 @@
           <property name="bottomMargin">
            <number>1</number>
           </property>
-          <item row="9" column="0">
-           <widget class="QLabel" name="lblCaseDateDueTo">
-            <property name="text">
-             <string>Инвалидность установлена на срок до</string>
-            </property>
-           </widget>
-          </item>
           <item row="8" column="1" colspan="3">
            <layout class="QHBoxLayout" name="horizontalLayout_6">
             <item>
@@ -166,6 +116,39 @@
              </spacer>
             </item>
            </layout>
+          </item>
+          <item row="9" column="0">
+           <widget class="QLabel" name="lblCaseDateDueTo">
+            <property name="text">
+             <string>Инвалидность установлена на срок до</string>
+            </property>
+           </widget>
+          </item>
+          <item row="5" column="1" colspan="3">
+           <widget class="CRBComboBox" name="cmbReason">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="3">
+           <widget class="QToolButton" name="btnClientRelations">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+            <property name="toolTip">
+             <string>Связи пациента</string>
+            </property>
+            <property name="text">
+             <string>...</string>
+            </property>
+           </widget>
           </item>
           <item row="10" column="0" colspan="4">
            <layout class="QHBoxLayout" name="horizontalLayout_2">
@@ -219,22 +202,6 @@
             </item>
            </layout>
           </item>
-          <item row="2" column="3">
-           <widget class="QToolButton" name="btnClientRelations">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Fixed" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-            <property name="toolTip">
-             <string>Связи пациента</string>
-            </property>
-            <property name="text">
-             <string>...</string>
-            </property>
-           </widget>
-          </item>
           <item row="3" column="1" colspan="3">
            <widget class="QComboBox" name="cmbSetType">
             <property name="enabled">
@@ -256,36 +223,6 @@
               <string>Повторно</string>
              </property>
             </item>
-           </widget>
-          </item>
-          <item row="5" column="1" colspan="3">
-           <widget class="CRBComboBox" name="cmbReason">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="1" colspan="2">
-           <widget class="CClientRelationSimpleComboBox" name="cmbReceiver">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-           </widget>
-          </item>
-          <item row="2" column="0">
-           <widget class="QLabel" name="lblReceiver">
-            <property name="text">
-             <string>Получатель</string>
-            </property>
-            <property name="buddy">
-             <cstring>cmbReceiver</cstring>
-            </property>
            </widget>
           </item>
           <item row="12" column="1" colspan="3">
@@ -318,6 +255,26 @@
             </item>
            </layout>
           </item>
+          <item row="2" column="1" colspan="2">
+           <widget class="CClientRelationSimpleComboBox" name="cmbReceiver">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+          <item row="2" column="0">
+           <widget class="QLabel" name="lblReceiver">
+            <property name="text">
+             <string>Получатель</string>
+            </property>
+            <property name="buddy">
+             <cstring>cmbReceiver</cstring>
+            </property>
+           </widget>
+          </item>
           <item row="4" column="0">
            <widget class="QLabel" name="lblGroup">
             <property name="text">
@@ -328,18 +285,8 @@
             </property>
            </widget>
           </item>
-          <item row="18" column="0" colspan="4">
+          <item row="19" column="0" colspan="4">
            <layout class="QHBoxLayout" name="horizontalLayout_5"/>
-          </item>
-          <item row="3" column="0">
-           <widget class="QLabel" name="lblSetType">
-            <property name="text">
-             <string>&amp;Тип установления инвалидности</string>
-            </property>
-            <property name="buddy">
-             <cstring>cmbSetType</cstring>
-            </property>
-           </widget>
           </item>
           <item row="5" column="0">
            <widget class="QLabel" name="lblReason">
@@ -348,6 +295,16 @@
             </property>
             <property name="buddy">
              <cstring>cmbReason</cstring>
+            </property>
+           </widget>
+          </item>
+          <item row="3" column="0">
+           <widget class="QLabel" name="lblSetType">
+            <property name="text">
+             <string>&amp;Тип установления инвалидности</string>
+            </property>
+            <property name="buddy">
+             <cstring>cmbSetType</cstring>
             </property>
            </widget>
           </item>
@@ -391,7 +348,7 @@
             </item>
            </layout>
           </item>
-          <item row="19" column="0">
+          <item row="20" column="0">
            <spacer name="verticalSpacer">
             <property name="orientation">
              <enum>Qt::Vertical</enum>
@@ -406,19 +363,6 @@
           </item>
           <item row="16" column="0" colspan="4">
            <layout class="QGridLayout" name="gridLayout">
-            <item row="0" column="4">
-             <widget class="QLabel" name="label_2">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="text">
-               <string>признана</string>
-              </property>
-             </widget>
-            </item>
             <item row="0" column="1">
              <widget class="CDateEdit" name="edtSkipCaseBegDate">
               <property name="enabled">
@@ -438,8 +382,8 @@
               </property>
              </widget>
             </item>
-            <item row="0" column="0">
-             <widget class="QLabel" name="label_3">
+            <item row="0" column="4">
+             <widget class="QLabel" name="label_2">
               <property name="sizePolicy">
                <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
                 <horstretch>0</horstretch>
@@ -447,39 +391,7 @@
                </sizepolicy>
               </property>
               <property name="text">
-               <string>с</string>
-              </property>
-             </widget>
-            </item>
-            <item row="0" column="2">
-             <widget class="QLabel" name="label_4">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="text">
-               <string>по</string>
-              </property>
-             </widget>
-            </item>
-            <item row="0" column="3">
-             <widget class="CDateEdit" name="edtSkipCaseEndDate">
-              <property name="enabled">
-               <bool>false</bool>
-              </property>
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="displayFormat">
-               <string>dd.MM.yyyy</string>
-              </property>
-              <property name="calendarPopup">
-               <bool>true</bool>
+               <string>признана</string>
               </property>
              </widget>
             </item>
@@ -511,6 +423,99 @@
               </item>
              </widget>
             </item>
+            <item row="0" column="2">
+             <widget class="QLabel" name="label_4">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>по</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="0">
+             <widget class="QLabel" name="label_3">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>с</string>
+              </property>
+             </widget>
+            </item>
+            <item row="0" column="3">
+             <widget class="CDateEdit" name="edtSkipCaseEndDate">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="displayFormat">
+               <string>dd.MM.yyyy</string>
+              </property>
+              <property name="calendarPopup">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="2">
+             <widget class="QLabel" name="lblResultOtherwiseDate">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>по</string>
+              </property>
+              <property name="buddy">
+               <cstring>edtChildCaseEndDate</cstring>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="0">
+             <widget class="QLabel" name="label_5">
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="text">
+               <string>с</string>
+              </property>
+             </widget>
+            </item>
+            <item row="2" column="3">
+             <widget class="CDateEdit" name="edtChildCaseEndDate">
+              <property name="enabled">
+               <bool>false</bool>
+              </property>
+              <property name="sizePolicy">
+               <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                <horstretch>0</horstretch>
+                <verstretch>0</verstretch>
+               </sizepolicy>
+              </property>
+              <property name="displayFormat">
+               <string>dd.MM.yyyy</string>
+              </property>
+              <property name="calendarPopup">
+               <bool>true</bool>
+              </property>
+             </widget>
+            </item>
             <item row="1" column="0" colspan="6">
              <widget class="QLabel" name="lblChildCase">
               <property name="text">
@@ -537,54 +542,6 @@
               </property>
              </widget>
             </item>
-            <item row="2" column="0">
-             <widget class="QLabel" name="label_5">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="text">
-               <string>с</string>
-              </property>
-             </widget>
-            </item>
-            <item row="2" column="2">
-             <widget class="QLabel" name="lblResultOtherwiseDate">
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Maximum" vsizetype="Preferred">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="text">
-               <string>по</string>
-              </property>
-              <property name="buddy">
-               <cstring>edtChildCaseEndDate</cstring>
-              </property>
-             </widget>
-            </item>
-            <item row="2" column="3">
-             <widget class="CDateEdit" name="edtChildCaseEndDate">
-              <property name="enabled">
-               <bool>false</bool>
-              </property>
-              <property name="sizePolicy">
-               <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                <horstretch>0</horstretch>
-                <verstretch>0</verstretch>
-               </sizepolicy>
-              </property>
-              <property name="displayFormat">
-               <string>dd.MM.yyyy</string>
-              </property>
-              <property name="calendarPopup">
-               <bool>true</bool>
-              </property>
-             </widget>
-            </item>
             <item row="2" column="5">
              <widget class="QCheckBox" name="chkChildCase">
               <property name="text">
@@ -593,23 +550,6 @@
              </widget>
             </item>
            </layout>
-          </item>
-          <item row="4" column="1" colspan="3">
-           <widget class="CRBComboBox" name="cmbGroup">
-            <property name="sizePolicy">
-             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
-              <horstretch>0</horstretch>
-              <verstretch>0</verstretch>
-             </sizepolicy>
-            </property>
-           </widget>
-          </item>
-          <item row="12" column="0">
-           <widget class="QLabel" name="lblNextDate">
-            <property name="text">
-             <string>Дата очередного освидетельствования</string>
-            </property>
-           </widget>
           </item>
           <item row="8" column="0">
            <widget class="QLabel" name="lblCaseBegDate">
@@ -628,6 +568,23 @@
             </property>
            </widget>
           </item>
+          <item row="4" column="1" colspan="3">
+           <widget class="CRBComboBox" name="cmbGroup">
+            <property name="sizePolicy">
+             <sizepolicy hsizetype="Preferred" vsizetype="Preferred">
+              <horstretch>0</horstretch>
+              <verstretch>0</verstretch>
+             </sizepolicy>
+            </property>
+           </widget>
+          </item>
+          <item row="12" column="0">
+           <widget class="QLabel" name="lblNextDate">
+            <property name="text">
+             <string>Дата очередного освидетельствования</string>
+            </property>
+           </widget>
+          </item>
           <item row="7" column="1" colspan="3">
            <widget class="QLineEdit" name="edtReasonNote"/>
           </item>
@@ -638,7 +595,116 @@
             </property>
            </widget>
           </item>
+          <item row="17" column="0" colspan="4">
+           <widget class="QCheckBox" name="chkRehabilitation">
+            <property name="text">
+             <string>Разработана индивидуальная программа реабилитации или реабилитации инвалида (ребенка-инвалида)</string>
+            </property>
+           </widget>
+          </item>
+          <item row="18" column="1" colspan="3">
+           <widget class="QComboBox" name="cmbWorkAble">
+            <item>
+             <property name="text">
+              <string>не задано</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>1 степень</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>2 степень</string>
+             </property>
+            </item>
+            <item>
+             <property name="text">
+              <string>3 степень</string>
+             </property>
+            </item>
+           </widget>
+          </item>
+          <item row="18" column="0">
+           <widget class="QLabel" name="lblWorkAble">
+            <property name="text">
+             <string>Способность к трудовой деятельности</string>
+            </property>
+           </widget>
+          </item>
          </layout>
+        </widget>
+       </item>
+       <item row="1" column="1">
+        <widget class="QTabWidget" name="tabWidget">
+         <property name="currentIndex">
+          <number>0</number>
+         </property>
+         <widget class="QWidget" name="tabDocuments">
+          <attribute name="title">
+           <string>Справки</string>
+          </attribute>
+          <layout class="QGridLayout" name="gridLayout_2">
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <property name="spacing">
+            <number>0</number>
+           </property>
+           <item row="0" column="0">
+            <widget class="CInDocTableView" name="tblDocuments">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+         <widget class="QWidget" name="tabMES">
+          <attribute name="title">
+           <string>ИПРА</string>
+          </attribute>
+          <layout class="QGridLayout" name="gridLayout_3">
+           <property name="leftMargin">
+            <number>0</number>
+           </property>
+           <property name="topMargin">
+            <number>0</number>
+           </property>
+           <property name="rightMargin">
+            <number>0</number>
+           </property>
+           <property name="bottomMargin">
+            <number>0</number>
+           </property>
+           <property name="horizontalSpacing">
+            <number>0</number>
+           </property>
+           <item row="0" column="0">
+            <widget class="CInDocTableView" name="tblMES">
+             <property name="sizePolicy">
+              <sizepolicy hsizetype="Preferred" vsizetype="Expanding">
+               <horstretch>0</horstretch>
+               <verstretch>0</verstretch>
+              </sizepolicy>
+             </property>
+            </widget>
+           </item>
+          </layout>
+         </widget>
         </widget>
        </item>
       </layout>
@@ -681,7 +747,6 @@
   <tabstop>edtCaseDateDueTo</tabstop>
   <tabstop>edtSkipCaseBegDate</tabstop>
   <tabstop>edtSkipCaseEndDate</tabstop>
-  <tabstop>tblDocuments</tabstop>
   <tabstop>buttonBox</tabstop>
  </tabstops>
  <resources/>

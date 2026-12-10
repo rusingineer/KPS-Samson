@@ -206,18 +206,26 @@ class CBaseApp(QtGui.QApplication):
 
 
     def applyDecorPreferences(self):
+        newStyle = self.preferences.decorStyle or ''
+        oldStyle = getattr(self, '_appliedDecorStyle', None)
+        styleChanged = (oldStyle is None) or (forceString(oldStyle).lower() != forceString(newStyle).lower())
+
+        if styleChanged and newStyle:
+            self.setStyle(newStyle)
+            self._appliedDecorStyle = newStyle
+
+        oldStdPalette = getattr(self, '_appliedStandardPalette', None)
+        if self.preferences.decorStandardPalette and (styleChanged or not oldStdPalette):
+            if self.style():
+                self.setPalette(self.style().standardPalette())
+        self._appliedStandardPalette = self.preferences.decorStandardPalette
+
         if self.mainWindow:
             if self.preferences.useCustomFont:
                 self.setFont(self.preferences.font)
             else:
                 self.setFont(self.defaultFont)
-                
-        self.setStyle(self.preferences.decorStyle)
-        
-        if self.preferences.decorStandardPalette:
-            self.setPalette(self.style().standardPalette())
-            
-        if self.mainWindow:
+
             state = Qt.WindowNoState
             if self.preferences.decorMaximizeMainWindow:
                 state |= Qt.WindowMaximized

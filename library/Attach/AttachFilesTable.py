@@ -425,7 +425,7 @@ class CAttachFilesTable(QtGui.QTableView):
         fileItem = self.getCurrentFileItem()
         respSigner = None
         hasId = False
-        if fileItem._record:
+        if fileItem and fileItem._record:
             respSigner = forceRef(fileItem._record.value('respSigner_id'))
             hasId = forceBool(fileItem._record.value('id'))
         self.actOpenWithSignatures.setEnabled(fileOk and self.canOpen(fileItem) and forceBool(fileItem.htmlTemplate))

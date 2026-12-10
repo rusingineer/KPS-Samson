@@ -17,7 +17,7 @@ from PyQt4.QtCore import QVariant, SIGNAL, Qt, QObject, QDateTime
 
 from library.Counter import CCounterController
 from library.InDocTable import CInDocTableView
-from library.Utils import forceRef, forceString, forceStringEx
+from library.Utils import forceBool, forceRef, forceString, forceStringEx
 from Events.Utils import getActionTypeIdListByFlatCode
 from Events.Action import CAction, CActionTypeCache
 from F111.F111CreateDialog import CF111CreateDialog
@@ -71,8 +71,8 @@ class CDiagnosticsInDocTableView(CInDocTableView):
                     items = model.items()
                     item = items[row]
                     MKB = forceStringEx(item.value('MKB'))
-                    if (MKB >= u'O00' and MKB <= u'O99.99') or (MKB >= u'Z30' and MKB <= u'Z39.99'):
-                        isEnabled = True
+                    rec = db.getRecordEx('rbMKB_vimis', 'code', ['rbMKB_vimis.profile = "AKINEO"', 'rbMKB_vimis.code = "{}"'.format(MKB)])
+                    isEnabled = forceBool(rec.value(0)) if rec else False
         if self.__actCreateF111:
             self.__actCreateF111.setVisible(bool(eventEditor.clientSex == 2 and isVisible and not eventId))
             self.__actCreateF111.setEnabled(eventEditor.clientSex == 2 and isEnabled)

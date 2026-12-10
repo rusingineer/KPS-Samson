@@ -57,7 +57,7 @@ class Ui_AddRelatedAction(object):
         self.splitter = QtGui.QSplitter(self.pnlActionTypes)
         self.splitter.setOrientation(QtCore.Qt.Horizontal)
         self.splitter.setObjectName(_fromUtf8("splitter"))
-        self.tblActionTypes = CTableView(self.splitter)
+        self.tblActionTypes = CInDocTableView(self.splitter)
         self.tblActionTypes.setObjectName(_fromUtf8("tblActionTypes"))
         self.verticalLayout_5.addWidget(self.splitter)
         self.gridLayout_2.addWidget(self.splitter_2, 0, 0, 1, 2)
@@ -71,4 +71,4 @@ class Ui_AddRelatedAction(object):
     def retranslateUi(self, AddRelatedAction):
         AddRelatedAction.setWindowTitle(_translate("AddRelatedAction", "Выберите действия", None))
 
-from library.TableView import CTableView
+from library.InDocTable import CInDocTableView

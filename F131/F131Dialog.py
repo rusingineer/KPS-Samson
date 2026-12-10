@@ -467,6 +467,19 @@ class CF131Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
                     presentActionTypes.append(actionTypeId)
                     if not self.checkMaxOccursLimit(actionTypeId) and actionTypeId not in maxOccursLimitActionTypes:
                         maxOccursLimitActionTypes.append(actionTypeId)
+                    
+            if self.prevEventId:
+                db = QtGui.qApp.db
+                if self.prevEventId:
+                    tableAction = db.table('Action')
+                    prevActionTypeIds = db.getDistinctIdList(tableAction, 'actionType_id', [
+                        tableAction['event_id'].eq(self.prevEventId),
+                        tableAction['deleted'].eq(0)
+                    ])
+                    for atId in prevActionTypeIds:
+                        if forceString(atId) not in presentActionTypes:
+                            presentActionTypes.append(forceString(atId))
+                            
             dlg.prepare(clientId, eventTypeId, eventDate, tissueTypeId, presentActionTypes = presentActionTypes, maxOccursLimitActionTypes = maxOccursLimitActionTypes)
             if dlg.warnAboutUnmatchedSpeciality:
                 widget = QtGui.qApp.activeModalWidget() or QtGui.qApp.mainWindow or None
@@ -2005,8 +2018,9 @@ class CF131Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         actionListToNewEvent = []
         isDirty = self.isDirty()
         self.prepare(self.clientId, self.eventTypeId, self.orgId, self.personId, self.eventDate, self.eventDate, None, None, None, None, None, isEdit=True)
-        self.initPrevEventTypeId(self.eventTypeId, self.clientId)
-        self.initPrevEventId(None)
+        if not self.prevEventId:
+            self.initPrevEventTypeId(self.eventTypeId, self.clientId)
+            self.initPrevEventId(None)
         self.addActions(actionListToNewEvent)
         if lenActions != len(self.modelActionsSummary.items()) or isDirty:
             self.setIsDirty(True)

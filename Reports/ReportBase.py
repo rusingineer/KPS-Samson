@@ -235,6 +235,7 @@ class CReportBase(object):
         result['endTime']     = getPrefTime(prefs, 'endTime', QTime(23, 59, 59))
         result['orgStructureId'] = getPrefRef(prefs, 'orgStructureId', None)
         result['setOrgStructureId'] = getPrefRef(prefs, 'setOrgStructureId', None)
+        result['attachOrgStructureId'] = getPrefRef(prefs, 'attachOrgStructureId', None)
         result['personId']  = getPrefRef(prefs, 'personId', None)
         result['userProfileId']  = getPrefRef(prefs, 'userProfileId', None)
         result['beforeRecordUserId']  = getPrefRef(prefs, 'beforeRecordUserId', None)
@@ -260,6 +261,7 @@ class CReportBase(object):
         result['MKBExFilter'] = getPrefInt(prefs, 'MKBExFilter', 0) # 0-нет фильтра, 1-интервал, 2-нет кода
         result['MKBExFrom']     = getPrefString(prefs, 'MKBExFrom', 'A00')
         result['MKBExTo']       = getPrefString(prefs, 'MKBExTo', 'Z99.9')
+        result['MKBList'] = getPrefString(prefs, 'MKBList', '') # список МКБ при мультивыборе
 
         result['eventTypeId'] = getPrefRef(prefs, 'eventTypeId', None)
         result['eventPurposeId'] = getPrefRef(prefs, 'eventPurposeId', None)
@@ -323,6 +325,8 @@ class CReportBase(object):
         result['isOnlyContingent'] = getPrefBool(prefs, 'isOnlyContingent', False)  # для формы 19
         result['cashPayments'] = getPrefBool(prefs, 'cashPayments', False)
         result['filterClientId'] = getPrefRef(prefs, 'filterClientId', None)
+
+        result['DNList'] = getPrefString(prefs, 'dnList', '') # список типов ДН
 
         geometry = getPref(prefs, 'viewerGeometry', None)
         if type(geometry) == QVariant and geometry.type() == QVariant.ByteArray and not geometry.isNull():

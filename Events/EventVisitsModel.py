@@ -41,7 +41,7 @@ class CVisitServiceInDocTableCol(CRBInDocTableCol):
                 additionalIdList.append(serviceId)
         needFilter = getEventAidTypeCode(self.eventEditor.eventTypeId) == CVisitServiceInDocTableCol.hospitalMedicalAidTypeCode
         editor = CRBServiceComboBox(parent, filterByHospitalBedsProfile=needFilter, additionalIdList=additionalIdList)
-        editor.loadData(addNone=self.addNone, filter=self.filter)
+        editor.setTable(addNone=self.addNone, filter=self.filter, force=self.force)
         editor.setShowFields(self.showFields)
         editor.setPreferredWidth(self.preferredWidth)
         return editor

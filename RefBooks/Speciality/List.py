@@ -61,7 +61,7 @@ class CRBSpecialityEditor(Ui_ItemEditorDialog, CItemEditorDialogWithIdentificati
         self.setWindowTitleEx(u'Специальность врача')
         for cmb in (self.cmbLocalService, self.cmbProvinceService, self.cmbOtherService, self.cmbAmbAppointmentService,
                     self.cmbAltLocalService, self.cmbAltProvinceService, self.cmbAltOtherService):
-            cmb.setTable(rbService, True)
+            # cmb.setTable(rbService, True)
             cmb.setCurrentIndex(0)
         self.cmbMedicalAidProfile.setTable('rbMedicalAidProfile')
         self.cmbSex.setCurrentIndex(0)
@@ -174,7 +174,7 @@ class CRBSpecialityEditor(Ui_ItemEditorDialog, CItemEditorDialogWithIdentificati
 
 
     @pyqtSignature('')
-    def on_btnSelectAltOtherService_clicked(self):
+    def on_btnAltSelectOtherService_clicked(self):
         self.selectService(self.cmbAltOtherService)
 
 #

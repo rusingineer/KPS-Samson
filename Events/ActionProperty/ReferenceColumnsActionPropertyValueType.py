@@ -152,12 +152,12 @@ class CReferenceColumnsActionPropertyValueType(CActionPropertyValueType):
             tableName = unicode(QtGui.qApp.db.db.databaseName()) + "." + self.domainTable
         else:
             tableName = self.domainTable
-        table = QtGui.qApp.db.table(tableName)
-        nameField = table.findField('name')
-        if nameField:
-            field = "name"
-        else:
-            field = "*"
+        fields = self.fields.keys()
+        field = "*"
+        if len(fields) >= 1:
+            field = fields[1]
+        if len(fields) < 1:
+            field = fields[0]
         if self.text[0] != v:
             self.text = (v, forceString(QtGui.qApp.db.translate(tableName, 'id', v, field)))
         return '' if self.text[1] is None else self.text[1]

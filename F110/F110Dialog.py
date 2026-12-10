@@ -443,6 +443,19 @@ class CF110Dialog(CEventEditDialog, Ui_Dialog, CEmergencyCallEditDialog):
                 presentActionTypes.append(actionTypeId)
                 if not self.checkMaxOccursLimit(actionTypeId) and actionTypeId not in maxOccursLimitActionTypes:
                     maxOccursLimitActionTypes.append(actionTypeId)
+                    
+        if self.prevEventId:
+            db = QtGui.qApp.db
+            if self.prevEventId:
+                tableAction = db.table('Action')
+                prevActionTypeIds = db.getDistinctIdList(tableAction, 'actionType_id', [
+                    tableAction['event_id'].eq(self.prevEventId),
+                    tableAction['deleted'].eq(0)
+                ])
+                for atId in prevActionTypeIds:
+                    if forceString(atId) not in presentActionTypes:
+                        presentActionTypes.append(forceString(atId))
+                        
         if QtGui.qApp.userHasRight(urAccessF110planner):
             dlg = CPreF110Dialog(self, self.contractTariffCache)
             try:
@@ -1561,13 +1574,17 @@ class CF110Dialog(CEventEditDialog, Ui_Dialog, CEmergencyCallEditDialog):
 
     @pyqtSignature('')
     def on_btnPlanning_clicked(self):
+        lenActions = len(self.modelActionsSummary.items())
         actionListToNewEvent = []
         self.prepare(self.clientId, self.eventTypeId, self.orgId, self.personId, self.eventDate, self.eventDate, None, None, None, None, 
                          None, None, None, None, None, None, 
                           None, None, None, None, None, actionListToNewEvent, None, None, -1, True)
-        self.initPrevEventTypeId(self.eventTypeId, self.clientId)
-        self.initPrevEventId(None)
+        if not self.prevEventId:
+            self.initPrevEventTypeId(self.eventTypeId, self.clientId)
+            self.initPrevEventId(None)
         self.addActions(actionListToNewEvent)
+        if lenActions != len(self.modelActionsSummary.items()):
+            self.setIsDirty(True)
 
 
     @pyqtSignature('int')

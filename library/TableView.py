@@ -361,6 +361,242 @@ class CTableView(QtGui.QTableView, CPreferencesMixin, CColsMovingFeature):
         finally:
             QtGui.qApp.stopProgressBar()
 
+    def contentToHTMLWithAnAdditionalColumn( self, columnRoleList=None, titles=None, fontSize=8, additionalCol=None, additionalColTitle=None, ):
+        if additionalCol is None:
+            additionalCol = {}
+        if additionalColTitle is None:
+            additionalColTitle = []
+
+        model = self.model()
+        cols = model.cols()
+
+        if columnRoleList is None:
+            base_column_roles = [None if self.isColumnHidden(idx) else Qt.DisplayRole for idx in xrange(len(cols))]
+        else:
+            base_column_roles = list(columnRoleList)
+
+        visible_additional_titles = [title for title in additionalColTitle if title in additionalCol]
+
+        full_column_roles = (base_column_roles + [Qt.DisplayRole for _ in xrange(len(visible_additional_titles))])
+
+        if titles is None:
+            titles = [None] * len(cols)
+
+        QtGui.qApp.startProgressBar(model.rowCount())
+        try:
+            doc = QtGui.QTextDocument()
+            cursor = QtGui.QTextCursor(doc)
+
+            header_format = QtGui.QTextCharFormat()
+            header_format.setFontWeight(QtGui.QFont.Bold)
+            header_format.setFontPointSize(fontSize + 4)
+
+            body_format = QtGui.QTextCharFormat()
+            body_format.setFontPointSize(fontSize)
+
+            table_format = QtGui.QTextCharFormat()
+            table_format.setFontPointSize(fontSize)
+
+            cursor.setCharFormat(header_format)
+            header = self.reportHeader()
+            if Qt.mightBeRichText(header):
+                cursor.insertHtml(header)
+            else:
+                cursor.insertText(header)
+            cursor.insertBlock()
+
+            cursor.setCharFormat(body_format)
+            description = self.reportDescription()
+            if Qt.mightBeRichText(description):
+                cursor.insertHtml(description)
+            else:
+                cursor.insertText(description)
+            cursor.insertBlock()
+
+            col_widths = [
+                self.columnWidth(i)
+                for i in xrange(len(cols))
+            ]
+            col_widths.extend([100 for _ in xrange(len(visible_additional_titles))])
+
+            total_width = sum(col_widths) or 1
+
+            table_columns = [('10?', [u'№'], CReportBase.AlignRight)]
+
+            for i_col, col_width in enumerate(col_widths):
+                if full_column_roles[i_col] is None:
+                    continue
+
+                width_in_percents = str(max(1, col_width * 100.0 / total_width)) + '?'
+
+                if i_col < len(cols):
+                    col = cols[i_col]
+                    col_alignment = Qt.AlignHorizontal_Mask & forceInt(col.alignment())
+
+                    block_format = QtGui.QTextBlockFormat()
+                    block_format.setAlignment(Qt.AlignmentFlag(col_alignment))
+
+                    if isinstance(titles[i_col], basestring):
+                        column_title = forceString(titles[i_col])
+                    else:
+                        column_title = forceString(col.title())
+                else:
+                    block_format = QtGui.QTextBlockFormat()
+                    block_format.setAlignment(Qt.AlignCenter)
+                    column_title = visible_additional_titles[i_col - len(cols)]
+
+                table_columns.append((width_in_percents, [column_title], block_format))
+
+            table = createTable(cursor, table_columns, 1, 1, 2, 0, table_format)
+
+            for i_model_row in xrange(model.rowCount()):
+                QtGui.qApp.stepProgressBar()
+                QtGui.qApp.processEvents(QEventLoop.ExcludeUserInputEvents)
+
+                i_table_row = table.addRow()
+                table.setText(i_table_row, 0, i_model_row + 1, table_format)
+
+                i_table_col = 1
+
+                for i_model_col in xrange(len(cols)):
+                    column_role = base_column_roles[i_model_col]
+                    if column_role is None:
+                        continue
+
+                    index = model.index(i_model_row, i_model_col)
+                    text = forceString(model.data(index, role=column_role))
+                    table.setText(i_table_row, i_table_col, text, table_format)
+                    i_table_col += 1
+
+                try:
+                    item = model.items[i_model_row]
+                    if hasattr(item, 'get'):
+                        event_id = forceInt(item.get('eventId'))
+                    else:
+                        event_id = forceInt(item[model.eventColumn])
+                except:
+                    event_id = None
+
+                for additional_title in visible_additional_titles:
+                    column_data = additionalCol.get(additional_title, {})
+                    row_text = forceString(column_data.get(event_id, u''))
+                    table.setText(i_table_row, i_table_col, row_text, table_format)
+                    i_table_col += 1
+
+            return doc
+        finally:
+            QtGui.qApp.stopProgressBar()
+
+    def contentToHTMLConfigured(self, columnRoleList=None, titles=None, fontSize=8):
+        model = self.model()
+        cols = model.cols()
+
+        if columnRoleList is None:
+            columnRoleList = [
+                None if self.isColumnHidden(idx) else Qt.DisplayRole
+                for idx in xrange(len(cols))
+            ]
+
+        if titles is None:
+            titles = [None] * len(cols)
+
+        QtGui.qApp.startProgressBar(model.rowCount())
+        try:
+            doc = QtGui.QTextDocument()
+            cursor = QtGui.QTextCursor(doc)
+
+            header_format = QtGui.QTextCharFormat()
+            header_format.setFontWeight(QtGui.QFont.Bold)
+            header_format.setFontPointSize(fontSize + 4)
+
+            body_format = QtGui.QTextCharFormat()
+            body_format.setFontPointSize(fontSize)
+
+            table_format = QtGui.QTextCharFormat()
+            table_format.setFontPointSize(fontSize)
+
+            cursor.setCharFormat(header_format)
+            header = self.reportHeader()
+            if Qt.mightBeRichText(header):
+                cursor.insertHtml(header)
+            else:
+                cursor.insertText(header)
+            cursor.insertBlock()
+
+            cursor.setCharFormat(body_format)
+            description = self.reportDescription()
+            if Qt.mightBeRichText(description):
+                cursor.insertHtml(description)
+            else:
+                cursor.insertText(description)
+            cursor.insertBlock()
+
+            col_widths = [self.columnWidth(i) for i in xrange(len(cols))]
+            total_width = sum(col_widths) or 1
+
+            table_columns = [('10?', [u'№'], CReportBase.AlignRight)]
+
+            for i_col, col_width in enumerate(col_widths):
+                if columnRoleList[i_col] is None:
+                    continue
+
+                width_in_percents = str(max(1, col_width * 100.0 / total_width)) + '?'
+                col = cols[i_col]
+                col_alignment = Qt.AlignHorizontal_Mask & forceInt(col.alignment())
+
+                block_format = QtGui.QTextBlockFormat()
+                block_format.setAlignment(Qt.AlignmentFlag(col_alignment))
+
+                if isinstance(titles[i_col], basestring):
+                    column_title = forceString(titles[i_col])
+                else:
+                    column_title = forceString(col.title())
+
+                table_columns.append((width_in_percents, [column_title], block_format))
+
+            table = createTable(cursor, table_columns, 1, 1, 2, 0, table_format)
+
+            for i_model_row in xrange(model.rowCount()):
+                QtGui.qApp.stepProgressBar()
+                QtGui.qApp.processEvents(QEventLoop.ExcludeUserInputEvents)
+
+                i_table_row = table.addRow()
+                table.setText(i_table_row, 0, i_model_row + 1, table_format)
+
+                i_table_col = 1
+                for i_model_col in xrange(len(cols)):
+                    column_role = columnRoleList[i_model_col]
+                    if column_role is None:
+                        continue
+
+                    index = model.index(i_model_row, i_model_col)
+                    value = model.data(index, role=column_role)
+
+                    if type(value) != type(0):
+                        try:
+                            py_value = value.toPyObject()
+                        except AttributeError:
+                            py_value = value
+
+                        if py_value is None:
+                            item_data = model.itemData(index)
+                            if item_data:
+                                key = item_data.keys()[0]
+                                text = u'x' if forceBool(item_data[key]) else u''
+                            else:
+                                text = u''
+                        else:
+                            text = forceString(value)
+                    else:
+                        text = forceString(value)
+
+                    table.setText(i_table_row, i_table_col, text, table_format)
+                    i_table_col += 1
+
+            return doc
+        finally:
+            QtGui.qApp.stopProgressBar()
+
 
     def printContent(self, showMask=None, orientation=None, pageFormat=None, onlyPrint=None):
         html = self.contentToHTML(showMask)
@@ -374,6 +610,37 @@ class CTableView(QtGui.QTableView, CPreferencesMixin, CColsMovingFeature):
             view.buttonBox.button(QtGui.QDialogButtonBox.Save).click()
         else:
             view.exec_()
+        view.deleteLater()
+
+
+    def printConfigeredContent( self, columnRoleList=None, titles=None, fontSize=8, additionalCol=None, additionalColTitle=None, orientation=None, pageFormat=None,):
+        if additionalCol is None:
+            additionalCol = {}
+        if additionalColTitle is None:
+            additionalColTitle = []
+
+        if additionalCol:
+            html = self.contentToHTMLWithAnAdditionalColumn(
+                columnRoleList,
+                titles,
+                fontSize,
+                additionalCol,
+                additionalColTitle,
+            )
+        else:
+            html = self.contentToHTMLConfigured(
+                columnRoleList,
+                titles,
+                fontSize,
+            )
+
+        view = CReportViewDialog(self)
+        if orientation:
+            view.orientation = orientation
+        if pageFormat:
+            view.setPageFormat(pageFormat)
+        view.setText(html)
+        view.exec_()
         view.deleteLater()
 
 

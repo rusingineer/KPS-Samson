@@ -11,7 +11,6 @@
 ## условиям GNU GPL версии 3 или любой более поздней версии.
 ##
 #############################################################################
-from collections import OrderedDict
 import requests
 # Страница редактирования action одного класса в пределах event'а
 
@@ -260,7 +259,7 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
         row = index.row()
         if 0 <= row < model.rowCount():
             actionProperty = model.getProperty(row)
-            dialog = CPropertyEditorAmbCard(self, self.eventEditor.clientId, self.eventEditor.clientSex, self.eventEditor.clientAge, self.eventEditor.eventTypeId, actionProperty)
+            dialog = CPropertyEditorAmbCard(self, self.eventEditor.clientId, self.eventEditor.clientSex, self.eventEditor.clientAge, self.eventEditor.eventTypeId, actionProperty, self.eventEditor.relativeId)
             try:
                 if dialog.exec_() and actionProperty._changed:
                     self.setDirty()
@@ -655,6 +654,7 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
             self.cmbAPOrg.setEnabled(actionType.editOrg)
             self.btnAPSelectOrg.setEnabled(actionType.editOrg)
             self.cmbAPOrgStructure.setEnabled(actionType.editOrgStructure)
+            self.chkAPIsUrgent.setEnabled(actionType.editIsUrgent)
 
             self.setCSGEditEnable(self.eventEditor.eventTypeId, canEdit)
             self.lblAPMKB.setVisible(visibleMKB)
@@ -1376,12 +1376,13 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                 parentActionType = CActionTypeCache.getById(action.getType().id)
                 reqActionTypes = parentActionType.getRelatedActionTypes()
                 order = parentActionType.getRelatedActionTypesOrder()
-                reqActionTypes = OrderedDict(sorted(reqActionTypes.items(), key=lambda x: order.get(x[0], 0)))
+                # amounts = CActionTypeCache.getById(actionType_id).getRelatedActionTypesAmount()
+                #reqActionTypes = OrderedDict(sorted(reqActionTypes.items(), key=lambda x: order.get(x[0], 0)))
                 group = None
                 if reqActionTypes:
                     actionTypes = []
                     required = False
-                    dlg = CAddRelatedAction(self, reqActionTypes.keys())
+                    dlg = CAddRelatedAction(self, action.getType().id)
                     for item in self.modelAPActions._mapProxyRow2Group[self.modelAPActions._mapModelRow2ProxyRow[row]].items:
                         actionTypes.append(item.action.getType().id)
                     for actionType, isRequired in reqActionTypes.items():
@@ -1402,10 +1403,12 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                                                                     True, self.tblAPActions, row=row, column=0):
                             if dlg.exec_():
                                 result = dlg.getSelectedList()
+                                amounts = dlg.getAmountDict()
                                 result = sorted(result, key=lambda x: order.get(x, 0))
                                 for actionType in result:
-                                    index = self.modelAPActions._actionModel.index(self.modelAPActions._actionModel.rowCount() - 1, 0)
-                                    self.modelAPActions.setData(index, actionType, self.modelAPActions._mapProxyRow2Group[self.modelAPActions._mapModelRow2ProxyRow[row]])
+                                    for i in range(amounts.get(actionType, 0)):
+                                        index = self.modelAPActions._actionModel.index(self.modelAPActions._actionModel.rowCount() - 1, 0)
+                                        self.modelAPActions.setData(index, actionType, self.modelAPActions._mapProxyRow2Group[self.modelAPActions._mapModelRow2ProxyRow[row]])
                             return False
         return True
 
@@ -3364,17 +3367,20 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
         actionTypeId = forceRef(record.value('actionType_id'))
         actionTypes = CActionTypeCache.getById(actionTypeId).getRelatedActionTypes()
         order = CActionTypeCache.getById(actionTypeId).getRelatedActionTypesOrder()
-        actionTypes = sorted(actionTypes.keys(), key=lambda x: order.get(x, 0))
+        # amounts = CActionTypeCache.getById(actionTypeId).getRelatedActionTypesAmount()
+        # actionTypes = sorted(actionTypes.keys(), key=lambda x: order.get(x, 0))
         if actionTypes:
-            dlg = CAddRelatedAction(self, actionTypes)
+            dlg = CAddRelatedAction(self, actionTypeId)
             if dlg.exec_():
                 result = dlg.getSelectedList()
+                amounts = dlg.getAmountDict()
                 result = sorted(result, key=lambda x: order.get(x, 0))
                 group = self.modelAPActions._mapProxyRow2Group[row]
                 if not group.expanded:
                     self.modelAPActions.touchGrouping(row)
                 for actionType in result:
-                    self.modelAPActions.setData(self.modelAPActions._actionModel.index(self.modelAPActions._actionModel.rowCount()-1, 0), actionType, group, related = False)
+                    for i in range(amounts.get(actionType, 0)):
+                        self.modelAPActions.setData(self.modelAPActions._actionModel.index(self.modelAPActions._actionModel.rowCount()-1, 0), actionType, group, related = False)
         else:
             QtGui.QMessageBox.warning(self,
                                     u'Внимание!',
@@ -4710,7 +4716,6 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
         eventInfo = data['event']
         currentActionIndex = eventInfo.actions._rawItems.index(items[row])
         currentActionId = forceString(eventInfo.actions[currentActionIndex].id)
-        allActionIds = [forceString(act.id) for act in eventInfo.actions._rawItems]
         
         from library.PrintInfo import CInfoContext
         context = CInfoContext()
@@ -4764,30 +4769,39 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                         
                     records.append(rec)
                     recInheritance = forceString(rec.value('dataInheritance'))
+                    tempSettings = recInheritance.split('][')
+                    tagsStr = tempSettings[1] if len(tempSettings) > 1 else tempSettings[0]
+                    recTags = [t.strip() for t in tagsStr.replace('[', ',').replace(']', ',').split(',') if t.strip()]
                     try:
                         recIDX = int(forceString(rec.value('action_idx')))
                     except (ValueError, TypeError):
                         recIDX = -1
                     
                     for outTag in outTags:
-                        if outTag in recInheritance:
+                        if outTag in recTags:
                             if outTag not in maxIDX or recIDX > maxIDX[outTag]:
                                 maxIDX[outTag] = recIDX
                                 actionIdTag[outTag] = recActionId
                                 
                 validRecords = []
-                for rec in records:
-                    recActionId = forceString(rec.value('action_id'))
-                    recInheritance = forceString(rec.value('dataInheritance'))
+                seenRecords = set()
+                
+                for outTag in outTags:
+                    for rec in records:
+                        recActionId = forceString(rec.value('action_id'))
+                        recInheritance = forceString(rec.value('dataInheritance'))
                     
-                    isValid = False
-                    for outTag in outTags:
-                        if outTag in recInheritance and actionIdTag.get(outTag) == recActionId:
-                            isValid = True
-                            break
+                        tempSettings = recInheritance.split('][')
+                        tagsStr = tempSettings[1] if len(tempSettings) > 1 else tempSettings[0]
+                        recTags = [t.strip() for t in tagsStr.replace('[', ',').replace(']', ',').split(',') if t.strip()]
+                        
+                        if outTag in recTags and actionIdTag.get(outTag) == recActionId:
+                            propName = forceString(rec.value('name'))
+                            recordKey = (recActionId, propName)
                             
-                    if isValid:
-                        validRecords.append(rec)
+                            if recordKey not in seenRecords:
+                                seenRecords.add(recordKey)
+                                validRecords.append(rec)
                 
                 checkAction = 0
                 
@@ -4843,7 +4857,7 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                     else:
                         value = unicode(value)
                     
-                    currentVal = unicode(currentAction[currentName])
+                    currentVal = unicode(currentAction[currentName]) if currentAction[currentName] else u''
                     
                     if (unionValue + '\n' + value) not in currentVal and (unionValue + ' - ' + value) not in currentVal:
                         if currentVal != '':
@@ -5074,7 +5088,8 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
     def copyDataInheritanceByModel(self, model, currentRow):
         '''
             Копирование значений при добавлении нового типа действия.
-            Поиск значений для копирования идет по всем вкладкам (статус, диагностика, etc)в порядке отображения.
+            Поиск значений для копирования идет по всем вкладкам (статус, диагностика, etc) в порядке отображения.
+            Копируется с последнего найденного в списке отображения действия,
             а так же с последнего в списке отображения свойства данного деиствия, если таких несколько
             Пустые значения свойств не учитываются в поиске.
             Тип целевого свойства - текст, либо обязан совпадать с типом свойства источника
@@ -5101,136 +5116,154 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
             return
         
         currentActionPropertyTypeIn.sort(key=lambda x: x.idx)
-        cache = {}
-        cacheTitle = {}
         context = CInfoContext()
+        cacheTitle = {}
 
-        # текстовые идентификаторы используемые в наследовании
+        targetTags = set()
         for propertyType in currentActionPropertyTypeIn:
             for name in propertyType.dataInheritanceExt.incoming:
-                if name not in cache:
-                    cache[name] = [None, None]
-        completed = len(cache)
+                targetTags.add(name)
 
         # поиск значений всех наследуемых свойств в моделях
-        for tabIndex, actionTab in enumerate(self.eventEditor.getActionsTabsList()):
-            if completed <= 0:
-                break
-
-            model = actionTab.modelAPActions
-
-            if model == currentModel:
+        actionsList = []
+        for tabIdx, actionTab in enumerate(self.eventEditor.getActionsTabsList()):
+            tabModel = actionTab.modelAPActions
+            
+            if tabModel == currentModel:
                 rows = range(currentRow)
             else:
-                rows = range(len(model.items()))
+                rows = range(len(tabModel.items()))
 
-            for row in reversed(rows):
-                if completed <= 0:
-                    break
+            for row in rows:
+                record, action = tabModel.items()[row]
+                actionsList.append((tabIdx, record, action))
 
-                record, action = model.items()[row]
+            if tabModel == currentModel:
+                break
 
-                actionPropertyTypeOut = []
-                for propId, propType in action.getType().getPropertiesById().items():
-                    isMatch = False
-                    for outName in propType.dataInheritanceExt.outgoing:
-                        matchName = outName.replace('out_', 'in_')
-                        if matchName in cache:
-                            isMatch = True
-                            break
+        lastActionForTag = {}
+        actionsProperties = []
 
-                    if isMatch:
-                        actionPropertyTypeOut.append((propId, propType))
+        for actIdx, (tabIdx, record, action) in enumerate(actionsList):
+            propItems = sorted(action.getType().getPropertiesById().items(), key=lambda x: x[1].idx)
 
-                actionPropertyTypeOut.sort(key=lambda x: x[1].idx, reverse=True)
+            for propId, propType in propItems:
+                matchingInTags = []
+                for outName in propType.dataInheritanceExt.outgoing:
+                    matchName = outName.replace('out_', 'in_')
+                    if matchName in targetTags:
+                        matchingInTags.append(matchName)
 
-                for propertyType in actionPropertyTypeOut:
-                    if completed <= 0:
-                        break
+                if not matchingInTags:
+                    continue
 
-                    for outName in propertyType[1].dataInheritanceExt.outgoing:
-                        if completed <= 0:
-                            break
+                actionProp = action.getPropertyById(propId)
+                # if not actionProp or not actionProp.getValue():
+                #     continue
 
-                        matchName = outName.replace('out_', 'in_')
-                        if matchName not in cache:
-                            continue
+                for inTag in matchingInTags:
+                    previous = lastActionForTag.get(inTag)
 
-                        if not any(cache.get(matchName, [None])):
-                            actionProp = action.getPropertyById(propertyType[0])
-                            if actionProp.getValue():
-                                cache[matchName] = [(record, action), actionProp]
-                                completed -= 1
+                    if previous is None or previous[0] == tabIdx:
+                        lastActionForTag[inTag] = (tabIdx, actIdx)
+                actionsProperties.append((tabIdx, actIdx, record, action, propType, actionProp, matchingInTags))
 
-        # не найдено ни одного наследуемого значения
-        if completed == len(cache):
+        if not lastActionForTag:
             return
 
-        # заполнение значений свойств
+        cache = {tag: [] for tag in targetTags}
+        for tabIdx, actIdx, record, action, propType, actionProp, matchingInTags in actionsProperties:
+            for inTag in matchingInTags:
+                if lastActionForTag.get(inTag) == (tabIdx, actIdx):
+                    cache[inTag].append(((record, action), actionProp))
+        
         for currentPropertyType in currentActionPropertyTypeIn:
-            # Копируемое значение не является составным. При копировании необходима проверка соответствия типов свойств,
             if currentPropertyType.dataInheritanceExt.isSimple():
                 incomingName = currentPropertyType.dataInheritanceExt.getIncomingSequence()[0].name()
-                cachedItem = cache.get(incomingName)
-                
-                if not cachedItem or cachedItem[0] is None or cachedItem[1] is None:
+                cachedItems = cache.get(incomingName, [])
+
+                if not cachedItems:
                     continue
-                    
-                _, actionProp = cachedItem
-                
-                val = actionProp.getTextScalar() if currentPropertyType.isString() else actionProp.getValue()
-                if val:
-                    currentAction.updatePropertyByPreparedValue(currentPropertyType, val,
-                                                                sourcePropertyType=actionProp.type())
-                    needResizeModel = True
-            # Копируемое значение является составным. целевое свойство должно быть текстом
+
+                if currentPropertyType.isString():
+                    result = u''
+                    for (record, action), actionProp in cachedItems:
+                        val = unicode(actionProp.getTextScalar() or u'').strip()
+                        if val and val not in result:
+                            if result:
+                                result += u'\n'
+                            result += val
+                    if result:
+                        currentAction.updatePropertyByPreparedValue(currentPropertyType, result,
+                                                                    sourcePropertyType=cachedItems[0][1].type())
+                        needResizeModel = True
+                else:
+                    _, actionProp = cachedItems[-1]
+                    val = actionProp.getValue()
+                    if val:
+                        currentAction.updatePropertyByPreparedValue(currentPropertyType, val,
+                                                                    sourcePropertyType=actionProp.type())
+                        needResizeModel = True
+
             else:
+                # Составное свойство
                 result = u''
                 lastAction = None
-            
+
                 validItems = []
                 for item in currentPropertyType.dataInheritanceExt.getIncomingSequence():
-                    cachedItem = cache.get(item.name())
-                    if cachedItem and cachedItem[0] is not None and cachedItem[1] is not None:
-                        (record, action), actionProp = cachedItem
-                        if actionProp:
-                            validItems.append((item, record, action, actionProp))
-                            
-                validItems.sort(key=lambda x: x[3].type().idx)
-                
+                    cachedProps = cache.get(item.name(), [])
+                    for (record, action), actionProp in cachedProps:
+                        validItems.append((item, record, action, actionProp))
+
+                seenProperties = set()
                 for item, record, action, actionProp in validItems:
-                    val = actionProp.getTextScalar()
-                    if val:
-                        if item.title():
-                            actionInfo = cacheTitle.get(action, None)
-                            if item.hasAction() and not actionInfo:
-                                cacheTitle[action] = actionInfo = context.getInstance(CCookedActionInfo, record, action)
-                                
-                            fullTitle = unicode(item.formatTitle(actionInfo, actionProp.type())).strip()
-                            
-                            try:
-                                propertyTitle = unicode(item.formatTitle(None, actionProp.type())).strip()
-                            except Exception:
-                                propertyTitle = fullTitle
-                                
-                            if action != lastAction:
-                                actionTitle = fullTitle
-                                if propertyTitle and fullTitle != propertyTitle and fullTitle.endswith(propertyTitle):
-                                    actionTitle = fullTitle[:-len(propertyTitle)].rstrip(',- \t')
-                                elif fullTitle == propertyTitle:
-                                    actionTitle = u''
-                                    
-                                if actionTitle:
-                                    result += (u'\n' if result else u'') + actionTitle
-                                    
-                                lastAction = action
-                                
-                            if propertyTitle:
-                                result += (u'\n' if result else u'') + propertyTitle + u' - ' + unicode(val)
-                            else:
-                                result += (u'\n' if result else u'') + unicode(val)
+                    propKey = (id(action), actionProp.type().id)
+                    if propKey in seenProperties:
+                        continue
+                    seenProperties.add(propKey)
+                    
+                    val = unicode(actionProp.getTextScalar() or u'').strip()
+                    if not val:
+                        continue
+
+                    if item.title():
+                        actionInfo = cacheTitle.get(action, None)
+                        if item.hasAction() and not actionInfo:
+                            cacheTitle[action] = actionInfo = context.getInstance(CCookedActionInfo, record, action)
+
+                        fullTitle = unicode(item.formatTitle(actionInfo, actionProp.type())).strip()
+
+                        try:
+                            propertyTitle = unicode(item.formatTitle(None, actionProp.type())).strip()
+                        except Exception:
+                            propertyTitle = fullTitle
+
+                        line = u''
+                        if action != lastAction:
+                            actionTitle = fullTitle
+                            if propertyTitle and fullTitle != propertyTitle and fullTitle.endswith(propertyTitle):
+                                actionTitle = fullTitle[:-len(propertyTitle)].rstrip(',- \t')
+                            elif fullTitle == propertyTitle:
+                                actionTitle = u''
+
+                            if actionTitle:
+                                line += actionTitle + u'\n'
+
+                            lastAction = action
+
+                        if propertyTitle:
+                            line += propertyTitle + u' - ' + val
                         else:
-                            result += (u'\n' if result else u'') + unicode(val)
+                            line += val
+
+                        if result:
+                            result += u'\n'
+                        result += line
+                    else:
+                        if result:
+                            result += u'\n'
+                        result += val
 
                 if result:
                     currentAction.updatePropertyByPreparedValue(currentPropertyType, result)

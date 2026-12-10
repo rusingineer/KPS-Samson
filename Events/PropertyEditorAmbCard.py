@@ -31,16 +31,17 @@ from library.crbcombobox import CRBModelDataCache
 
 
 class CPropertyEditorAmbCard(CDialogBase, Ui_PropertyEditorAmbCardDialog):
-    def __init__(self, parent, clientId, clientSex, clientAge, eventTypeId, actionProperty):
+    def __init__(self, parent, clientId, clientSex, clientAge, eventTypeId, actionProperty, relativeId=None):
         CDialogBase.__init__(self, parent)
         self.clientId = clientId
+        self.relativeId = relativeId
         self.clientSex = clientSex
         self.clientAge = clientAge
         self.eventTypeId = eventTypeId
         self.actionProperty = actionProperty
 
         self.addModels('Actions', CAmbCardActionsCheckTableModel(self))
-        self.addModels('ActionProperties', CF088ActionPropertiesCheckTableModel(self))
+        self.addModels('ActionProperties', ActionPropertiesCheckTableModel(self))
         self.addObject('actPrintActions', QtGui.QAction(u'Преобразовать в текст и вставить в блок', self))
         self.setupUi(self)
         self.unitData = CRBModelDataCache.getData('rbUnit', True)
@@ -65,6 +66,8 @@ class CPropertyEditorAmbCard(CDialogBase, Ui_PropertyEditorAmbCardDialog):
         self.cmbSpeciality.setTable('rbSpeciality')
         self.cmbGroup.setClasses([0, 1, 2, 3])
         self.cmbGroup.setClassesVisible(True)
+        if not self.relativeId:
+            self.rbRelativeActions.setEnabled(False)
         self.resetFilters()
         self.loadActions()
 
@@ -89,7 +92,7 @@ class CPropertyEditorAmbCard(CDialogBase, Ui_PropertyEditorAmbCardDialog):
         hasProperties = self.chkHasProperties.isChecked()
         cond = [tableAction['deleted'].eq(0),
                 tableEvent['deleted'].eq(0),
-                tableEvent['client_id'].eq(self.clientId)]
+                tableEvent['client_id'].eq(self.relativeId if self.rbRelativeActions.isChecked() else self.clientId)]
         if begDate:
             cond.append(tableAction['begDate'].dateGe(begDate))
         if endDate:
@@ -185,7 +188,8 @@ class CPropertyEditorAmbCard(CDialogBase, Ui_PropertyEditorAmbCardDialog):
                         propType = prop.type()
                         propertyId = prop.getId()
                         if propertyId in selectedProperties or not selectedProperties:
-                            if prop.getValue() and not propType.isJobTicketValueType():
+                            if prop.getValue() and not propType.isJobTicketValueType() \
+                            and propType.applicable(self.clientSex, self.clientAge) and propType.typeName.lower() not in [u'pacsimages', u'html', u'image']:
                                 propName = forceString(propType.name)
                                 propValue = forceString(prop.getText()) if not propType.isBoolean() else (u'Да' if prop.getValue() else u'Нет')
                                 propUnit = forceString(self.unitData.getNameById(prop.getUnitId())) if prop.getUnitId() else ''
@@ -464,3 +468,30 @@ class CActionsPropertiesRegistry:
         if item and item in self.items:
             items = self.items
             self.items = list(set(items)-set([item]))
+
+
+class ActionPropertiesCheckTableModel(CF088ActionPropertiesCheckTableModel):
+    def __init__(self, parent=None):
+        CF088ActionPropertiesCheckTableModel.__init__(self,parent)
+
+
+    def setAction2(self, action, clientId, clientSex=None, clientAge=None, eventTypeId=None, propertySelectedIdList=[]):
+        self.action = action
+        self.clientId = clientId
+        self.clientNormalParameters = self.getClientNormalParameters()
+        self.eventTypeId = eventTypeId
+        if self.action:
+            propertyTypeList = [(id, prop.type(), prop.getValue()) for (id, prop) in action.getPropertiesById().items()]
+            propertyTypeList.sort(key=lambda x: (x[1].idx, x[0]))
+            self.propertyTypeList = [x[1] for x in propertyTypeList if x[2] and x[1].applicable(clientSex, clientAge) and self.visible(x[1]) and x[1].typeName.lower() not in [u'pacsimages', u'html', u'image']]
+            actionType = action.getType()
+            propertyTypeList = actionType.getPropertiesTypeByTypeName('PacsImages')
+            if propertyTypeList:
+                self.propertyTypeList.extend(propertyTypeList)
+        else:
+            self.propertyTypeList = []
+
+        for propertyType in self.propertyTypeList:
+            propertyType.shownUp(action, clientId)
+        self.updateActionStatusTip()
+        self.reset()

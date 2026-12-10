@@ -60,7 +60,9 @@ class CRBServiceList(CItemsSplitListDialogEx):
             CRefBookCol(u'Группа', ['group_id'], rbServiceGroup, 20, showFields=CRBComboBox.showName),
             CTextCol(u'Код',                 [rbCode], 20),
             CTextCol(u'Наименование',        [rbName], 50),
+            CTextCol(u'Идентификатор', ['id'], 20),
             CBoolCol(u'Унаследовано из ЕИС', ['eisLegacy'], 10),
+            CBoolCol(u'Унаследовано из номенклатуры', ['nomenclatureLegacy'], 10),
             CTextCol(u'ИНФИС код',           ['infis'], 20),
             CEnumCol(u'Лицензирование',      ['license'], [u'не требуется', u'требуется лицензия', u'требуется персональный сертификат'], 30),
             CDateCol(u'Дата начала', ['begDate'], 20),
@@ -121,7 +123,15 @@ class CRBServiceList(CItemsSplitListDialogEx):
 
         note = props.get('note', '')
         if note:
-            cond.append(table['note'].like(addDotsEx(note)))
+            cond.append(table['note'].contain(note))
+
+        serviceId = props.get('serviceId', '')
+        if serviceId:
+            cond.append(table['id'].eq(serviceId))
+
+        infis = props.get('infis', '')
+        if infis:
+            cond.append(table['infis'].eq(infis))
 
         flagEIS = props.get('EIS', Qt.PartiallyChecked)
         if flagEIS != Qt.PartiallyChecked:
@@ -133,11 +143,11 @@ class CRBServiceList(CItemsSplitListDialogEx):
 
         createBegDate = props.get('createBegDate',  QDate())
         if createBegDate:
-            cond.append(table['createDatetime'].dateGe(createBegDate))
+            cond.append(table['createDatetime'].ge(createBegDate))
 
         createEndDate = props.get('createEndDate',  QDate())
         if createEndDate:
-            cond.append(table['createDatetime'].dateLe(createEndDate))
+            cond.append(table['createDatetime'].lt(createEndDate.addDays(1)))
 
         begDate = props.get('begDate',  QDate())
         if begDate:
@@ -431,6 +441,7 @@ class CServiceFilterDialog(QtGui.QDialog, Ui_ServiceFilterDialog):
         QtGui.QDialog.__init__(self, parent)
         self.setupUi(self)
         self.cmbServiceGroup.setTable('rbServiceGroup')
+        self.cmbServiceGroup.setFilter(order='code')
         self.cmbSection.setTable('rbServiceSection')
         self.cmbSection.setFilter(order='id') # чтобы русские А и В не шли после D и F
         self.cmbType.setTable('rbServiceType')
@@ -452,6 +463,8 @@ class CServiceFilterDialog(QtGui.QDialog, Ui_ServiceFilterDialog):
         self.edtCode.setText(props.get('code', ''))
         self.edtName.setText(props.get('name', ''))
         self.edtNote.setText(props.get('note', ''))
+        self.edtId.setText(props.get('serviceId', ''))
+        self.edtInfis.setText(props.get('infis', ''))
         self.chkEIS.setCheckState(props.get('EIS', Qt.PartiallyChecked))
         self.chkNomenclature.setCheckState(props.get('nomenclature', Qt.PartiallyChecked))
         self.chkCloseServices.setCheckState(props.get('сloseServices', 2))
@@ -462,17 +475,19 @@ class CServiceFilterDialog(QtGui.QDialog, Ui_ServiceFilterDialog):
 
 
     def props(self):
-        result = {'group'  : forceRef(self.cmbServiceGroup.value()),
-                  'section': forceRef(self.cmbSection.value()),
-                  'type'   : forceRef(self.cmbType.value()),
-                  'class'  : forceRef(self.cmbClass.value()),
-                  'code'   : forceStringEx(self.edtCode.text()),
-                  'name'   : forceStringEx(self.edtName.text()),
-                  'note'   : forceStringEx(self.edtNote.text()),
-                  'EIS'    : self.chkEIS.checkState(),
-                  'nomenclature': self.chkNomenclature.checkState(),
-                  'begDate': forceDate(self.edtBegDate.date()),
-                  'endDate': forceDate(self.edtEndDate.date()),
+        result = {'group'        : forceRef(self.cmbServiceGroup.value()),
+                  'section'      : forceRef(self.cmbSection.value()),
+                  'type'         : forceRef(self.cmbType.value()),
+                  'class'        : forceRef(self.cmbClass.value()),
+                  'code'         : forceStringEx(self.edtCode.text()),
+                  'name'         : forceStringEx(self.edtName.text()),
+                  'note'         : forceStringEx(self.edtNote.text()),
+                  'serviceId'    : forceStringEx(self.edtId.text()),
+                  'infis'        : forceStringEx(self.edtInfis.text()),
+                  'EIS'          : self.chkEIS.checkState(),
+                  'nomenclature' : self.chkNomenclature.checkState(),
+                  'begDate'      : forceDate(self.edtBegDate.date()),
+                  'endDate'      : forceDate(self.edtEndDate.date()),
                   'createBegDate': forceDate(self.edtCreatePeriodBegDate.date()),
                   'createEndDate': forceDate(self.edtCreatePeriodEndDate.date()),
                   'closeServices': self.chkCloseServices.checkState()

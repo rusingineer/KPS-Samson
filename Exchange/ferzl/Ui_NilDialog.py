@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'C:\AmbCar\NilDialog.ui'
+# Form implementation generated from reading ui file 'E:\projects\Samson\UP_s11\client_fpump\Exchange\ferzl\NilDialog.ui'
 #
 # Created by: PyQt4 UI code generator 4.11.4
 #
@@ -54,19 +54,19 @@ class Ui_NilDialog(object):
         self.label = QtGui.QLabel(self.tabSearch)
         self.label.setObjectName(_fromUtf8("label"))
         self.gridLayout_2.addWidget(self.label, 0, 0, 1, 1)
-        self.edtDateKhodatSince = CDateEdit(self.tabSearch)
-        self.edtDateKhodatSince.setEnabled(True)
-        self.edtDateKhodatSince.setCalendarPopup(True)
-        self.edtDateKhodatSince.setObjectName(_fromUtf8("edtDateKhodatSince"))
-        self.gridLayout_2.addWidget(self.edtDateKhodatSince, 0, 1, 1, 1)
+        self.edtWhenAdmittedSince = CDateEdit(self.tabSearch)
+        self.edtWhenAdmittedSince.setEnabled(True)
+        self.edtWhenAdmittedSince.setCalendarPopup(True)
+        self.edtWhenAdmittedSince.setObjectName(_fromUtf8("edtWhenAdmittedSince"))
+        self.gridLayout_2.addWidget(self.edtWhenAdmittedSince, 0, 1, 1, 1)
         self.label_2 = QtGui.QLabel(self.tabSearch)
         self.label_2.setObjectName(_fromUtf8("label_2"))
         self.gridLayout_2.addWidget(self.label_2, 0, 2, 1, 1)
-        self.edtDateKhodatTill = CDateEdit(self.tabSearch)
-        self.edtDateKhodatTill.setEnabled(True)
-        self.edtDateKhodatTill.setCalendarPopup(True)
-        self.edtDateKhodatTill.setObjectName(_fromUtf8("edtDateKhodatTill"))
-        self.gridLayout_2.addWidget(self.edtDateKhodatTill, 0, 3, 1, 1)
+        self.edtWhenAdmittedTill = CDateEdit(self.tabSearch)
+        self.edtWhenAdmittedTill.setEnabled(True)
+        self.edtWhenAdmittedTill.setCalendarPopup(True)
+        self.edtWhenAdmittedTill.setObjectName(_fromUtf8("edtWhenAdmittedTill"))
+        self.gridLayout_2.addWidget(self.edtWhenAdmittedTill, 0, 3, 1, 1)
         self.chkLastName = QtGui.QCheckBox(self.tabSearch)
         self.chkLastName.setEnabled(True)
         self.chkLastName.setObjectName(_fromUtf8("chkLastName"))
@@ -195,9 +195,9 @@ class Ui_NilDialog(object):
         NilDialog.setWindowTitle(_translate("NilDialog", "Поиск сведений о НИЛ", None))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabHospitalizationEvent), _translate("NilDialog", "Результат поиска", None))
         self.label.setText(_translate("NilDialog", "Дата поступления с ", None))
-        self.edtDateKhodatSince.setDisplayFormat(_translate("NilDialog", "dd.MM.yyyy", None))
+        self.edtWhenAdmittedSince.setDisplayFormat(_translate("NilDialog", "dd.MM.yyyy", None))
         self.label_2.setText(_translate("NilDialog", "по", None))
-        self.edtDateKhodatTill.setDisplayFormat(_translate("NilDialog", "dd.MM.yyyy", None))
+        self.edtWhenAdmittedTill.setDisplayFormat(_translate("NilDialog", "dd.MM.yyyy", None))
         self.chkLastName.setText(_translate("NilDialog", "Фамилия(Предполагаемое)", None))
         self.chkFirstName.setText(_translate("NilDialog", "Имя (Предполагаемое)", None))
         self.chkPatrName.setText(_translate("NilDialog", "Отчество (Предполагаемое)", None))

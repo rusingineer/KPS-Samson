@@ -46,7 +46,7 @@ class CRBHospitalBedProfileEditor(Ui_ItemEditorDialog, CItemEditorDialogWithIden
     def __init__(self,  parent):
         CItemEditorDialogWithIdentification.__init__(self, parent, 'rbHospitalBedProfile')
         self.setWindowTitleEx(u'Профиль койки')
-        self.cmbService.setTable('rbService', True)
+        # self.cmbService.setTable('rbService', True)
         self.cmbService.setCurrentIndex(0)
         self.cmbMedicalAidProfile.setTable('rbMedicalAidProfile', True)
         self.cmbMedicalAidProfile.setCurrentIndex(0)

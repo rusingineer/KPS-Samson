@@ -72,7 +72,9 @@ class CWebDAVInterface:
         return '%04d/%02d/%02d/%s' % ( d.year(), d.month(), d.day(), uuid.uuid1() )
 
 
-    def createAttachedFileItem(self, attachedFilePath):
+    def createAttachedFileItem(self, attachedFilePath, emptyTemplate=False):
+        if emptyTemplate:
+            return CAttachedFile.emptyTemplate(attachedFilePath)
         try:
             fileInfoList = self.client.ls(attachedFilePath)
         except EWebDavException:
@@ -84,6 +86,18 @@ class CWebDAVInterface:
             return CAttachedFile.remoteFile(attachedFilePath, fileInfo.contentLength, QDateTime(fileInfo.lastmodified))
         else:
             return CAttachedFile.lostFile(attachedFilePath)
+
+    def loadAttachedFileItemLater(self, attachedFilePath):
+        try:
+            fileInfoList = self.client.ls(attachedFilePath)
+        except EWebDavException:
+            QtGui.qApp.logCurrentException()
+            fileInfoList = []
+        if fileInfoList and len(fileInfoList) == 1 and isinstance(fileInfoList[0], FileInfo):
+            fileInfo = fileInfoList[0]
+            return True, attachedFilePath, fileInfo.contentLength, QDateTime(fileInfo.lastmodified)
+        else:
+            return False, attachedFilePath, _, _
 
 
     def createTmpAttachedFileItem(self, attachedFilePath):

@@ -108,6 +108,11 @@ class CHospitalBedsModel(QAbstractTableModel):
     def getItemId(self, row):
         return self.items[row][self.idColumn]
 
+
+    def idList(self):
+        return [self.getItemId(row) for row in xrange(len(self.items))]
+    
+
     def getStatistics(self):
         return self.cntAll, self.cntInvolute, self.cntFree, self.cntBusy
 

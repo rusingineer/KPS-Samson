@@ -19,6 +19,7 @@ import json
 
 from PyQt4         import QtGui
 from PyQt4.QtCore import Qt, QDate, QDateTime, QMetaObject, QObject, QRegExp, QVariant, pyqtSignature, SIGNAL, QTime, QByteArray
+from Events.TempDisabilityEditDialog import CTempDisabilityEditDialog
 
 from Surveillance.SurveillanceDialog import CSurveillanceDialog, isSurveillanceActive
 from Events.ActionsSelector import selectActionTypes
@@ -122,7 +123,9 @@ from Registry.RegistryTable                 import (CActionsTableModel,
                                                     CExpertTempInvalidPeriodsTableModel,
                                                     CExpertTempInvalidTableModel,
                                                     CVisitsTableModel,
-                                                    CEventExportFileTableModel
+                                                    CEventExportFileTableModel,
+                                                    CDisabilityTempInvalidTableModel,
+                                                    CExpertDisabilityTempInvalidDocumentsTableModel
                                                     )
 from Registry.ShowScheduleItemInfo          import showScheduleItemInfo
 from Registry.SimplifiedClientSearch        import CSimplifiedClientSearch
@@ -238,12 +241,12 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.addModels('ExpertTempInvalidDocumentsEx', CExpertTempInvalidDocumentsTableModel(self))
         self.addModels('ExpertTempInvalidRelationDocumentsEx', CExpertTempInvalidDocumentsTableModel(self))
         self.addModels('ExpertTempInvalidPeriodsDocuments',    CExpertTempInvalidPeriodsTableModel(self))
-        self.addModels('ExpertDisability', CExpertTempInvalidTableModel(self, self.modelClients.recordCache()))
+        self.addModels('ExpertDisability', CDisabilityTempInvalidTableModel(self, self.modelClients.recordCache()))
         self.addModels('ExpertDisabilityRelation', CExpertTempInvalidTableModel(self, self.modelClients.recordCache()))
         self.addModels('ExpertDisabilityPeriods', CExpertTempInvalidPeriodsTableModel(self))
-        self.addModels('ExpertDisabilityDocuments', CExpertTempInvalidDocumentsTableModel(self))
+        self.addModels('ExpertDisabilityDocuments', CExpertDisabilityTempInvalidDocumentsTableModel(self))
         self.addModels('ExpertDisabilityDocumentsRelation', CExpertTempInvalidDocumentsTableModel(self))
-        self.addModels('ExpertDisabilityDocumentsEx', CExpertTempInvalidDocumentsTableModel(self))
+        self.addModels('ExpertDisabilityDocumentsEx', CExpertDisabilityTempInvalidDocumentsTableModel(self))
         self.addModels('ExpertDisabilityRelationDocumentsEx', CExpertTempInvalidDocumentsTableModel(self))
         self.addModels('ExpertDisabilityPeriodsDocuments',    CExpertTempInvalidPeriodsTableModel(self))
         self.addModels('ExpertVitalRestriction', CExpertTempInvalidTableModel(self, self.modelClients.recordCache()))
@@ -565,8 +568,8 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.cmbFilterAttachType.setTable('rbAttachType', True)
         # self.cmbFilterVisitScene.setTable('rbScene', True)
         # self.cmbFilterVisitType.setTable('rbVisitType', True)
-        self.cmbFilterVisitProfile.setTable('rbService', True)
-        self.cmbFilterServiceVisit.setTable('rbService', True)
+        # self.cmbFilterVisitProfile.setTable('rbService', True)
+        # self.cmbFilterServiceVisit.setTable('rbService', True)
         # self.cmbFilterSceneVisit.setTable('rbScene', True)
         # self.edtFilterEventFinance.setTable('rbFinance', True)
         # self.cmbFilterDocumentTypeForTracking.setTable('rbDocumentTypeForTracking', True)
@@ -1480,6 +1483,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.actionsDiagnosticCount = ''
         self.actionsCureCount = ''
         self.actionsMiscCount = ''
+        self.actionsAllCount = ''
         self.tabFilter.setCurrentIndex(1)
         self.tabFilter.setCurrentIndex(0)
         if forceBool(QtGui.qApp.preferences.appPrefs.get('ScanPromobotEnable')):
@@ -2931,7 +2935,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
                 messageBox.setText(u'Пациент не обнаружен.\nХотите зарегистрировать пациента?')
                 messageBox.addButton(QtGui.QPushButton(u'ОК'), QtGui.QMessageBox.ActionRole)
                 messageBox.addButton(QtGui.QPushButton(u'Искать по ФЕРЗЛ'), QtGui.QMessageBox.ActionRole)
-                messageBox.addButton(QtGui.QPushButton(u'Отмена'), QtGui.QMessageBox.ActionRole)
+                messageBox.addButton(QtGui.QPushButton(u'Отмена'), QtGui.QMessageBox.RejectRole)
                 res = messageBox.exec_()
                 if res == 0:
                     self.editNewClient()
@@ -5996,7 +6000,12 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
 #        clientIdList = []
         db = QtGui.qApp.db
         clientCache = CTableRecordCache(db, db.forceTable('Client'), u'*', capacity=None)
-        dialog = CTempInvalidEditDialog(self, clientCache)
+        record = db.getRecord(db.table('TempInvalid'), '*', tempInvalidId)
+        tempType = forceInt(record.value('type'))
+        if tempType == 1:
+            dialog = CTempDisabilityEditDialog(self, clientCache)
+        else:
+            dialog = CTempInvalidEditDialog(self, clientCache)
         clientInfo = getClientMiniInfo(self.currentClientId())
         dialog.setWindowTitle(forceString(self.tabWidgetTempInvalidTypes.tabText(widgetIndex)) + u': ' + clientInfo)
         dialog.load(tempInvalidId)
@@ -6014,6 +6023,9 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
                 else:
                     currentTableMSI.model().clearColumnsCaches()
                 self.updateMedicalCommissionList(self.__expertMCFilter)
+            elif self.tabWidgetTempInvalidTypes.currentIndex() == self.tabWidgetTempInvalidTypes.indexOf(self.tabExpertDisabilityDetailsWidget):
+                currentTableMSI = self.getCurrentExpertMedicalCommissionTable()
+                self.updateExpertDisabilityList(self.__expertDisabilityFilter)
             # предполагаю что лок с записей в таблице здесь уже снят
             sendTempInvalidDocuments(dialog.transfer_tempId_list)
         finally:
@@ -6026,15 +6038,20 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         if clientId:
             db = QtGui.qApp.db
             clientCache = CTableRecordCache(db, db.forceTable('Client'), u'*', capacity=None)
-            dialog = CTempInvalidCreateDialog(self, clientId, clientCache)
             if self.tabWidgetTempInvalidTypes.currentIndex() == self.tabExpertTempInvalidDetals.indexOf(self.tabExpertTempInvalid):
                 docCode = '1'
             else:
                 docCode = ''
-            dialog.setType(widgetIndex, docCode, True)
-            clientInfo = getClientMiniInfo(self.currentClientId())
-            dialog.setWindowTitle(forceString(self.tabWidgetTempInvalidTypes.tabText(widgetIndex)) + u': ' + clientInfo)
-            dialog.createTempInvalidDocument(placeRegistry = True)
+            if self.tabWidgetTempInvalidTypes.currentIndex() == 1:
+                dialog = CTempDisabilityEditDialog(self, clientCache)
+                dialog.setType(widgetIndex, '1', True)
+                dialog.setClient(clientId)
+            else:
+                dialog = CTempInvalidCreateDialog(self, clientId, clientCache)
+                dialog.setType(widgetIndex, docCode, True)
+                clientInfo = getClientMiniInfo(self.currentClientId())
+                dialog.setWindowTitle(forceString(self.tabWidgetTempInvalidTypes.tabText(widgetIndex)) + u': ' + clientInfo)
+                dialog.createTempInvalidDocument(placeRegistry = True)
             tempInvalidId = None
             try:
                 if dialog.exec_():
@@ -6323,6 +6340,78 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             WHERE AP.action_id = Action.id AND APT.actionType_id = Action.actionType_id
             AND  Action.id IS NOT NULL
             AND APT.deleted = 0 AND AP.deleted = 0 AND APT.name %s) AS %s'''%(tableName, updateLIKE(propertyName), aliasName)
+    
+    
+    def updateExpertDisabilityList(self, filter, posToId=None, order=[]):
+        self.__expertDisabilityFilter = filter
+        db = QtGui.qApp.db
+        table = db.table('TempInvalid')
+        mainTable = table
+        queryTable = table
+        tableDiagnosis = db.table('Diagnosis')
+        tableTempInvalidDocument = db.table('TempInvalidDocument')
+        tableTempInvalidDisability = db.table('TempInvalid_Disability')
+        
+        queryTable = queryTable.leftJoin(tableDiagnosis, tableDiagnosis['id'].eq(table['diagnosis_id']))
+        queryTable = queryTable.leftJoin(tableTempInvalidDisability, tableTempInvalidDisability['master_id'].eq(table['id']))
+        tempInvalidType = self.tabWidgetTempInvalidTypes.currentIndex()
+        cond = [ mainTable['deleted'].eq(0),
+                 mainTable['type'].eq(tempInvalidType)
+               ]
+        self.addEqCond(cond, table, 'createPerson_id', filter, 'createPersonId')
+        self.addDateCond(cond, table, 'createDatetime', filter, 'begCreateDate', 'endCreateDate')
+        self.addEqCond(cond, table, 'modifyPerson_id', filter, 'modifyPersonId')
+        self.addDateCond(cond, table, 'modifyDatetime', filter, 'begModifyDate', 'endModifyDate')
+        
+        if self.chkFilterExpertDisabilityGroup.isChecked():
+            self.addEqCond(cond, table, 'doctype_id', filter, 'doctype_id')
+        if self.chkFilterExpertDisabilitySetType.isChecked():
+            self.addEqCond(cond, tableTempInvalidDisability, 'setType', filter, 'setType') 
+        if self.chkFilterExpertDisabilityReason.isChecked():
+            self.addEqCond(cond, table, 'tempInvalidReason_id', filter, 'tempInvalidReason_id')
+        if self.chkFilterExpertDisabilityCaseDate.isChecked():
+            self.addDateCond(cond, table, 'caseBegDate', filter, 'caseBegDate', '')
+            self.addDateCond(cond, tableTempInvalidDisability, 'caseDateDueTo', filter, '', 'caseDateDueTo')
+            self.addEqCond(cond, tableTempInvalidDisability, 'caseDateDueToIndef', filter, 'caseDateDueToIndef')
+        if self.chkFilterExpertDisabilityNextDate.isChecked():
+            self.addDateCond(cond, tableTempInvalidDisability, 'nextCaseDate', filter, 'nextCaseDate', '')
+        if self.chkFilterExpertDisabilityMKB.isChecked():
+            self.addRangeCond(cond, tableDiagnosis, 'MKB', filter, 'begMKB', 'endMKB')
+        if 'clientIds' in filter:
+            clientIds = filter.get('clientIds')
+            cond.append(table['client_id'].inlist(clientIds))
+        if 'eventIds' in filter:
+            eventIds = filter.get('eventIds')
+            cond.append(table['event_id'].inlist(eventIds))
+
+        try:
+            QtGui.QApplication.setOverrideCursor(QtGui.QCursor(Qt.WaitCursor))
+            getIdList = db.getIdList
+            order.append(mainTable['endDate'].name()+' DESC')
+            order.append(mainTable['id'].name())
+            idList = getIdList(queryTable,
+                           mainTable['id'].name(),
+                           cond,
+                           order)
+            self.setExpertIdList(idList, posToId)
+            documentIdList = []
+            if idList:
+                cond = [tableTempInvalidDocument['master_id'].inlist(idList),
+                        tableTempInvalidDocument['deleted'].eq(0),
+                        ]
+                if self.chkFilterExpertDisabilitySerial.isChecked():
+                    self.addLikeCond(cond, tableTempInvalidDocument, 'serial', filter, 'serial')
+                if self.chkFilterExpertDisabilityNumber.isChecked():
+                    self.addLikeCond(cond, tableTempInvalidDocument, 'number', filter, 'number')
+                documentIdList = db.getDistinctIdList(tableTempInvalidDocument,
+                                              [tableTempInvalidDocument['id']],
+                                              cond,
+                                              u'TempInvalidDocument.idx ASC, TempInvalidDocument.issueDate DESC, TempInvalidDocument.master_id ASC')
+                
+            self.getCurrentExpertRelationDocumentsExTable().setIdList([])
+            self.getCurrentTempDocumentsExTable().setIdList(documentIdList)
+        finally:
+            QtGui.QApplication.restoreOverrideCursor()
 
 
 # ==================== Visit_Page ======================
@@ -6522,9 +6611,8 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
 
     @pyqtSignature('int')
     def on_tabMain_currentChanged(self, index):
-        index = self.tabMain.originalIndex(self.tabMain.currentWidget())
         keyboardModifiers = QtGui.qApp.keyboardModifiers()
-        if index == 0:  # реестр
+        if index == self.tabMain.indexOf(self.tabRegistry):  # реестр
             db = QtGui.qApp.db
             eventId = self.currentEventId()
             clientId = forceRef(db.translate('Event', 'id', eventId, 'client_id'))
@@ -6541,7 +6629,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             self.currentClientFromEvent = False
             self.currentClientFromAction = False
             self.currentClientFromExpert = False
-        elif index == 1:  # осмотры
+        elif index == self.tabMain.indexOf(self.tabEvents):  # осмотры
             self.syncSplitters(self.splitterEvents)
             if keyboardModifiers & Qt.AltModifier:
                 clientsFilterType = 2
@@ -6563,11 +6651,11 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             self.currentClientFromEvent = True
             self.currentClientFromAction = False
             self.currentClientFromExpert = False
-        elif index == 2:  # мед.карта
+        elif index == self.tabMain.indexOf(self.tabAmbCard):  # мед.карта
             self.syncSplitters(self.splitterAmbCard)
             self.updateAmbCardInfo()
             self.tabAmbCardContent.resetWidgets()
-        elif index == 3:  # Обслуживание
+        elif index == self.tabMain.indexOf(self.tabActions):  # Обслуживание
             self.syncSplitters(self.splitterActions)
             self.updateActionInfo(None)
             if self.currentClientFromEvent: # переход сквозь осмотры
@@ -6594,7 +6682,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             self.currentClientFromEvent = False
             self.currentClientFromAction = True
             self.currentClientFromExpert = False
-        elif index == 4: # КЭР
+        elif index == self.tabMain.indexOf(self.tabExpert): # КЭР
             self.syncSplitters(self.splitterExpert)
             self.updateTempInvalidInfo(None, noPrev=True)
             self.updateDocumentsExInfo(None, noPrev=True)
@@ -6619,12 +6707,13 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             if clientsFilterType != -1:
                 self.on_buttonBoxExpert_reset()
                 self.cmbFilterExpert.setCurrentIndex(clientsFilterType)
+            self.tabWidgetTempInvalidTypes.setCurrentIndex(self.tabWidgetTempInvalidTypes.indexOf(self.tabExpertTempInvalidDetalsWidget))
             self.on_tabWidgetTempInvalidTypes_currentChanged(self.tabWidgetTempInvalidTypes.currentIndex())
 #            self.on_buttonBoxExpert_apply()
             self.currentClientFromEvent = False
             self.currentClientFromAction = False
             self.currentClientFromExpert = True
-        elif index == 5: # Визиты
+        elif index == self.tabMain.indexOf(self.tabVisits): # Визиты
             self.syncSplitters(self.splitterVisits)
             if self.currentClientFromEvent: # переход сквозь осмотры
                 cmbFilterVisitFlags = QVariant(int(Qt.ItemIsEnabled|Qt.ItemIsSelectable))
@@ -8677,7 +8766,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
     def on_btnEventEdit_clicked(self):
         eventId = self.currentEventId()
         if eventId:
-            actionF111 = self.getEventTypeIdF111(eventId)
+            actionF111 = getEventTypeIdF111(eventId)
             if actionF111:
                 dialog = CF111EditDialog(self)
                 try:
@@ -8686,10 +8775,10 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
                         pass
                 finally:
                     dialog.deleteLater()
-            elif self.getEventTypeIdF090(eventId):
-                actionId = self.getF090ActionIdToEventId(eventId)
+            elif getEventTypeIdF090(eventId):
+                actionId = getF090ActionIdToEventId(eventId)
                 if actionId and canChangePayStatusAdditional(self, 'Action', actionId) and canEditOtherpeopleAction(self, actionId):
-                    if forceBool(self.getF090ActionTypeId(actionId)):
+                    if forceBool(getF090ActionTypeId(actionId)):
                         self.editF090ActionToEventId(actionId)
                     else:
                         self.createF090ActionToEventId(eventId)
@@ -8700,61 +8789,6 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         if eventId:
             self.updateEventListAfterEdit(eventId)
         self.focusEvents()
-
-
-    def getEventTypeIdF090(self, eventId):
-        db = QtGui.qApp.db
-        tableEvent = db.table('Event')
-        tableEventType = db.table('EventType')
-        queryTable = tableEventType.innerJoin(tableEvent, tableEvent['eventType_id'].eq(tableEventType['id']))
-        cond = [tableEvent['id'].eq(eventId),
-                tableEvent['deleted'].eq(0),
-                tableEventType['deleted'].eq(0),
-                tableEventType['form'].eq(u'090')
-                ]
-        record = db.getRecordEx(queryTable, [tableEvent['eventType_id'].alias('eventTypeId')], cond)
-        return forceRef(record.value('eventTypeId')) if record else None
-
-    
-    def getEventTypeIdF111(self, eventId):
-        actionId = None
-        db = QtGui.qApp.db
-        tableEvent = db.table('Event')
-        tableEventType = db.table('EventType')
-        queryTable = tableEvent.innerJoin(tableEventType, tableEventType['id'].eq(tableEvent['eventType_id']))
-        cond = [tableEventType['code'].like(u'KBiR%'),
-                tableEvent['id'].eq(eventId),
-                tableEvent['deleted'].eq(0),
-                tableEventType['deleted'].eq(0),
-                ]
-        recordEvent = db.getRecordEx(queryTable, [tableEvent['id']], cond, u'Event.id DESC')
-        eventId = forceRef(recordEvent.value('id')) if recordEvent else None
-        if eventId:
-            actionTypeIdListByKBiR = getActionTypeIdListByFlatCode(u'111/y-20')
-            if actionTypeIdListByKBiR:
-                tableAction = db.table('Action')
-                cond = [tableAction['event_id'].eq(eventId),
-                        tableAction['deleted'].eq(0),
-                        tableAction['actionType_id'].inlist(actionTypeIdListByKBiR)
-                        ]
-                record = db.getRecordEx(tableAction, [tableAction['id']], cond, u'Action.begDate')
-                actionId = forceRef(record.value('id')) if record else None
-        return actionId
-
-    def getF090ActionIdToEventId(self, eventId):
-        if eventId:
-            db = QtGui.qApp.db
-            tableAction = db.table('Action')
-            tableActionType = db.table('ActionType')
-            queryTable = tableAction.innerJoin(tableActionType, tableActionType['id'].eq(tableAction['actionType_id']))
-            cond = [tableAction['event_id'].eq(eventId),
-                    tableAction['deleted'].eq(0),
-                    tableActionType['deleted'].eq(0),
-                    tableActionType['flatCode'].like(u'%medical_examination'),
-                    ]
-            record = db.getRecordEx(queryTable, [tableAction['id'].alias('actionId')], cond)
-            return forceRef(record.value('actionId')) if record else None
-        return None
     
 
     def on_btnEventEditTemplate_clicked(self, eventId):
@@ -9642,6 +9676,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.updateActionInfo(actionId)
         self.tabAmbCardContent.updateAmbCardPropertiesTable(current, self.tblActionsStatusProperties, previous)
         self.tabAmbCardContent.updateAmbCardAttachedFiles(current, self.tblActionsStatusAttachedDocuments, previous)
+        selectedRows = []
+        rowCount = self.tblActionsStatus.model().rowCount()
+        for index in self.tblActionsStatus.selectedIndexes():
+            if index.row() < rowCount:
+                row = index.row()
+                if row not in selectedRows:
+                    selectedRows.append(row)
+
+        self.lblActionsStatusCount.setText(self.actionsStatusCount + u', из них выделено ' + forceString(len(selectedRows)))
 
 
     @pyqtSignature('QModelIndex, QModelIndex')
@@ -9650,6 +9693,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.updateActionInfo(actionId)
         self.tabAmbCardContent.updateAmbCardPropertiesTable(current, self.tblActionsDiagnosticProperties, previous)
         self.tabAmbCardContent.updateAmbCardAttachedFiles(current, self.tblActionsDiagnosticAttachedDocuments, previous)
+        selectedRows = []
+        rowCount = self.tblActionsDiagnostic.model().rowCount()
+        for index in self.tblActionsDiagnostic.selectedIndexes():
+            if index.row() < rowCount:
+                row = index.row()
+                if row not in selectedRows:
+                    selectedRows.append(row)
+
+        self.lblActionsDiagnosticCount.setText(self.actionsDiagnosticCount + u', из них выделено ' + forceString(len(selectedRows)))
 
 
     @pyqtSignature('QModelIndex, QModelIndex')
@@ -9658,6 +9710,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.updateActionInfo(actionId)
         self.tabAmbCardContent.updateAmbCardPropertiesTable(current, self.tblActionsCureProperties, previous)
         self.tabAmbCardContent.updateAmbCardAttachedFiles(current, self.tblActionsCureAttachedDocuments, previous)
+        selectedRows = []
+        rowCount = self.tblActionsCure.model().rowCount()
+        for index in self.tblActionsCure.selectedIndexes():
+            if index.row() < rowCount:
+                row = index.row()
+                if row not in selectedRows:
+                    selectedRows.append(row)
+
+        self.lblActionsCureCount.setText(self.actionsCureCount + u', из них выделено ' + forceString(len(selectedRows)))
 
 
     @pyqtSignature('QModelIndex, QModelIndex')
@@ -9666,6 +9727,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.updateActionInfo(actionId)
         self.tabAmbCardContent.updateAmbCardPropertiesTable(current, self.tblActionsMiscProperties, previous)
         self.tabAmbCardContent.updateAmbCardAttachedFiles(current, self.tblActionsMiscAttachedDocuments, previous)
+        selectedRows = []
+        rowCount = self.tblActionsMisc.model().rowCount()
+        for index in self.tblActionsMisc.selectedIndexes():
+            if index.row() < rowCount:
+                row = index.row()
+                if row not in selectedRows:
+                    selectedRows.append(row)
+
+        self.lblActionsMiscCount.setText(self.actionsMiscCount + u', из них выделено ' + forceString(len(selectedRows)))
 
 
     @pyqtSignature('QModelIndex, QModelIndex')
@@ -9674,6 +9744,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.updateActionInfo(actionId)
         self.tabAmbCardContent.updateAmbCardPropertiesTable(current, self.tblActionsAllProperties, previous)
         self.tabAmbCardContent.updateAmbCardAttachedFiles(current, self.tblActionsAllAttachedDocuments, previous)
+        selectedRows = []
+        rowCount = self.tblActionsAll.model().rowCount()
+        for index in self.tblActionsAll.selectedIndexes():
+            if index.row() < rowCount:
+                row = index.row()
+                if row not in selectedRows:
+                    selectedRows.append(row)
+
+        self.lblActionsAllCount.setText(self.actionsAllCount + u', из них выделено ' + forceString(len(selectedRows)))
 
 
     @pyqtSignature('QModelIndex, QModelIndex')
@@ -9823,6 +9902,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         labelText += infoClients
         
         self.lblActionsAllCount.setText(labelText)
+        self.actionsAllCount = labelText
         self.lblActionsAllAmountSum.setText(u'Количество: %.2f УЕТ: %.2f'% (amount, uet))
 
 
@@ -10084,10 +10164,10 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         if actionId:
             eventId = forceRef(QtGui.qApp.db.translate('Action', 'id', actionId, 'event_id'))
             if eventId:
-                if self.getEventTypeIdF090(eventId):
-                    actionId = self.getF090ActionIdToEventId(eventId)
+                if getEventTypeIdF090(eventId):
+                    actionId = getF090ActionIdToEventId(eventId)
                     if actionId and canChangePayStatusAdditional(self, 'Action', actionId) and canEditOtherpeopleAction(self, actionId):
-                        if forceBool(self.getF090ActionTypeId(actionId)):
+                        if forceBool(getF090ActionTypeId(actionId)):
                             if self.editF090ActionToEventId(actionId):
                                 self.on_buttonBoxAction_apply()
                 else:
@@ -10115,29 +10195,13 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
     def on_btnActionEdit_clicked(self):
         actionId = self.currentActionId()
         if actionId and canChangePayStatusAdditional(self, 'Action', actionId) and canEditOtherpeopleAction(self, actionId):
-            if forceBool(self.getF090ActionTypeId(actionId)):
+            if forceBool(getF090ActionTypeId(actionId)):
                 self.editF090Action(actionId)
             else:
                 self.editAction(actionId)
             self.updateActionsList(self.__actionFilter, actionId)
             QtGui.qApp.emitCurrentClientInfoChanged()
         self.focusActions()
-
-
-    def getF090ActionTypeId(self, actionId):
-        if actionId:
-            db = QtGui.qApp.db
-            tableAction = db.table('Action')
-            tableActionType = db.table('ActionType')
-            queryTable = tableAction.innerJoin(tableActionType, tableActionType['id'].eq(tableAction['actionType_id']))
-            cond = [tableAction['id'].eq(actionId),
-                    tableAction['deleted'].eq(0),
-                    tableActionType['deleted'].eq(0),
-                    tableActionType['flatCode'].like(u'%medical_examination'),
-                    ]
-            record = db.getRecordEx(queryTable, [tableActionType['id'].alias('actionTypeId')], cond)
-            return forceRef(record.value('actionTypeId')) if record else None
-        return None
 
 
     def editF090Action(self, actionId):
@@ -11138,6 +11202,13 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
                 self.cmbFilterExpertIntegratedISMC.setTable('rbExternalSystem', True)
             self.on_buttonBoxExpertMC_apply()
             self.setBtnExpertEnabled()
+        elif index == self.tabWidgetTempInvalidTypes.indexOf(self.tabExpertDisabilityDetailsWidget):
+            self.stwExpertFilter.setCurrentWidget(self.tabTempInvalidDisabilityFilter)
+            filter = 'type=%d'%index
+            self.cmbFilterExpertDisabilityGroup.setTable('rbTempInvalidDocument', False, filter)
+            self.cmbFilterExpertDisabilityReason.setTable('rbTempInvalidReason', False, filter)
+            self.on_buttonBoxExpertDisability_apply()
+            self.setBtnExpertEditEnabled()
         else:
             self.stwExpertFilter.setCurrentWidget(self.tabTempInvalidExpertFilter)
             filter = 'type=%d'%index
@@ -12183,7 +12254,10 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
                 res1, res2 = QtGui.qApp.call(self, deleteTempInvalid, (self, tempInvalidId,))
                 if res1 and res2:
                     model.removeRow(table.currentRow())
-                self.updateTempInvalidList(self.__expertFilter)
+                if self.tabWidgetTempInvalidTypes.currentIndex() == self.tabWidgetTempInvalidTypes.indexOf(self.tabExpertDisabilityDetailsWidget):
+                    self.updateExpertDisabilityList(self.__expertDisabilityFilter)
+                else:
+                    self.updateTempInvalidList(self.__expertFilter)
 
 
     @pyqtSignature('')
@@ -12769,6 +12843,12 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
 
 
     @pyqtSignature('bool')
+    def on_chkFilterExpertDisabilityMKB_toggled(self, checked):
+        self.edtFilterExpertDisabilityBegMKB.setEnabled(checked)
+        self.edtFilterExpertDisabilityEndMKB.setEnabled(checked)
+
+
+    @pyqtSignature('bool')
     def on_chkFilterExpertMKB_toggled(self, checked):
         self.onChkFilterToggled(self.sender(), checked)
 
@@ -12918,6 +12998,12 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.onChkFilterToggled(self.sender(), checked)
 
 
+    @pyqtSignature('bool')
+    def on_chkFilterExpertDisabilityCaseDate_toggled(self, checked):
+        if checked:
+            self.chkFilterExpertDisabilityEndDateIndef.setChecked(not checked)
+
+
     @pyqtSignature('QAbstractButton*')
     def on_buttonBoxExpert_clicked(self, button):
         buttonCode = self.buttonBoxExpert.standardButton(button)
@@ -12946,6 +13032,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             self.on_buttonBoxExpertMC_reset()
 
 
+    @pyqtSignature('QAbstractButton*')
+    def on_buttonBoxExpertDisability_clicked(self, button):
+        buttonCode = self.buttonBoxExpertDisability.standardButton(button)
+        if buttonCode == QtGui.QDialogButtonBox.Apply:
+            self.on_buttonBoxExpertDisability_apply()
+        elif buttonCode == QtGui.QDialogButtonBox.Reset:
+            self.on_buttonBoxExpertDisability_reset()
+
+
 #    @pyqtSignature('')
     def on_buttonBoxExpertMC_reset(self):
         for s in self.chkListOnExpertMCPage:
@@ -12953,7 +13048,22 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             if chk.isChecked():
                 self.deactivateFilterWdgets(s[1])
                 chk.setChecked(False)
-        self.cmbFilterExpert.setCurrentIndex(0)
+        self.cmbFilterExpertMC.setCurrentIndex(0)
+
+
+
+    def on_buttonBoxExpertDisability_reset(self):
+        checkboxes = [self.chkFilterExpertDisabilitySetType, self.chkFilterExpertDisabilityGroup,
+                      self.chkFilterExpertDisabilityReason, self.chkFilterExpertDisabilityCaseDate,
+                      self.chkFilterExpertDisabilityNextDate, self.chkFilterExpertDisabilitySerial,
+                      self.chkFilterExpertDisabilityNumber, self.chkFilterExpertDisabilityMKB]
+        for checkbox in checkboxes:
+            checkbox.setChecked(False)
+        self.edtFilterExpertDisabilityNumber.setText('')
+        self.edtFilterExpertDisabilitySerial.setText('')
+        self.edtFilterExpertDisabilityBegMKB.setText('A__. _')
+        self.edtFilterExpertDisabilityEndMKB.setText('Z99.9_')
+        self.cmbFilterExpertDisability.setCurrentIndex(0)
 
 
 #    @pyqtSignature('')
@@ -13104,6 +13214,53 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         self.updateMedicalCommissionList(filter)
         self.setBtnExpertEnabled()
         self.focusExpertMC()
+
+
+    def on_buttonBoxExpertDisability_apply(self):
+        filter = {}
+        if self.chkFilterExpertDisabilitySetType.isChecked():
+            filter['setType'] = self.cmbFilterExpertDisabilitySetType.currentIndex()
+        if self.chkFilterExpertDisabilityGroup.isChecked():
+            filter['doctype_id'] = self.cmbFilterExpertDisabilityGroup.value()
+        if self.chkFilterExpertDisabilityReason.isChecked():
+            filter['tempInvalidReason_id'] = self.cmbFilterExpertDisabilityReason.value()
+        if self.chkFilterExpertDisabilityCaseDate.isChecked():
+            if self.edtFilterExpertDisabilityCaseBegDate.date().isValid():
+                filter['caseBegDate'] = self.edtFilterExpertDisabilityCaseBegDate.date()
+            if self.chkFilterExpertDisabilityEndDateIndef.isChecked():
+                filter['caseDateDueToIndef'] = True
+            elif self.edtFilterExpertDisabilityCaseEndDate.date().isValid():
+                filter['caseDateDueTo'] = self.edtFilterExpertDisabilityCaseEndDate.date()
+        if self.chkFilterExpertDisabilityNextDate.isChecked():
+            if self.edtFilterExpertDisabilityNextDate.date().isValid():
+                filter['nextCaseDate'] = self.edtFilterExpertDisabilityNextDate.date()
+        if self.chkFilterExpertDisabilityMKB.isChecked():
+            filter['begMKB'] = unicode(self.edtFilterExpertDisabilityBegMKB.text())
+            filter['endMKB'] = unicode(self.edtFilterExpertDisabilityEndMKB.text())
+                
+        if self.chkFilterExpertDisabilitySerial.isChecked():
+            filter['serial'] = forceStringEx(self.edtFilterExpertDisabilitySerial.text())
+        if self.chkFilterExpertDisabilityNumber.isChecked():
+            filter['number'] = forceStringEx(self.edtFilterExpertDisabilityNumber.text())
+            
+        if self.chkFilterExpertCreatePersonDisability.isChecked():
+            filter['createPersonId'] = self.cmbFilterExpertCreatePersonDisability.value()
+        if self.chkFilterExpertModifyDateDisability.isChecked():
+            filter['begModifyDate'] = self.edtFilterExpertBegModifyDateDisability.date()
+            filter['endModifyDate'] = self.edtFilterExpertEndModifyDateDisability.date()
+        if self.chkFilterExpertModifyPersonDisability.isChecked():
+            filter['modifyPersonId'] = self.cmbFilterExpertModifyPersonDisability.value()
+        expertFilterType = self.cmbFilterExpertDisability.currentIndex()
+        if expertFilterType == 0:
+            filter['clientIds'] = [ self.selectedClientId() ]
+        elif expertFilterType == 1:
+            filter['clientIds'] = self.modelClients.idList()
+        elif expertFilterType == 2:
+            filter['eventIds'] = [ self.tblEvents.currentItemId() ]
+        elif expertFilterType == 3:
+            filter['eventIds'] = self.modelEvents.idList()
+        self.updateExpertDisabilityList(filter)
+        self.focusExpert()
 
 # ===== :)
 # ============ Visit_Page ====================================================
@@ -13807,3 +13964,75 @@ def getClientContext():
 
 def getMedicalCommissionContext():
     return ['medicalCommission']
+    
+    
+def getEventTypeIdF111(eventId):
+    actionId = None
+    db = QtGui.qApp.db
+    tableEvent = db.table('Event')
+    tableEventType = db.table('EventType')
+    queryTable = tableEvent.innerJoin(tableEventType, tableEventType['id'].eq(tableEvent['eventType_id']))
+    cond = [tableEventType['code'].like(u'KBiR%'),
+            tableEvent['id'].eq(eventId),
+            tableEvent['deleted'].eq(0),
+            tableEventType['deleted'].eq(0),
+            ]
+    recordEvent = db.getRecordEx(queryTable, [tableEvent['id']], cond, u'Event.id DESC')
+    eventId = forceRef(recordEvent.value('id')) if recordEvent else None
+    if eventId:
+        actionTypeIdListByKBiR = getActionTypeIdListByFlatCode(u'111/y-20')
+        if actionTypeIdListByKBiR:
+            tableAction = db.table('Action')
+            cond = [tableAction['event_id'].eq(eventId),
+                    tableAction['deleted'].eq(0),
+                    tableAction['actionType_id'].inlist(actionTypeIdListByKBiR)
+                    ]
+            record = db.getRecordEx(tableAction, [tableAction['id']], cond, u'Action.begDate')
+            actionId = forceRef(record.value('id')) if record else None
+    return actionId
+
+
+def getEventTypeIdF090(eventId):
+    db = QtGui.qApp.db
+    tableEvent = db.table('Event')
+    tableEventType = db.table('EventType')
+    queryTable = tableEventType.innerJoin(tableEvent, tableEvent['eventType_id'].eq(tableEventType['id']))
+    cond = [tableEvent['id'].eq(eventId),
+            tableEvent['deleted'].eq(0),
+            tableEventType['deleted'].eq(0),
+            tableEventType['form'].eq(u'090')
+            ]
+    record = db.getRecordEx(queryTable, [tableEvent['eventType_id'].alias('eventTypeId')], cond)
+    return forceRef(record.value('eventTypeId')) if record else None
+
+
+def getF090ActionIdToEventId(eventId):
+    if eventId:
+        db = QtGui.qApp.db
+        tableAction = db.table('Action')
+        tableActionType = db.table('ActionType')
+        queryTable = tableAction.innerJoin(tableActionType, tableActionType['id'].eq(tableAction['actionType_id']))
+        cond = [tableAction['event_id'].eq(eventId),
+                tableAction['deleted'].eq(0),
+                tableActionType['deleted'].eq(0),
+                tableActionType['flatCode'].like(u'%medical_examination'),
+                ]
+        record = db.getRecordEx(queryTable, [tableAction['id'].alias('actionId')], cond)
+        return forceRef(record.value('actionId')) if record else None
+    return None
+
+
+def getF090ActionTypeId(actionId):
+    if actionId:
+        db = QtGui.qApp.db
+        tableAction = db.table('Action')
+        tableActionType = db.table('ActionType')
+        queryTable = tableAction.innerJoin(tableActionType, tableActionType['id'].eq(tableAction['actionType_id']))
+        cond = [tableAction['id'].eq(actionId),
+                tableAction['deleted'].eq(0),
+                tableActionType['deleted'].eq(0),
+                tableActionType['flatCode'].like(u'%medical_examination'),
+                ]
+        record = db.getRecordEx(queryTable, [tableActionType['id'].alias('actionTypeId')], cond)
+        return forceRef(record.value('actionTypeId')) if record else None
+    return None

@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
-#############################################################################
+################################################################rs#############
 ##
 ## Copyright (C) 2006-2012 Chuk&Gek and Vista Software. All rights reserved.
 ## Copyright (C) 2012-2026 SAMSON Group. All rights reserved.
@@ -179,6 +179,7 @@ from preferences.PreferencesDialog                      import CPreferencesDialo
 
 from Accounting.AccountingDialog                        import CAccountingDialog
 from Accounting.CashBookDialog                          import CCashBookDialog
+from Accounting.FpumpDialog                             import CFpumpDialog
 
 from Blank.BlanksDialog                                 import CBlanksDialog
 
@@ -349,7 +350,7 @@ from RefBooks.Laboratory.List                           import CRBLaboratoryList
 from RefBooks.LfForm.List                               import CRBLfFormList
 from RefBooks.LivingArea.List                           import CRBLivingAreaList
 from RefBooks.LocationCardType.List                     import CRBLocationCardTypeList
-from RefBooks.Login.List                                import CLoginListDialog
+from RefBooks.Login.List import CLoginListDialog, CLoginEditor
 from RefBooks.MealTime.List                             import CRBMealTime
 from RefBooks.MedicalAidKind.List                       import CRBMedicalAidKindList
 from RefBooks.MedicalAidProfile.List                    import CRBMedicalAidProfileList
@@ -464,6 +465,7 @@ from Registry.IdentCard.smartCardAsIdentCard            import smartCardAsIdentC
 from Registry.ProphylaxisPlanning                       import CProphylaxisPlanningWindow
 from Registry.RegistryWindow                            import CRegistryWindow
 from Registry.ResourcesDock                             import CResourcesDockWidget
+from Registry.RSOSZService                              import CRSOSZServiceDialog
 from Registry.SMPDock                                   import CSMPDockWidget
 from Registry.SuspendedAppointment                      import CSuspenedAppointmentWindow
 from Registry.UnlockAppLockDialog                       import CUnlockAppLockDialog
@@ -714,6 +716,7 @@ from Reports.ReportPolyclinicsOthersPersonList          import CReportPolyclinic
 from Reports.ReportPos                                  import CRepPos
 from Reports.ReportPlatUsl                              import CRepPlatUsl
 from Reports.ReportProtozoa                             import CReportProtozoa
+from Reports.ReportRequestedBySMO import CReportRequestedBySMO
 from Reports.ReportRoadMap                              import CReportRoadMap
 from Reports.ReportSanatoriumArrivalDiary               import CReportSanatoriumArrivalDiary
 from Reports.ReportSanatoriumArrived                    import CReportSanatoriumArrived
@@ -1080,7 +1083,8 @@ from Users.Rights import (urAccessAccountInfo,
                           urPlanningHospitalBedProfile, urAdminServiceTMK, urServiceTMKdirectionList,
                           urEditLoginPasswordProfileUser, urAccessLethality, urAccessClientAttachFederalService,
                           urPersonSubstitution, urAccessEconomicAnalysis, urAccessCashBookOnlyJournal,
-                          urStreetCorrect
+                          urStreetCorrect,
+                          urAccessFPUMP
                           )
 from Users.Tables import demoUserName, tblUser, usrLogin, usrRetired, tblLogin
 from Users.tryKerberosAuth                              import tryKerberosAuth
@@ -1153,6 +1157,7 @@ class CS11mainApp(CBaseApp):
         self.__checkCertExpiration = {}
         self._session = {}
         self._timeoutLogout = CTimeoutLogout(self)
+        self.needShowContingentKind = False
 
 
     def writeAppLog(self, log, mark=u''):
@@ -1303,6 +1308,94 @@ class CS11mainApp(CBaseApp):
         database.registerDocumentTable('rbNomenclatureUsingType_Identification')
         database.registerDocumentTable('soc_prikCoefType')
         database.registerDocumentTable('soc_prikCoefItem')
+        
+        # tt3521 Временно, регистрация всех таблиц
+        database.registerDocumentTable('ActionType_Identification')
+        database.registerDocumentTable('ActionType_UETActionSpecification')
+        database.registerDocumentTable('ClientRiskFactor')
+        database.registerDocumentTable('Client_EpidCase')
+        database.registerDocumentTable('Client_NormalParameters')
+        database.registerDocumentTable('DiagnosisDispansPlaned_TMP')
+        database.registerDocumentTable('EventType_Identification')
+        database.registerDocumentTable('Event_Death')
+        database.registerDocumentTable('ExtraDataDef')
+        database.registerDocumentTable('HealthResortActivityPlanning')
+        database.registerDocumentTable('HomeCallRequest')
+        database.registerDocumentTable('MedServiceProfiles')
+        database.registerDocumentTable('OrgStructure_Identification')
+        database.registerDocumentTable('Person_Address')
+        database.registerDocumentTable('Person_CombinedArea')
+        database.registerDocumentTable('Person_Document')
+        database.registerDocumentTable('Person_Identification')
+        database.registerDocumentTable('ProphylaxisPlanning_FileAttach_Signature')
+        database.registerDocumentTable('Quoting_District')
+        database.registerDocumentTable('rbActionSpecification')
+        database.registerDocumentTable('rbAnatomicalLocalizations')
+        database.registerDocumentTable('rbAnatomicalLocalizations_Identification')
+        database.registerDocumentTable('rbBloodType_Identification')
+        database.registerDocumentTable('rbClientWorkPost')
+        database.registerDocumentTable('rbClientWorkPost_Identification')
+        database.registerDocumentTable('rbContactType_Identification')
+        database.registerDocumentTable('rbContainerType_Identification')
+        database.registerDocumentTable('rbContingentKind')
+        database.registerDocumentTable('rbContingentKindRemoval')
+        database.registerDocumentTable('rbContingentKindRemoval_Identification')
+        database.registerDocumentTable('rbContractAttributeType')
+        database.registerDocumentTable('rbDeathCauseType')
+        database.registerDocumentTable('rbDeathPlaceType')
+        database.registerDocumentTable('rbDeathReason')
+        database.registerDocumentTable('rbDepartment')
+        database.registerDocumentTable('rbDiagnosisType_Identification')
+        database.registerDocumentTable('rbDiagnosticResult_Identification')
+        database.registerDocumentTable('rbDiseaseCharacter_Identification')
+        database.registerDocumentTable('rbDispanser_Identification')
+        database.registerDocumentTable('rbDisposalMethod')
+        database.registerDocumentTable('rbDocumentType_PlaceIssue')
+        database.registerDocumentTable('rbEmployeeTypeDeterminedDeathCause')
+        database.registerDocumentTable('rbEquipment_Identification')
+        database.registerDocumentTable('rbEventProfile_Identification')
+        database.registerDocumentTable('rbEventTypePurpose_Identification')
+        database.registerDocumentTable('rbExportDetail')
+        database.registerDocumentTable('rbFinanceSource')
+        database.registerDocumentTable('rbFinance_Identification')
+        database.registerDocumentTable('rbGroundsForDeathCause')
+        database.registerDocumentTable('rbHospitalBedProfile_Identification')
+        database.registerDocumentTable('rbInfection_Identification')
+        database.registerDocumentTable('rbLivingArea')
+        database.registerDocumentTable('rbMedicalAidProfile_Identification')
+        database.registerDocumentTable('rbMedicalAidType_Identification')
+        database.registerDocumentTable('rbMedicalAidUnit_Identification')
+        database.registerDocumentTable('rbMedicalExemptionReason_Identification')
+        database.registerDocumentTable('rbMedicalExemptionType_Identification')
+        database.registerDocumentTable('rbNomenclature_UnitRatio')
+        database.registerDocumentTable('rbObservationGroup')
+        database.registerDocumentTable('rbObservationSubgroup')
+        database.registerDocumentTable('rbPlaceIssueDocument')
+        database.registerDocumentTable('rbPost_Identification')
+        database.registerDocumentTable('rbReaction_Identification')
+        database.registerDocumentTable('rbRelationType_Identification')
+        database.registerDocumentTable('rbResult_Identification')
+        database.registerDocumentTable('rbRiskFactor')
+        database.registerDocumentTable('rbRiskFactor_Identification')
+        database.registerDocumentTable('rbService_Identification')
+        database.registerDocumentTable('rbSocStatusType_Identification')
+        database.registerDocumentTable('rbSpeciality_Identification')
+        database.registerDocumentTable('rbSpecimenType_Identification')
+        database.registerDocumentTable('rbTempInvalidReason_Identification')
+        database.registerDocumentTable('rbTempInvalidResult_Identification')
+        database.registerDocumentTable('rbTissueType_Identification')
+        database.registerDocumentTable('rbTraumaType_Identification')
+        database.registerDocumentTable('rbUnit_Identification')
+        database.registerDocumentTable('rbVaccinationProbe_Identification')
+        database.registerDocumentTable('rbVaccinationResult')
+        database.registerDocumentTable('rbVaccine_Identification')
+        database.registerDocumentTable('rbVisitType_Identification')
+        database.registerDocumentTable('soc_EventLog')
+        database.registerDocumentTable('soc_PersonSubstitution')
+        database.registerDocumentTable('StockRequisition')
+        database.registerDocumentTable('SuiteReagent')
+        database.registerDocumentTable('TempInvalidDuplicate')
+        database.registerDocumentTable('TempInvalid_Disability')
 
     def isAdmin(self):
         return self.userHasRight(urAdmin)
@@ -3733,6 +3826,7 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
         # Меню Сессия
         self.actLogin.setEnabled(not loggedIn)
+        self.actChangePassword.setEnabled(loggedIn)
         self.actLogout.setEnabled(loggedIn)
         self.actChangeCurrentPerson.setEnabled(loggedIn and len(getLoginPersonList(QtGui.qApp.loginId)) > 1)
         self.actSetAdmittingStart.setEnabled(loggedIn)
@@ -3798,6 +3892,7 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
                                      )
         self.actContract.setEnabled(orgIdSet and (isAccountant or app.userHasRight(urAccessContract)))
         self.actCashBook.setEnabled(orgIdSet and (isAccountant or app.userHasAnyRight((urAccessCashBook, urAccessCashBookOnlyJournal))))
+        self.actFPUMP.setEnabled(app.userHasRight(urAccessFPUMP))
 
         # Меню Обмен
         self.mnuExchange.setEnabled(exchangeEnabled)
@@ -4155,6 +4250,8 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
         # Подменю Летальность
         self.mnuLethality.setEnabled(isRefAdmin or app.userHasRight(urAccessLethality))
+        self.actDeathReportByZones.setVisible(QtGui.qApp.defaultKLADR()[:2] != u'23')
+        self.actDetailedDeathReportByZones.setVisible(QtGui.qApp.defaultKLADR()[:2] != u'23')
 
         # Меню Сервис
         self.actCreateAttachClientsForArea.setEnabled(isAdmin or app.userHasRight(urAccessAttachClientsForArea))
@@ -4277,7 +4374,15 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
             if orgId:
                 if forceString(app.db.translate('Organisation', 'id', orgId, 'OGRN')) == u"1022302832078":
                     self.actImportCSVClient.setVisible(True)
+            try:
+                QtGui.qApp.needShowContingentKind = QtGui.qApp.db.getCount('rbContingentKind', where='needShow = 1')
+            except:
+                QtGui.qApp.needShowContingentKind = False
 
+            try:
+                self.actRSOSZService.setVisible(app.db.getCount('soc_rsosz_error') > 0)
+            except:
+                self.actRSOSZService.setVisible(False)
 
 
     def setAdmittingEnabled(self, admitting, isAdmitting=False, isDuty=False):
@@ -4870,6 +4975,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     @pyqtSignature('')
     def on_actAccounting_triggered(self):
         CAccountingDialog(self).exec_()
+
+
+    @pyqtSignature('')
+    def on_actFPUMP_triggered(self):
+        CFpumpDialog(self).exec_()
 
 
     @pyqtSignature('')
@@ -5508,6 +5618,18 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     @pyqtSignature('')
     def on_actForm030dco13_triggered(self):
         CReport030dco13(self).exec_()
+
+    @pyqtSignature('')
+    def on_actRequestedBySMOOnko_triggered(self):
+        CReportRequestedBySMO(self, 'O').exec_()
+
+    @pyqtSignature('')
+    def on_actRequestedBySMOCilculatory_triggered(self):
+        CReportRequestedBySMO(self, 'C').exec_()
+
+    @pyqtSignature('')
+    def on_actRequestedBySMOMKB_triggered(self):
+        CReportRequestedBySMO(self).exec_()
 
     @pyqtSignature('')
     def on_actForm36_2100_2190_triggered(self):
@@ -7780,6 +7902,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
 
     @pyqtSignature('')
+    def on_actRSOSZService_triggered(self):
+        CRSOSZServiceDialog(self).exec_()
+
+
+    @pyqtSignature('')
     def on_actAttachOnlineService_triggered(self):
         CAttachOnlineServiceDialog(self).exec_()
 
@@ -8728,6 +8855,7 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     @pyqtSignature('')
     def on_actRBContingentKind_triggered(self):
         CRBContingentKindList(self).exec_()
+        QtGui.qApp.needShowContingentKind = QtGui.qApp.db.getCount('rbContingentKind', where='needShow = 1')
         
     @pyqtSignature('')
     def on_actRBContingentKindRemoval_triggered(self):
@@ -8828,7 +8956,8 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
         dlg.setFont(preferences.font)
         dlg.setPropertyColor(preferences.propertyColor)
         dlg.setPropertyColorTest(preferences.propertyColorTest)
-        if dlg.exec_():
+        accepted = dlg.exec_()
+        if accepted:
             preferences.decorStyle = dlg.style()
             preferences.decorStandardPalette = dlg.standardPalette()
             preferences.decorMaximizeMainWindow = dlg.maximizeMainWindow()
@@ -8838,7 +8967,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
             preferences.propertyColor = dlg.propertyColor()
             preferences.propertyColorTest = dlg.propertyColorTest()
             preferences.save()
-            QtGui.qApp.applyDecorPreferences()
+
+        dlg.deleteLater()
+
+        if accepted:
+            QTimer.singleShot(0, QtGui.qApp.applyDecorPreferences)
 
 
     @pyqtSignature('')
@@ -8924,6 +9057,25 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
             self.prophylaxisPlanning = None
         elif widget == self.distantMonitoring:
             self.distantMonitoring = None
+
+    @pyqtSignature('')
+    def on_actChangePassword_triggered(self):
+        itemId = QtGui.qApp.userId
+        if itemId:
+            db = QtGui.qApp.db
+            masterId = forceInt(db.translate('Login_Person', 'person_id', itemId, 'master_id'))
+            dialog = CLoginEditor(self)
+            dialog.edtLogin.setReadOnly(True)
+            dialog.groupBox.setVisible(False)
+            dialog.lblPersonId.setVisible(False)
+            dialog.lblCreatePerson.setVisible(False)
+            dialog.lblModifyPerson.setVisible(False)
+            dialog.setFixedHeight(200)
+            try:
+                dialog.load(masterId)
+                dialog.exec_()
+            finally:
+                dialog.deleteLater()
 
 
 class CModernisationVersionList(CItemsListDialog):
@@ -9086,11 +9238,11 @@ def main():
                       action='store_true',
                       default=False
                      )
-    parser.add_option('--faulthandler',
-                      dest='enableFaulthandler',
+    parser.add_option('--nofaulthandler',
+                      dest='disableFaulthandler',
                       help='display the Python backtrace on SIGSEGV, SIGFPE, SIGABRT, SIGBUS and SIGILL signals',
                       action='store_true',
-                      default=True
+                      default=False
                       )
     parser.add_option('--oneprocess',
                       dest='oneprocess',
@@ -9136,7 +9288,7 @@ def main():
     app.isPrintDebugEnabled = options.isPrintDebugEnabled
     app.debugPrintData = DebugPrintData()
 
-    if options.enableFaulthandler:
+    if not options.disableFaulthandler:
         try:
             import faulthandler
             fileName = app.getFaultHandlerLogFilePath()

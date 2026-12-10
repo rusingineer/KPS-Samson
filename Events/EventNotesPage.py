@@ -148,8 +148,12 @@ class CEventNotesPage(QtGui.QWidget, Ui_EventNotesPageWidget):
         setTextEditValue(self.edtEventNote, record, 'note')
         setCheckBoxValue(self.chkExpose, record, 'expose')
         clientId = forceRef(record.value('client_id'))
+        if hasattr(self.eventEditor, "cmbClientRelationRepresentative"):
+            self.eventEditor.isRelationRepresentativeSetClientId = True
         self.cmbClientRelationConsents.setClientId(clientId)
         self.cmbClientRelationConsents.setValue(forceRef(record.value('relative_id')))
+        if hasattr(self.eventEditor, "cmbClientRelationRepresentative"):
+            self.eventEditor.isRelationRepresentativeSetClientId = False
         execDateTime = forceDateTime(record.value('execDate'))
         execDate = execDateTime.date()
         if getEventShowTime(self.eventEditor.eventTypeId):
@@ -380,6 +384,8 @@ class CEventNotesPage(QtGui.QWidget, Ui_EventNotesPageWidget):
             self.eventEditor.tabFeed.lblPatronName.setText(u'Основное лицо по уходу: ' + patronName)
         if hasattr(self.eventEditor,  "tabClientData") and hasattr(self.eventEditor,  "cmbClientRelationRepresentative"):
             self.eventEditor.cmbClientRelationRepresentative.setValue(self.cmbClientRelationConsents.value())
+        if hasattr(self.eventEditor, "relativeId"):
+            self.eventEditor.relativeId = self.cmbClientRelationConsents.value()
 
 
     def getExternalId(self):

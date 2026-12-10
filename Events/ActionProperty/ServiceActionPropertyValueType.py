@@ -16,6 +16,7 @@ import json
 from PyQt4 import QtGui
 from PyQt4.QtCore import QVariant
 
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
 from library.CRBSearchComboBox import CRBSearchComboBox
 from library.Utils           import forceRef, forceString, forceDate
 
@@ -28,9 +29,9 @@ class CServiceActionPropertyValueType(CActionPropertyValueType):
     name         = 'rbService'
     variantType  = QVariant.Int
 
-    class CPropEditor(CRBSearchComboBox):
+    class CPropEditor(CRBServiceComboBox):
         def __init__(self, action, domain, parent, clientId, eventTypeId):
-            CRBSearchComboBox.__init__(self, parent)
+            CRBServiceComboBox.__init__(self, parent)
             db = QtGui.qApp.db
             tableService = db.table('rbService')
             try:
@@ -115,11 +116,11 @@ class CServiceActionPropertyValueType(CActionPropertyValueType):
                 elif infisCodes:
                     cond.append(tableService['infis'].inlist(infisCodes))
 
-            self.setTable('rbService', addNone=True, filter=db.joinAnd(cond) if cond else '')
+            self.setStaticFilter(filter=db.joinAnd(cond) if cond else '')
 
 
-        def setValue(self, value):
-            CRBSearchComboBox.setValue(self, forceRef(value))
+        # def setValue(self, value):
+        #     CRBSearchComboBox.setValue(self, forceRef(value))
 
 
     @staticmethod

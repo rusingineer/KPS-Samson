@@ -82,14 +82,14 @@ class CReportOperationalMonitoring(CReport):
             (3,  u'Дневной стационар', [u'Случаи', u'пациенто-день']),
             (4,  u'в т.ч. экстракорпоральное оплодотворение', [u'Случаи', u'пациенто-день']),
             (5,  u'Стационар дневного пребывания', [u'Случаи', u'пациенто-день']),
-            (6,  u'Диспансеризация пребывающих в стационарных учреждениях детей-сирот и детей, находящихся в трудной жизненной ситуации', [u'комплексное посещение']),
+            (6,  u'Диспансеризация пребывающих в стационарных учреждениях детей-сирот и детей, находящихся в трудной жизненной ситуации', [u'случаи']),
             (7,  u"""Диспансеризация детей-сирот и детей, оставшихся без попечения родителей,
-в том числе усыновленных (удочеренных), принятых под опеку (попечительство), в приемную или патронажную семью""", [u'комплексное посещение']),
-            (8,  u"Диспансеризация определенных групп взрослого населения", [u'комплексное посещение']),
-            (9,  u"Углубленная диспансеризация", [u'комплексное посещение']),
-            (10, u"Диспансеризация граждан репродуктивного возраста", [u'комплексное посещение']),
-            (11, u"Профилактические медицинские осмотры несовершеннолетних", [u'комплексное посещение']),
-            (12, u"Профилактические медицинские осмотры взрослых", [u'комплексное посещение']),
+в том числе усыновленных (удочеренных), принятых под опеку (попечительство), в приемную или патронажную семью""", [u'случаи']),
+            (8,  u"Диспансеризация определенных групп взрослого населения", [u'случаи']),
+            (9,  u"Углубленная диспансеризация", [u'случаи']),
+            (10, u"Диспансеризация граждан репродуктивного возраста", [u'случаи']),
+            (11, u"Профилактические медицинские осмотры несовершеннолетних", [u'случаи']),
+            (12, u"Профилактические медицинские осмотры взрослых", [u'случаи']),
             (13, u"Посещение с профилактическими и иными целями, в том числе:", [u'посещение']),
             (14, u" - разовые посещения по заболеванию", [u'посещение']),
             (15, u" - диспансерное наблюдение несовершеннолетних", [u'посещение']),
@@ -288,6 +288,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
             clientSet = set()
             eventsWithObr = set()
             stacEvents = set()
+            dispEvents = {'232': set(), '252': set(), '211': set(), '233': set(), '244': set(), '262': set(), '261': set()}
 
             while queryObj.next():
                 record = queryObj.record()
@@ -439,49 +440,70 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('232'):
+                            dispEvents['232'].add(eventId)
+                            lineData[2] += 1
                 # Диспансеризация детей-сирот и детей, оставшихся без попечения родителей, в том числе усыновленных (удочеренных), принятых под опеку (попечительство), в приемную или патронажную семью
                 elif VP in ['252']:
                     lineData = reportData.setdefault(7, [0] * 5)
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('252'):
+                            dispEvents['252'].add(eventId)
+                            lineData[2] += 1
                 # Диспансеризация определенных групп взрослого населения
                 elif VP in ['211']:
                     lineData = reportData.setdefault(8, [0] * 5)
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('211'):
+                            dispEvents['211'].add(eventId)
+                            lineData[2] += 1
                 # Углубленная диспансеризация
                 elif VP in ['233']:
                     lineData = reportData.setdefault(9, [0] * 5)
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('233'):
+                            dispEvents['233'].add(eventId)
+                            lineData[2] += 1
                 # Диспансеризация граждан репродуктивного возраста
                 elif VP in ['244']:
                     lineData = reportData.setdefault(10, [0] * 5)
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('244'):
+                            dispEvents['244'].add(eventId)
+                            lineData[2] += 1
                 # Профилактические медицинские осмотры несовершеннолетних
                 elif VP in ['262']:
                     lineData = reportData.setdefault(11, [0] * 5)
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('262'):
+                            dispEvents['262'].add(eventId)
+                            lineData[2] += 1
                 # Профилактические медицинские осмотры взрослых
                 elif VP in ['261']:
                     lineData = reportData.setdefault(12, [0] * 5)
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
-                        lineData[2] += amount
+                        # lineData[2] += amount
+                        if eventId not in dispEvents.get('261'):
+                            dispEvents['261'].add(eventId)
+                            lineData[2] += 1
                 # Неотложная помощь
                 elif VP in ['111', '112', '241', '242']:
                     lineData = reportData.setdefault(80, [0] * 5)

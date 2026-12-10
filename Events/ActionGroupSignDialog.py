@@ -622,13 +622,6 @@ class CActionGroupSignPage2(QtGui.QWizardPage):
             self.skippedCount += 1
 
         self.releaseActionLock(actionInfo, actionId)
-        
-        if (self.wizard().currentAction is None) and actionInfo:
-            if actionInfo and hasattr(actionInfo, '_context') and actionInfo._context:
-                if hasattr(actionInfo._context, '_cache'):
-                    actionInfo._context._cache.clear()
-            if hasattr(actionInfo, '_eventInfo'):
-                actionInfo._eventInfo = None
 
 
     def releaseActionLock(self, actionInfo, actionId):

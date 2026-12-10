@@ -683,6 +683,74 @@ class CF106Dialog(CEventEditDialog, Ui_Dialog):
         self.modifyDiagnosises(MKBDiagnosisIdPairList)
 
 
+    def setDeathPlace(self, client_id = None):
+        # 0 - по адресу ЛПУ, 1 - по адресу проживания пац
+        deathPlace = QtGui.qApp.preferences.appPrefs.get('deathPlaceLocAddressOrLpu', 0)
+        if deathPlace == 0:
+            orgId = QtGui.qApp.preferences.appPrefs.get('orgId', None)
+            if orgId:
+                addressStmt = u"""
+                    SELECT 
+                     Organisation.Address as 'address_string', AddressHouse.corpus as 'corpusNumber',
+                      AddressHouse.KLADRCode as 'cityKLADR', AddressHouse.KLADRStreetCode as 'streetKLADR', AddressHouse.number as 'houseNumber'
+                     FROM Organisation
+                    LEFT JOIN Address ON Address.id = Organisation.address_id AND Address.deleted = 0 
+                    LEFT JOIN AddressHouse ON AddressHouse.id = Address.house_id AND AddressHouse.deleted = 0
+                    WHERE Organisation.deleted = 0 AND Organisation.id in ( """ +  forceString(orgId) + u" )  LIMIT 1"
+                addressQuery = QtGui.qApp.db.query(addressStmt)
+                if addressQuery.next():
+                    addressRecord = addressQuery.record()
+                    addressTitle = forceString(addressRecord.value('address_string'))
+                    addressCityKLADR = forceString(addressRecord.value('cityKLADR'))
+                    addressStreetKLADR = forceString(addressRecord.value('streetKLADR'))
+                    addressHouseNumber = forceString(addressRecord.value('houseNumber'))
+                    addressCorpusNumber = forceString(addressRecord.value('corpusNumber'))
+                    if addressCityKLADR:
+                        self.cmbCity.setCode(addressCityKLADR)
+                    if addressStreetKLADR:
+                        self.cmbStreet.setCode(addressStreetKLADR)
+                    if addressHouseNumber:
+                        self.edtHouse.setText(addressHouseNumber)
+                    if addressTitle:
+                        self.edtFreeInput.setText(addressTitle)
+                    if addressCorpusNumber:
+                        self.edtCorpus.setText(addressCorpusNumber)
+        if deathPlace == 1:
+            if client_id:
+                clientStmt = u"""
+                SELECT 
+                AddressHouse.KLADRCode as 'cityKLADR', AddressHouse.KLADRStreetCode as 'streetKLADR',
+                  AddressHouse.corpus as 'corpusNumber', AddressHouse.number as 'houseNumber',
+                  Address.flat as 'flatNumber', ClientAddress.freeInput as 'address_string'
+                from Client 
+                left join ClientAddress ON ClientAddress.client_id = Client.id and ClientAddress.deleted = 0 and ClientAddress.id = getClientLocAddressId(Client.id) 
+                left join Address ON Address.id =  ClientAddress.address_id and Address.deleted = 0
+                left join AddressHouse ON AddressHouse.id = Address.house_id and AddressHouse.deleted = 0 
+                WHERE Client.deleted = 0 AND Client.id in ( """ +  forceString(client_id) + u" )  LIMIT 1 "
+
+                addressQuery = QtGui.qApp.db.query(clientStmt)
+                if addressQuery.next():
+                    addressRecord = addressQuery.record()
+                    addressTitle = forceString(addressRecord.value('address_string'))
+                    addressCityKLADR = forceString(addressRecord.value('cityKLADR'))
+                    addressStreetKLADR = forceString(addressRecord.value('streetKLADR'))
+                    addressHouseNumber = forceString(addressRecord.value('houseNumber'))
+                    addressFlatNumber = forceString(addressRecord.value('flatNumber'))
+                    addressCorpusNumber = forceString(addressRecord.value('corpusNumber'))
+                    if addressTitle:
+                        self.edtFreeInput.setText(addressTitle)
+                    if addressCityKLADR:
+                        self.cmbCity.setCode(addressCityKLADR)
+                    if addressStreetKLADR:
+                        self.cmbStreet.setCode(addressStreetKLADR)
+                    if addressHouseNumber:
+                        self.edtHouse.setText(addressHouseNumber)
+                    if addressFlatNumber:
+                        self.edtFlat.setText(addressFlatNumber)
+                    if addressCorpusNumber:
+                        self.edtCorpus.setText(addressCorpusNumber)
+
+
     def saveFinalDiagnostics(self, modelDiagnostics, eventId):
         items = modelDiagnostics.items()
         isDiagnosisManualSwitch = modelDiagnostics.manualSwitchDiagnosis()
@@ -1150,8 +1218,9 @@ class CF106Dialog(CEventEditDialog, Ui_Dialog):
     def on_btnPlanning_clicked(self):
         actionListToNewEvent = []
         self.prepare(self.clientId, self.eventTypeId, self.orgId, self.personId, self.eventDate, self.eventDate, None, None, None, None, None, isEdit=True)
-        self.initPrevEventTypeId(self.eventTypeId, self.clientId)
-        self.initPrevEventId(None)
+        if not self.prevEventId:
+            self.initPrevEventTypeId(self.eventTypeId, self.clientId)
+            self.initPrevEventId(None)
         self.addActions(actionListToNewEvent)
 
         

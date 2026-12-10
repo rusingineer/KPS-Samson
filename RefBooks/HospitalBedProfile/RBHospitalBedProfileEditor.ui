@@ -205,7 +205,7 @@
         <widget class="CRBComboBox" name="cmbMedicalAidProfile"/>
        </item>
        <item row="3" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbService"/>
+        <widget class="CRBServiceComboBox" name="cmbService"/>
        </item>
        <item row="2" column="1" colspan="2">
         <widget class="QLineEdit" name="edtRegionalCode"/>
@@ -259,7 +259,12 @@
   <customwidget>
    <class>CDateEdit</class>
    <extends>QDateEdit</extends>
-   <header>library/DateEdit</header>
+   <header>library/DateEdit.h</header>
+  </customwidget>
+  <customwidget>
+   <class>CRBServiceComboBox</class>
+   <extends>QComboBox</extends>
+   <header>RefBooks/Service/RBServiceComboBox.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

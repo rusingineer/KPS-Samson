@@ -29,7 +29,8 @@ from library.interchange import getRBComboBoxValue, setRBComboBoxValue
 from library.ICDInDocTableCol import CICDExInDocTableCol
 from library.CSG.CSGInDocTableCol import CCSGInDocTableCol
 from library.CSG.CSGComboBox import defaultFilters
-from library.InDocTable import CInDocTableModel, CIntInDocTableCol, CDateInDocTableCol, CCodeRefInDocTableCol, CSPR80SearchInDocTableCol
+from library.InDocTable import CInDocTableModel, CIntInDocTableCol, CDateInDocTableCol, CCodeRefInDocTableCol, \
+    CSPR80SearchInDocTableCol, CRBInDocTableCol
 from library.ICDUtils import MKBwithoutSubclassification
 
 from library.Utils import forceBool, forceInt, forceRef, forceString, forceDate, toVariant, forceDateTime, firstYearDay, \
@@ -913,8 +914,8 @@ class CCSGModel(CInDocTableModel):
         self.addHiddenCol('amount')
         self.addCol(CSPR80SearchInDocTableCol(u'Доп. критерий', 'krit', 15, 'soc_spr80', parentModel=self)).setToolTip(u'Доп. классиф. критерий')
         self.addCol(CSPR80SearchInDocTableCol(u'Комбинированная схема', 'combSchema', 15, 'soc_spr80', parentModel=self)).setToolTip(u'Комбинированная схема для схем химиотерапии')
-        self.addHiddenCol('csgSpecification_id')
-        # self.addCol(CRBInDocTableCol(   u'Особенность выполнения', 'csgSpecification_id', 15, 'rbMesSpecification'))
+        # self.addHiddenCol('csgSpecification_id')
+        self.addCol(CRBInDocTableCol(u'Особенность выполнения', 'csgSpecification_id', 15, 'rbMesSpecification', filter=u"code = 'kslp_deti'"))
         self.addHiddenCol('payStatus')
 
 

@@ -285,7 +285,12 @@ class CActionsModel(QAbstractTableModel):
                         # showBegDate = self.showBegDate(actionTypeId)
                         if actionType.showBegDate:
                             outName = outName + ', ' + actionBegDate
-                return QVariant(outName)
+                        if actionType.showPerson:
+                            query = QtGui.qApp.db.query('select rbPost.name from Person left join rbPost on Person.post_id = rbPost.id where Person.id =' + forceString(record.value('person_id')))
+                            if query.next():
+                                rec = query.record()
+                                outName = outName + ', ' + forceString(rec.value('name'))
+                    return QVariant(outName)
             if role == Qt.StatusTipRole or role == Qt.ToolTipRole:
                 record, action = self._items[row]
                 specifiedName = forceString(record.value('specifiedName'))
@@ -299,6 +304,11 @@ class CActionsModel(QAbstractTableModel):
                         actionName = actionName + u' ' + specifiedName
                     if showBegDate:
                         actionName = actionName + u', ' + actionBegDate
+                    if actionType.showPerson:
+                        query = QtGui.qApp.db.query('select rbPost.name from Person left join rbPost on Person.post_id = rbPost.id where Person.id =' + forceString(record.value('person_id')))
+                        if query.next():
+                            rec = query.record()
+                            actionName = actionName + ', ' + forceString(rec.value('name'))
 
                 prevActionId = forceRef(record.value('prevAction_id'))
                 if action and ((action.trailerIdx > 0 and not bool(action.trailerIdx & 1)) or prevActionId):
@@ -1141,14 +1151,19 @@ class CGroupActionsProxyModel(QtGui.QProxyModel, ActionTypeServiceMixin):
         from collections import OrderedDict
         actionTypes = CActionTypeCache.getById(actionType_id).getRelatedActionTypes()
         order = CActionTypeCache.getById(actionType_id).getRelatedActionTypesOrder()
+        amounts = CActionTypeCache.getById(actionType_id).getRelatedActionTypesAmount()
         actionTypes = OrderedDict(sorted(actionTypes.items(), key=lambda x: order.get(x[0], 0)))
         group = None
         if not index:
             index = self.index(self.rowCount()-2, 0)
+        move = 0
         for actionType, isRequired in actionTypes.items():
             if isRequired:
+                amount = amounts[actionType]
                 group = self._mapProxyRow2Group[index.row()]
-                self.setData(self.index(index.row()+1, 0), actionType, self._mapProxyRow2Group[index.row()])
+                for i in range(amount):
+                    move += 1
+                    self.setData(self.index(index.row()+move, 0), actionType, group)
         if group and not group.expanded:
             self.touchGrouping(index.row())
    

@@ -18,6 +18,7 @@ from PyQt4 import QtCore, QtGui
 from PyQt4.QtCore import *
 
 from Orgs.Utils import *
+from Reports.Utils import getOnkoMKBCond
 from library.database import *
 from library.Utils import *
 from library import xlwt
@@ -78,8 +79,7 @@ WHERE
 
     addDateInRange(cond, tableEvent['execDate'], begDate, endDate)
 
-    cond.append(tableDiagnosis['MKB'].ge("C00"))
-    cond.append(tableDiagnosis['MKB'].le("D09.9"))
+    cond.extend(getOnkoMKBCond(tableDiagnosis))
     if areaId:
         orgStructureIdList = getOrgStructureDescendants(areaId)
         cond.append(tableClientAttach['orgStructure_id'].inlist(orgStructureIdList))

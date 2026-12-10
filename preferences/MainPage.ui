@@ -25,6 +25,9 @@
      <property name="text">
       <string/>
      </property>
+     <property name="checked">
+      <bool>true</bool>
+     </property>
     </widget>
    </item>
    <item row="5" column="0">
@@ -310,7 +313,7 @@
    <item row="8" column="0">
     <widget class="QLabel" name="lblOnlyDoctors">
      <property name="text">
-      <string>Выбор сотрудников только с врачебными специальностями</string>
+      <string>Выбор только врачебных должностей</string>
      </property>
     </widget>
    </item>

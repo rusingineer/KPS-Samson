@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'C:\projects\Samson\UP_s11\client\RefBooks\Speciality\RBSpecialityEditor.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\RefBooks\Speciality\RBSpecialityEditor.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Thu Oct 22 17:22:52 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -25,7 +26,7 @@ except AttributeError:
 class Ui_ItemEditorDialog(object):
     def setupUi(self, ItemEditorDialog):
         ItemEditorDialog.setObjectName(_fromUtf8("ItemEditorDialog"))
-        ItemEditorDialog.resize(485, 513)
+        ItemEditorDialog.resize(486, 525)
         ItemEditorDialog.setSizeGripEnabled(True)
         self.gridLayout_2 = QtGui.QGridLayout(ItemEditorDialog)
         self.gridLayout_2.setMargin(4)
@@ -42,7 +43,7 @@ class Ui_ItemEditorDialog(object):
         self.edtUsishCode = QtGui.QLineEdit(self.tabMain)
         self.edtUsishCode.setObjectName(_fromUtf8("edtUsishCode"))
         self.gridLayout.addWidget(self.edtUsishCode, 8, 1, 1, 3)
-        self.cmbAltProvinceService = CRBComboBox(self.tabMain)
+        self.cmbAltProvinceService = CRBServiceComboBox(self.tabMain)
         self.cmbAltProvinceService.setObjectName(_fromUtf8("cmbAltProvinceService"))
         self.gridLayout.addWidget(self.cmbAltProvinceService, 16, 1, 1, 2)
         self.edtOKSOName = QtGui.QLineEdit(self.tabMain)
@@ -106,10 +107,10 @@ class Ui_ItemEditorDialog(object):
         self.lblFederalCode.setSizePolicy(sizePolicy)
         self.lblFederalCode.setObjectName(_fromUtf8("lblFederalCode"))
         self.gridLayout.addWidget(self.lblFederalCode, 7, 0, 1, 1)
-        self.cmbOtherService = CRBComboBox(self.tabMain)
+        self.cmbOtherService = CRBServiceComboBox(self.tabMain)
         self.cmbOtherService.setObjectName(_fromUtf8("cmbOtherService"))
         self.gridLayout.addWidget(self.cmbOtherService, 13, 1, 1, 2)
-        self.cmbProvinceService = CRBComboBox(self.tabMain)
+        self.cmbProvinceService = CRBServiceComboBox(self.tabMain)
         self.cmbProvinceService.setObjectName(_fromUtf8("cmbProvinceService"))
         self.gridLayout.addWidget(self.cmbProvinceService, 12, 1, 1, 2)
         self.lblOKSOCode = QtGui.QLabel(self.tabMain)
@@ -128,7 +129,7 @@ class Ui_ItemEditorDialog(object):
         self.lblProvinceService.setSizePolicy(sizePolicy)
         self.lblProvinceService.setObjectName(_fromUtf8("lblProvinceService"))
         self.gridLayout.addWidget(self.lblProvinceService, 12, 0, 1, 1)
-        self.cmbLocalService = CRBComboBox(self.tabMain)
+        self.cmbLocalService = CRBServiceComboBox(self.tabMain)
         self.cmbLocalService.setObjectName(_fromUtf8("cmbLocalService"))
         self.gridLayout.addWidget(self.cmbLocalService, 11, 1, 1, 2)
         self.lblLocalService = QtGui.QLabel(self.tabMain)
@@ -177,7 +178,7 @@ class Ui_ItemEditorDialog(object):
         self.lblAltOtherService.setSizePolicy(sizePolicy)
         self.lblAltOtherService.setObjectName(_fromUtf8("lblAltOtherService"))
         self.gridLayout.addWidget(self.lblAltOtherService, 17, 0, 1, 1)
-        self.cmbAltOtherService = CRBComboBox(self.tabMain)
+        self.cmbAltOtherService = CRBServiceComboBox(self.tabMain)
         self.cmbAltOtherService.setObjectName(_fromUtf8("cmbAltOtherService"))
         self.gridLayout.addWidget(self.cmbAltOtherService, 17, 1, 1, 2)
         self.btnSelectProvinceService = QtGui.QToolButton(self.tabMain)
@@ -186,7 +187,7 @@ class Ui_ItemEditorDialog(object):
         self.btnAltSelectOtherService = QtGui.QToolButton(self.tabMain)
         self.btnAltSelectOtherService.setObjectName(_fromUtf8("btnAltSelectOtherService"))
         self.gridLayout.addWidget(self.btnAltSelectOtherService, 17, 3, 1, 1)
-        self.cmbAltLocalService = CRBComboBox(self.tabMain)
+        self.cmbAltLocalService = CRBServiceComboBox(self.tabMain)
         self.cmbAltLocalService.setObjectName(_fromUtf8("cmbAltLocalService"))
         self.gridLayout.addWidget(self.cmbAltLocalService, 15, 1, 1, 2)
         self.lblAltProvinceService = QtGui.QLabel(self.tabMain)
@@ -239,8 +240,8 @@ class Ui_ItemEditorDialog(object):
         self.cmbMedicalAidProfile.setObjectName(_fromUtf8("cmbMedicalAidProfile"))
         self.gridLayout.addWidget(self.cmbMedicalAidProfile, 10, 1, 1, 3)
         self.horizontalLayout = QtGui.QHBoxLayout()
-        self.horizontalLayout.setContentsMargins(0, -1, -1, -1)
         self.horizontalLayout.setSpacing(2)
+        self.horizontalLayout.setContentsMargins(0, -1, -1, -1)
         self.horizontalLayout.setObjectName(_fromUtf8("horizontalLayout"))
         self.cmbBegAgeUnit = QtGui.QComboBox(self.tabMain)
         sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Fixed)
@@ -306,7 +307,7 @@ class Ui_ItemEditorDialog(object):
         self.lblMedicalAidProfile.setSizePolicy(sizePolicy)
         self.lblMedicalAidProfile.setObjectName(_fromUtf8("lblMedicalAidProfile"))
         self.gridLayout.addWidget(self.lblMedicalAidProfile, 10, 0, 1, 1)
-        self.cmbAmbAppointmentService = CRBComboBox(self.tabMain)
+        self.cmbAmbAppointmentService = CRBServiceComboBox(self.tabMain)
         self.cmbAmbAppointmentService.setObjectName(_fromUtf8("cmbAmbAppointmentService"))
         self.gridLayout.addWidget(self.cmbAmbAppointmentService, 14, 1, 1, 2)
         self.btnSelectAmbAppointmentService = QtGui.QToolButton(self.tabMain)
@@ -441,3 +442,4 @@ class Ui_ItemEditorDialog(object):
 
 from library.InDocTable import CInDocTableView
 from library.crbcombobox import CRBComboBox
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox

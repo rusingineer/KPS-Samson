@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'D:\Samson\UP_s11\client\RefBooks\ActionPropertyTemplate\ActionPropertyTemplateEditor.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\RefBooks\ActionPropertyTemplate\ActionPropertyTemplateEditor.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Thu Oct 22 16:50:32 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -82,7 +83,7 @@ class Ui_ActionPropertyTemplateEditorDialog(object):
         self.lblService.setSizePolicy(sizePolicy)
         self.lblService.setObjectName(_fromUtf8("lblService"))
         self.gridlayout.addWidget(self.lblService, 8, 0, 1, 1)
-        self.cmbService = CRBComboBox(ActionPropertyTemplateEditorDialog)
+        self.cmbService = CRBServiceComboBox(ActionPropertyTemplateEditorDialog)
         self.cmbService.setObjectName(_fromUtf8("cmbService"))
         self.gridlayout.addWidget(self.cmbService, 8, 1, 1, 7)
         self.lblCode = QtGui.QLabel(ActionPropertyTemplateEditorDialog)
@@ -258,5 +259,5 @@ class Ui_ActionPropertyTemplateEditorDialog(object):
         self.cmbSex.setItemText(2, _translate("ActionPropertyTemplateEditorDialog", "Ж", None))
         self.chkCalcParamDoseNomenclatureExpense.setText(_translate("ActionPropertyTemplateEditorDialog", "Является параметром расчета дозы при назначении ЛС", None))
 
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
 from Events.ActionPropertyTemplateComboBox import CActionPropertyTemplateComboBox
-from library.crbcombobox import CRBComboBox

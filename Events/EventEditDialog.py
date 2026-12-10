@@ -140,7 +140,8 @@ from Events.Utils import (
     getEventShowButtonNomenclatureExpense,
     getEventShowButtonJobTickets,
     getEventProfileId,
-    getEventTypeCheckCompletedEventsOMS)
+    getEventTypeCheckCompletedEventsOMS,
+    getEventFinanceCode, getEventAidTypeRegionalCode)
 from library.TimeoutLogout         import CTimeoutLogout
 from HospitalBeds.CheckPeriodActions     import CCheckPeriodActionsForEvent # WFT?
 from KLADR.Utils                  import KLADRMatch
@@ -272,6 +273,7 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
         #self.setupVisitsIsExposedPopupMenu(parent)
         self._jobTicketRecordsMap2PostUpdate = None
         self.prevEventId = None
+        self.relativeId = None
         self.setPerson = None
         self.trailerIdx = 0
         self.trailerIdList = {}
@@ -1092,12 +1094,15 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
         # result = result and self.checkDeposit(True)
         for actionsTab in self.getActionsTabsList():
             result = result and actionsTab.checkAPDataEntered()
+        if CFinanceType.getCode(self.eventFinanceId) == CFinanceType.CMI and QtGui.qApp.defaultKLADR()[:2] == u'23':
+            result = result and self.checkActionsOnlyOnePerDay()
             
         db = QtGui.qApp.db
         medicalAidTypeId = forceInt(db.translate('EventType', 'id', self.eventTypeId, 'medicalAidType_id'))
         if medicalAidTypeId and forceInt(db.translate('rbMedicalAidType', 'id', medicalAidTypeId, 'regionalCode')) in (111, 112):
             result = result and self.checkRefuseHospitalization()
-            
+        if medicalAidTypeId and forceInt(db.translate('rbMedicalAidType', 'id', medicalAidTypeId, 'regionalCode')) in (12, 302, 402):
+            result = result and self.checkRelativeIsEmpty()
         if getEventMesRequired(self.eventTypeId):
             if self.isActionLeavedEvent():
                 result = result and self.checkTemporaryMes()
@@ -1110,6 +1115,9 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
             result = result and self.checkDiagnosticsControl()
         self.valueForAllActionEndDate = None
         self.res = None
+        eventAidType = getEventAidTypeRegionalCode(self.eventTypeId)
+        if eventAidType in (u'211', u'261') and self.clientAge[3] == 18:
+            self.checkActionsFirstExamProperty()
         return result
     
     
@@ -1156,6 +1164,20 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
                     QTimer.singleShot(0, lambda: tabActions.tblAPProps.scrollTo(index, QtGui.QAbstractItemView.PositionAtTop))
                     return False
         return True
+
+
+    def checkRelativeIsEmpty(self):
+        result = True
+        if hasattr(self, 'tabNotes'):
+            endDate = self.getExecDateTime()
+            clientAge = calcAgeTuple(self.clientBirthDate, endDate if endDate else self.getSetDateTime())
+            finance_id = None
+            contract_id = self.getContractId()
+            if contract_id:
+                finance_id = QtGui.qApp.db.translate('Contract', 'id', contract_id, 'finance_id' )
+            if clientAge[3] < 4 and not self.tabNotes.cmbClientRelationConsents.value() and self.tabNotes.chkIsClosed.isChecked() and (finance_id and forceInt(finance_id)  == 2):
+                return self.checkValueMessage(u'Не заполнено лицо по уходу за ребенком до 4 лет!', True, self.tabNotes.cmbClientRelationConsents)
+        return result
 
 
     def checkDiagnosticsControl(self):
@@ -1380,6 +1402,20 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
 #                return True
 #        return False
 
+    def checkActionsOnlyOnePerDay(self):
+        actionsSet = set()
+        for actionsTab in self.getActionsTabsList():
+            for row, (record, action) in enumerate(actionsTab.modelAPActions.items()):
+                if action.getType().onlyOnePerDay and forceDate(record.value('endDate')):
+                    endDate = forceDate(record.value('endDate')).toString("dd.MM.yyyy")
+                    if (action.getType().id, endDate) not in actionsSet:
+                        actionsSet.add((action.getType().id, endDate))
+                    else:
+                        return self.checkValueMessage(
+                            u'Действие типа %s c датой завершения %s применяется в обращении более одного раза' % (action.getType().name, endDate), False,
+                            actionsTab.tblAPActions, row=row, column=0)
+        return True
+
 
     def checkActionsControl(self):
         db = QtGui.qApp.db
@@ -1521,6 +1557,41 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
         if hasattr(self, 'tabMes'):
             result = result and ((not mesCode or mesCode != u'000000') or self.checkInputMessage(u'вместо внутреннего МЭСа корректный МЭС', False, self.tabMes.cmbMes))
         return result
+
+
+    def checkActionsFirstExamProperty(self):
+        servicesToCheck = ('A05.10.002.003', 'A05.10.004.009', 'A12.26.005', 'A02.26.015')
+        actionsTabs = self.getActionsTabsList()
+        actionToEdit = None
+        for tab in actionsTabs:
+            items = tab.modelAPActions._items
+            for (record, action) in items:
+                serviceInfis = forceString(QtGui.qApp.db.translate('rbService', 'id', action._actionType.nomenclativeServiceId, 'infis'))
+                if 'firstexam' not in action.getPropertiesByShortName() or serviceInfis not in servicesToCheck:
+                    continue
+                else:
+                    status = forceInt(record.value('status'))
+                    prop = action.getPropertyByShortName('firstexam')
+                    if status == 2 and prop and prop.getValue():
+                        # если есть законченная услуга с заполненным свойством firstexam
+                        return
+                    if status == 2 and not actionToEdit:
+                        # если есть нужная законченная услуга и до этого не подобрали другую для редактирования - запоминаем для дальнейшего редактирования
+                        actionToEdit = (record, action, serviceInfis)
+        if actionToEdit:
+            # если есть одна из законченных услуг с кодом A05.10.002.003, A05.10.004.009, A12.26.005, A02.26.015
+            # и ни у одной из подходящих нет заполненного свойства firstexam - предлагаем заполнить
+            actionName = actionToEdit[2] + u' | ' + actionToEdit[1]._actionType.name
+            res = QtGui.QMessageBox.warning(
+                self,
+                u'Внимание!',
+                u'Заполнить особый случай "t Первое прохождение проф.мед. осмотра" для услуги %s?' % (actionName),
+                QtGui.QMessageBox.Ok | QtGui.QMessageBox.Cancel,
+                QtGui.QMessageBox.Cancel)
+
+            if res == QtGui.QMessageBox.Ok:
+                prop = actionToEdit[1].getPropertyByShortName('firstexam')
+                prop.setValue(u'первое прохождение профосмотра или диспансеризации')
 
 
     def getCodeMesPrevEvent(self, idList):
@@ -2168,6 +2239,7 @@ LIMIT 1))))'''%(str(eventId)))
         self.setContractId(forceRef(record.value('contract_id')))
         self.setClientId(forceRef(record.value('client_id')))
         self.prevEventId = forceRef(record.value('prevEvent_id'))
+        self.relativeId = forceRef(record.value('relative_id'))
         if hasattr(self, 'edtPregnancyWeek'):
             self.edtPregnancyWeek.setValue(forceInt(record.value('pregnancyWeek')))
 
@@ -4100,7 +4172,7 @@ LIMIT 1))))'''%(str(eventId)))
                     if actionTab:
                         actionRow = actionTab.tblAPActions.model()._mapModelRow2ProxyRow[actionRow]
                     propertyTypeName = propertyType.name
-                    if actionRow and actionTab:
+                    if actionRow!=None and actionTab:
                         actionTab.tblAPActions.setCurrentIndex(actionTab.tblAPActions.model().createIndex(actionRow, 0))
                     result = self.checkValueMessage(u'%sНеобходимо заполнить значение свойства "%s" в действии "%s"' %(u'Свойство "%s" является обязательным для заполнения.\n'%(propertyTypeName), propertyTypeName, actionTypeName), skippable, tblAPProps, row, 1)
                     if not result:

@@ -12,6 +12,7 @@
 ##
 #############################################################################
 
+import re
 
 from PyQt4 import QtGui
 from PyQt4.QtCore import QVariant
@@ -39,9 +40,21 @@ class CAnatomicalLocalizationsActionPropertyValueType(CActionPropertyValueType):
         def setValue(self, value):
             value = forceString(value)
             if value:
+                self._originalValue = value
                 idList = [trim(_id) for _id in value.split(u',')]
                 if idList:
                     self.values = idList
+
+        def value(self):
+            currentText = CAnatomicalLocalizationsComboBox.value(self)
+            if hasattr(self, '_originalValue') and currentText == self._originalValue:
+                return currentText
+            
+            badChars = u'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\ufeff\ufffc]'
+            cleanedText = re.sub(badChars, u'', currentText)
+            cleanedText = cleanedText.rstrip()
+            
+            return cleanedText
 
 
     def __init__(self, domain = None):

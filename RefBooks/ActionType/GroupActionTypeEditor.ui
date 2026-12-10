@@ -24,44 +24,7 @@
        <string>Основная информация</string>
       </attribute>
       <layout class="QGridLayout" name="gridLayout_2">
-       <item row="20" column="1" colspan="4">
-        <widget class="QLineEdit" name="edtContext">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
-         <property name="maxLength">
-          <number>64</number>
-         </property>
-        </widget>
-       </item>
-       <item row="4" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_8">
-         <item>
-          <widget class="QCheckBox" name="chkChkShowTime">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkShowTime">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Показывать в интерфейсе время назначения/начала/окончания</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="2" column="1" colspan="4">
+       <item row="1" column="1" colspan="2">
         <widget class="QFrame" name="horizontalFrame">
          <property name="enabled">
           <bool>false</bool>
@@ -114,7 +77,7 @@
              </sizepolicy>
             </property>
             <property name="inputMask">
-             <string>000; </string>
+             <string>000</string>
             </property>
             <property name="maxLength">
              <number>3</number>
@@ -172,7 +135,7 @@
              </sizepolicy>
             </property>
             <property name="inputMask">
-             <string>000; </string>
+             <string>000</string>
             </property>
             <property name="maxLength">
              <number>3</number>
@@ -198,14 +161,280 @@
          </layout>
         </widget>
        </item>
-       <item row="25" column="0">
-        <widget class="QCheckBox" name="chkNeedAttachFile">
-         <property name="text">
-          <string>Требует прикрепления файла</string>
+       <item row="17" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_6">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditIsUrgent">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditIsUrgent">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать срочность</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="20" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_12">
+         <item>
+          <widget class="QCheckBox" name="chkPreferable">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkIsPreferable">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Является предпочитаемым(-ой)</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="23" column="1" colspan="2">
+        <widget class="QComboBox" name="cmbExposeDateSelector">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <item>
+          <property name="text">
+           <string>Окончания мероприятия</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Начала мероприятия</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Назначения мероприятия</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Взятитя биоматериала</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string/>
+          </property>
+         </item>
+        </widget>
+       </item>
+       <item row="22" column="1" colspan="2">
+        <widget class="CActionServiceTypeComboBox" name="cmbServiceType">
+         <property name="enabled">
+          <bool>false</bool>
          </property>
         </widget>
        </item>
-       <item row="7" column="0" colspan="5">
+       <item row="24" column="1" colspan="2">
+        <widget class="QComboBox" name="cmbNeedAttachFile">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <item>
+          <property name="text">
+           <string>не требовать</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>требовать по Исполнителю</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>требовать по Назначившему</string>
+          </property>
+         </item>
+        </widget>
+       </item>
+       <item row="19" column="1" colspan="2">
+        <widget class="QLineEdit" name="edtContext">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="maxLength">
+          <number>64</number>
+         </property>
+        </widget>
+       </item>
+       <item row="25" column="0" colspan="3">
+        <spacer name="verticalSpacer_2">
+         <property name="orientation">
+          <enum>Qt::Vertical</enum>
+         </property>
+         <property name="sizeHint" stdset="0">
+          <size>
+           <width>20</width>
+           <height>40</height>
+          </size>
+         </property>
+        </spacer>
+       </item>
+       <item row="9" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="endDateLayout">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditEndDate">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditEndDate">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать дату выполнения</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="10" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="execPersLayout">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditExecPers">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditExecPers">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать исполнителя</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="4" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_9">
+         <item>
+          <widget class="QCheckBox" name="chkChkRequiredCoordination">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkRequiredCoordination">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Требует обязательного согласования</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="3" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_8">
+         <item>
+          <widget class="QCheckBox" name="chkChkShowTime">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkShowTime">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Показывать в интерфейсе время назначения/начала/окончания</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="5" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_10">
+         <item>
+          <widget class="QCheckBox" name="chkAssistant">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkHasAssistant">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Требуется ввод ассистента</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="6" column="0" colspan="3">
         <layout class="QHBoxLayout" name="horizontalLayout_11">
          <item>
           <widget class="QCheckBox" name="chkChkShowInForm">
@@ -238,33 +467,169 @@
          </item>
         </layout>
        </item>
-       <item row="22" column="1" colspan="3">
-        <widget class="QSpinBox" name="edtMaxOccursInEvent">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-         <property name="toolTip">
-          <string>0 - нет ограничения</string>
-         </property>
-         <property name="alignment">
-          <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
-         </property>
-        </widget>
+       <item row="8" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="begDateLayout">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditBegDate">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditBegDate">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать дату начала</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </item>
-       <item row="2" column="0">
-        <widget class="QCheckBox" name="chkAge">
-         <property name="text">
-          <string>Возраст</string>
-         </property>
-        </widget>
+       <item row="13" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout">
+         <item>
+          <widget class="QCheckBox" name="chkChkIgnoreVisibleRights">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkIgnoreVisibleRights">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Игнорировать права видимости действий из событий</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
        </item>
-       <item row="19" column="1" colspan="4">
+       <item row="11" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="noteLayout">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditNote">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditNote">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать примечание</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="15" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_3">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditOrg">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditOrg">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать место выполнения</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="14" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_2">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditSetPerson">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditSetPerson">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать назначившего</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="16" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_5">
+         <item>
+          <widget class="QCheckBox" name="chkChkEditOrgStructure">
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkEditOrgStructure">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="text">
+            <string>Редактировать поле Подразделение</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="18" column="1" colspan="2">
         <layout class="QHBoxLayout" name="horizontalLayout_7">
          <item>
           <widget class="CDateEdit" name="edtBegDate">
@@ -317,70 +682,10 @@
          </item>
         </layout>
        </item>
-       <item row="0" column="0">
-        <widget class="QCheckBox" name="chkSex">
-         <property name="text">
-          <string>Пол</string>
-         </property>
-        </widget>
-       </item>
-       <item row="24" column="0">
-        <widget class="QCheckBox" name="chkExposeDateSelector">
-         <property name="text">
-          <string>В счёт включать по дате</string>
-         </property>
-        </widget>
-       </item>
-       <item row="20" column="0">
-        <widget class="QCheckBox" name="chkContext">
-         <property name="text">
-          <string>Контекст печати</string>
-         </property>
-        </widget>
-       </item>
-       <item row="24" column="1" colspan="4">
-        <widget class="QComboBox" name="cmbExposeDateSelector">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
+       <item row="7" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="statusLayout">
          <item>
-          <property name="text">
-           <string>Окончания мероприятия</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Начала мероприятия</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Назначения мероприятия</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>Взятитя биоматериала</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string/>
-          </property>
-         </item>
-        </widget>
-       </item>
-       <item row="19" column="0">
-        <widget class="QCheckBox" name="chkActionTypeValidFrom">
-         <property name="text">
-          <string>Действует</string>
-         </property>
-        </widget>
-       </item>
-       <item row="3" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_13">
-         <item>
-          <widget class="QCheckBox" name="chkChkShowBegDate">
+          <widget class="QCheckBox" name="chkChkEditStatus">
            <property name="sizePolicy">
             <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
              <horstretch>0</horstretch>
@@ -393,18 +698,25 @@
           </widget>
          </item>
          <item>
-          <widget class="QCheckBox" name="chkShowBegDate">
+          <widget class="QCheckBox" name="chkEditStatus">
            <property name="enabled">
             <bool>false</bool>
            </property>
            <property name="text">
-            <string>Показывать в интерфейсе дату начала действия</string>
+            <string>Редактировать состояние</string>
            </property>
           </widget>
          </item>
         </layout>
        </item>
-       <item row="0" column="1" colspan="2">
+       <item row="22" column="0">
+        <widget class="QCheckBox" name="chkServiceType">
+         <property name="text">
+          <string>Вид услуги</string>
+         </property>
+        </widget>
+       </item>
+       <item row="0" column="1">
         <widget class="QComboBox" name="cmbSex">
          <property name="enabled">
           <bool>false</bool>
@@ -432,139 +744,105 @@
          </item>
         </widget>
        </item>
-       <item row="8" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="statusLayout">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditStatus">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditStatus">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать состояние</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="21" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_12">
-         <item>
-          <widget class="QCheckBox" name="chkPreferable">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkIsPreferable">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Является предпочитаемым(-ой)</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="23" column="1" colspan="4">
-        <widget class="CActionServiceTypeComboBox" name="cmbServiceType">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
-        </widget>
-       </item>
-       <item row="23" column="0">
-        <widget class="QCheckBox" name="chkServiceType">
+       <item row="1" column="0">
+        <widget class="QCheckBox" name="chkAge">
          <property name="text">
-          <string>Вид услуги</string>
+          <string>Возраст</string>
          </property>
         </widget>
        </item>
-       <item row="6" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_10">
-         <item>
-          <widget class="QCheckBox" name="chkAssistant">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkHasAssistant">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Требуется ввод ассистента</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
+       <item row="0" column="0">
+        <widget class="QCheckBox" name="chkSex">
+         <property name="text">
+          <string>Пол</string>
+         </property>
+        </widget>
        </item>
-       <item row="5" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_9">
-         <item>
-          <widget class="QCheckBox" name="chkChkRequiredCoordination">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkRequiredCoordination">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Требует обязательного согласования</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="22" column="0">
+       <item row="21" column="0">
         <widget class="QCheckBox" name="chkMaxOccursInEvent">
          <property name="text">
           <string>Макс. количество в событии</string>
          </property>
         </widget>
        </item>
-       <item row="11" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="execPersLayout">
+       <item row="23" column="0">
+        <widget class="QCheckBox" name="chkExposeDateSelector">
+         <property name="text">
+          <string>В счёт включать по дате</string>
+         </property>
+        </widget>
+       </item>
+       <item row="21" column="1">
+        <widget class="QSpinBox" name="edtMaxOccursInEvent">
+         <property name="enabled">
+          <bool>false</bool>
+         </property>
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="toolTip">
+          <string>0 - нет ограничения</string>
+         </property>
+         <property name="alignment">
+          <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
+         </property>
+        </widget>
+       </item>
+       <item row="24" column="0">
+        <widget class="QCheckBox" name="chkNeedAttachFile">
+         <property name="text">
+          <string>Требует прикрепления файла</string>
+         </property>
+        </widget>
+       </item>
+       <item row="19" column="0">
+        <widget class="QCheckBox" name="chkContext">
+         <property name="text">
+          <string>Контекст печати</string>
+         </property>
+        </widget>
+       </item>
+       <item row="18" column="0">
+        <widget class="QCheckBox" name="chkActionTypeValidFrom">
+         <property name="text">
+          <string>Действует</string>
+         </property>
+        </widget>
+       </item>
+       <item row="21" column="2">
+        <layout class="QHBoxLayout" name="horizontalLayout_14">
          <item>
-          <widget class="QCheckBox" name="chkChkEditExecPers">
+          <widget class="QCheckBox" name="chkChkOnlyOnePerDay">
+           <property name="text">
+            <string/>
+           </property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QCheckBox" name="chkOnlyOnePerDay">
+           <property name="enabled">
+            <bool>false</bool>
+           </property>
+           <property name="sizePolicy">
+            <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
+             <horstretch>0</horstretch>
+             <verstretch>0</verstretch>
+            </sizepolicy>
+           </property>
+           <property name="text">
+            <string>Не более одного в день</string>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item row="2" column="0" colspan="3">
+        <layout class="QHBoxLayout" name="horizontalLayout_13">
+         <item>
+          <widget class="QCheckBox" name="chkChkShowBegDate">
            <property name="sizePolicy">
             <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
              <horstretch>0</horstretch>
@@ -577,18 +855,18 @@
           </widget>
          </item>
          <item>
-          <widget class="QCheckBox" name="chkEditExecPers">
+          <widget class="QCheckBox" name="chkShowBegDate">
            <property name="enabled">
             <bool>false</bool>
            </property>
            <property name="text">
-            <string>Редактировать исполнителя</string>
+            <string>Показывать в интерфейсе дату начала действия</string>
            </property>
           </widget>
          </item>
         </layout>
        </item>
-       <item row="13" column="0" colspan="5">
+       <item row="12" column="0" colspan="3">
         <layout class="QHBoxLayout" name="duplicationLayout">
          <item>
           <widget class="QCheckBox" name="chkChkDuplication">
@@ -610,230 +888,6 @@
            </property>
            <property name="text">
             <string>Разрешить дублирование</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="9" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="begDateLayout">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditBegDate">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditBegDate">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать дату начала</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="10" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="endDateLayout">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditEndDate">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditEndDate">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать дату выполнения</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="12" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="noteLayout">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditNote">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditNote">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать примечание</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="25" column="1" colspan="4">
-        <widget class="QComboBox" name="cmbNeedAttachFile">
-         <property name="enabled">
-          <bool>false</bool>
-         </property>
-         <item>
-          <property name="text">
-           <string>не требовать</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>требовать по Исполнителю</string>
-          </property>
-         </item>
-         <item>
-          <property name="text">
-           <string>требовать по Назначившему</string>
-          </property>
-         </item>
-        </widget>
-       </item>
-       <item row="26" column="0" colspan="5">
-        <spacer name="verticalSpacer_2">
-         <property name="orientation">
-          <enum>Qt::Vertical</enum>
-         </property>
-         <property name="sizeHint" stdset="0">
-          <size>
-           <width>20</width>
-           <height>40</height>
-          </size>
-         </property>
-        </spacer>
-       </item>
-       <item row="14" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout">
-         <item>
-          <widget class="QCheckBox" name="chkChkIgnoreVisibleRights">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkIgnoreVisibleRights">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Игнорировать права видимости действий из событий</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="15" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_2">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditSetPerson">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditSetPerson">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать назначившего</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="17" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_5">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditOrgStructure">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditOrgStructure">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать поле Подразделение</string>
-           </property>
-          </widget>
-         </item>
-        </layout>
-       </item>
-       <item row="16" column="0" colspan="5">
-        <layout class="QHBoxLayout" name="horizontalLayout_3">
-         <item>
-          <widget class="QCheckBox" name="chkChkEditOrg">
-           <property name="sizePolicy">
-            <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-             <horstretch>0</horstretch>
-             <verstretch>0</verstretch>
-            </sizepolicy>
-           </property>
-           <property name="text">
-            <string/>
-           </property>
-          </widget>
-         </item>
-         <item>
-          <widget class="QCheckBox" name="chkEditOrg">
-           <property name="enabled">
-            <bool>false</bool>
-           </property>
-           <property name="text">
-            <string>Редактировать место выполнения</string>
            </property>
           </widget>
          </item>
@@ -892,6 +946,16 @@
          <item>
           <property name="text">
            <string>Номерок на работу</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Синхронизация по дате начала события</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Синхронизация по дате окончания события</string>
           </property>
          </item>
         </widget>
@@ -999,6 +1063,16 @@
          <item>
           <property name="text">
            <string>Синхронизация по дате выполнения</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Синхронизация по дате начала события</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Синхронизация по дате окончания события</string>
           </property>
          </item>
         </widget>
@@ -1265,6 +1339,16 @@
            <string>Синхронизация по дате начала действия</string>
           </property>
          </item>
+         <item>
+          <property name="text">
+           <string>Синхронизация по дате начала события</string>
+          </property>
+         </item>
+         <item>
+          <property name="text">
+           <string>Синхронизация по дате окончания события</string>
+          </property>
+         </item>
         </widget>
        </item>
        <item row="6" column="1" colspan="2">
@@ -1423,7 +1507,16 @@
           <bool>false</bool>
          </property>
          <layout class="QGridLayout" name="gridLayout">
-          <property name="margin">
+          <property name="leftMargin">
+           <number>4</number>
+          </property>
+          <property name="topMargin">
+           <number>4</number>
+          </property>
+          <property name="rightMargin">
+           <number>4</number>
+          </property>
+          <property name="bottomMargin">
            <number>4</number>
           </property>
           <item row="2" column="0">
@@ -2410,6 +2503,38 @@
     <hint type="destinationlabel">
      <x>364</x>
      <y>469</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>chkChkEditIsUrgent</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>chkEditIsUrgent</receiver>
+   <slot>setEnabled(bool)</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>27</x>
+     <y>494</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>364</x>
+     <y>494</y>
+    </hint>
+   </hints>
+  </connection>
+  <connection>
+   <sender>chkChkOnlyOnePerDay</sender>
+   <signal>toggled(bool)</signal>
+   <receiver>chkOnlyOnePerDay</receiver>
+   <slot>setEnabled(bool)</slot>
+   <hints>
+    <hint type="sourcelabel">
+     <x>251</x>
+     <y>623</y>
+    </hint>
+    <hint type="destinationlabel">
+     <x>476</x>
+     <y>623</y>
     </hint>
    </hints>
   </connection>

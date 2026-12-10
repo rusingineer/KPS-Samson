@@ -136,12 +136,12 @@ class CTableModelData(CAbstractTableModelData):
             if canChooseField:
                 conds.append('can_choose = 1')
             
-            condStr = ' AND '.join(conds)
+            condStr = u' AND '.join(conds)
             
             if where:
-                where = "(({}) AND {}) OR id = {}".format(where, condStr, valId)
+                where = u"(({}) AND {}) OR id = {}".format(where, condStr, valId)
             else:
-                where = "({}) OR id = {}".format(condStr, valId)
+                where = u"({}) OR id = {}".format(condStr, valId)
 
         # добавил cast(code as signed) для корректной сортировки
         order = ' ORDER BY ' + (self._order if self._order else 'cast(id as signed)')
@@ -836,12 +836,12 @@ class CTableTreeSearchComboBox(CTableSearchComboBox):
             if canChooseField:
                 conds.append('can_choose = 1')
             
-            condStr = ' AND '.join(conds)
+            condStr = u' AND '.join(conds)
             
             if where:
-                where = "(({}) AND {}) OR id = {}".format(where, condStr, valId)
+                where = u"(({}) AND {}) OR id = {}".format(where, condStr, valId)
             else:
-                where = "({}) OR id = {}".format(condStr, valId)
+                where = u"({}) OR id = {}".format(condStr, valId)
         try:
             records = QtGui.qApp.db.getRecordList(table, fetchFields, where=where, order=order)
         except Exception:

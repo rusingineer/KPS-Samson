@@ -12,7 +12,7 @@
 ##
 #############################################################################
 
-from PyQt4 import QtGui
+import re
 from PyQt4.QtCore import QVariant
 
 from library.Utils         import forceString
@@ -37,11 +37,21 @@ class CTextActionPropertyValueType(CActionPropertyValueType):
 
         def setValue(self, value):
             v = forceString(value)
+            v = v.replace(u'\x00', u'').replace(u'\ufeff', u'').replace(u'\ufffc', u'')
+            self._originalValue = v 
             self.setPlainText(v)
 
 
         def value(self):
-            return unicode(self.toPlainText())
+            currentText = unicode(self.toPlainText())
+            if hasattr(self, '_originalValue') and currentText == self._originalValue:
+                return currentText
+            
+            badChars = u'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\ufeff\ufffc]'
+            cleanedText = re.sub(badChars, u'', currentText)
+            cleanedText = cleanedText.rstrip()
+            
+            return cleanedText
 
 
     @staticmethod

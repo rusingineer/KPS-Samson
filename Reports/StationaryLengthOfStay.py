@@ -63,6 +63,7 @@ class CLengthOfStayReport(CReport):
                     left join OrgStructure on OrgStructure.id = APOS.value
                 where
                     AP.action_id = Action.id
+                    AND AP.deleted = 0
                     and OrgStructure.type != 4
                     and ActionPropertyType.name = '%s'
 
@@ -75,6 +76,7 @@ class CLengthOfStayReport(CReport):
                     left join rbHospitalBedProfile on rbHospitalBedProfile.id = APOS.value
                 where
                     AP.action_id = Action.id
+                    AND AP.deleted = 0
                     and ActionPropertyType.name = 'Профиль'
 
             ) as 'Profile',
@@ -97,6 +99,8 @@ class CLengthOfStayReport(CReport):
 
         where ActionType.flatCode = '%s'
             and Action.endDate is not NULL
+            and Action.deleted = 0
+            and Event.deleted = 0
             and %s
 
         group by OrgStructureId, Profile

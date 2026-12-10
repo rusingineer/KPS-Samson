@@ -129,6 +129,7 @@ from RefBooks.Menu.List           import CGetRBMenu
 from Registry.AmbCardMixin        import CAmbCardMixin
 from Registry.UpdateEventTypeByEvent        import CUpdateEventTypeByEvent
 from Registry.RelationsClientListDialog     import CRelationsClientListDialog
+from HospitalBeds.HospitalBedsSettingSetupDialog import CHospitalBedsSettingSetupDialog
 from Registry.Utils import (CCheckNetMixin, CClientInfo, formatClientString, getClientInfo, getClientInfoEx, getClientPhonesEx,
                             getJobTicketsToEvent, getOrgStructureDescendants, canAddActionToExposedEvent)
 from Registry.StatusObservationClientEditor import CStatusObservationClientEditor
@@ -1116,6 +1117,7 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
                       -6:[u'Листок учета. Форма 007ДС', self.movingReport007DS],
                       -5:[u'Листок учета с питанием', self.stationaryTallySheetMoving],
                       -4:[u'Сводка', self.printReport],
+                      -15:[u'Сводка с выбором параметров', self.printReportDetailed],
                       -3:[u'Сводка по выписке', self.reportLeaved],
                       -2:[u'Журнал учета приема пациентов и отказов. Ф001', self.printJournal],
                       -13:[u'Журнал2', self.printJournal2],
@@ -1168,7 +1170,9 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
 
     def getPrintBtnMenu(self, index):
         self.reportFunc = {-4: [u'Сводка', self.printReport],
-                           -14:[u'Отчет по коечному фонду', self.reportBedFund]}
+                           -14:[u'Отчет по коечному фонду', self.reportBedFund],
+                           -15: [u'Сводка с выбором параметров', self.printReportDetailed]
+                           }
         if index == 2 or index == 4:
             self.reportFunc[-2] = [u'Журнал учета приема пациентов и отказов. Ф001', self.printJournal]
             self.reportFunc[-13] = [u'Журнал2', self.printJournal2]
@@ -2938,6 +2942,403 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
             self.tblDeath.setReportHeader(u'Умерло %s' % (self.cmbDeath.currentText()))
             self.tblDeath.setReportDescription(titleDescription)
             self.tblDeath.printContent()
+
+
+    def getReportEventIdList(self, items, model=None):
+        if not items:
+            return []
+        event_id_list = []
+        for row, item in enumerate(items):
+            event_id = None
+            if hasattr(item, 'get'):
+                event_id = forceInt(item.get('eventId'))
+            elif model and hasattr(model, 'getEventId'):
+                event_id = forceInt(model.getEventId(row))
+            if event_id:
+                event_id_list.append(event_id)
+        return event_id_list
+
+
+
+    def addReportColumn(self, items, roleList):
+        db = QtGui.qApp.db
+        additional_col = {}
+
+        if not roleList:
+            return {}
+        if not items:
+            return {}
+
+        current_table = self.getCurrentTable()
+        current_model = current_table.model() if current_table else None
+        event_id_list = self.getReportEventIdList(items, current_model)
+
+        if not event_id_list:
+            return {}
+
+        event_id_sql = '(' + ', '.join(forceString(event_id) for event_id in event_id_list) + ')'
+
+        def get_role(index):
+            if index < len(roleList):
+                return roleList[index]
+            return ''
+
+        passport_role = get_role(CHospitalBedsSettingSetupDialog.PASSPORT_COL)
+        policy_role = get_role(CHospitalBedsSettingSetupDialog.POLICY_COL)
+        referral_org_role = get_role(CHospitalBedsSettingSetupDialog.REFERRAL_ORG_COL)
+        diag_referral_role = get_role(CHospitalBedsSettingSetupDialog.REFERRAL_DIAG_COL)
+        loc_address_role = get_role(CHospitalBedsSettingSetupDialog.LOC_ADDRESS_COL)
+        reg_address_role = get_role(CHospitalBedsSettingSetupDialog.REG_ADDRESS_COL)
+        work_role = get_role(CHospitalBedsSettingSetupDialog.WORK_COL)
+        post_role = get_role(CHospitalBedsSettingSetupDialog.POST_COL)
+
+        roles = (
+            passport_role,
+            policy_role,
+            referral_org_role,
+            diag_referral_role,
+            loc_address_role,
+            reg_address_role,
+            work_role,
+            post_role,
+        )
+
+        selected_roles = [role for role in roles if role]
+        if not selected_roles:
+            return {}
+        temp_additional_columns = {role: {} for role in selected_roles}
+
+        select = ['Event.id']
+        join = u' LEFT JOIN Client ON Client.id = Event.client_id AND Client.deleted = 0'
+
+        if passport_role or policy_role:
+            if passport_role:
+                select.append(
+                    u'CONCAT_WS(\' \', rbDocumentType.name, ClientDocument.serial, '
+                    u'ClientDocument.number, ClientDocument.origin) AS clientPassport'
+                )
+                join += u'''
+                    LEFT JOIN ClientDocument ON ClientDocument.client_id = Client.id AND ClientDocument.deleted = 0
+                    LEFT JOIN rbDocumentType ON rbDocumentType.id = ClientDocument.documentType_id
+                '''
+            if policy_role:
+                select.append(
+                    u'CONCAT_WS(\' \', InsurerOrg.shortName, rbPolicyType.name, '
+                    u'rbPolicyKind.name, ClientPolicy.serial, ClientPolicy.number, '
+                    u'ClientPolicy.name) AS clientPolicy'
+                )
+                join += u'''
+                    LEFT JOIN ClientPolicy ON ClientPolicy.client_id = Client.id AND ClientPolicy.deleted = 0
+                    LEFT JOIN rbPolicyType ON rbPolicyType.id = ClientPolicy.policyType_id
+                    LEFT JOIN rbPolicyKind ON rbPolicyKind.id = ClientPolicy.policyKind_id
+                    LEFT JOIN Organisation AS InsurerOrg ON InsurerOrg.id = ClientPolicy.insurer_id
+                        AND InsurerOrg.deleted = 0 AND InsurerOrg.isInsurer = 1
+                '''
+
+        if referral_org_role or diag_referral_role:
+            join += u'''
+                LEFT JOIN ActionType AS ActType ON ActType.flatCode LIKE 'received%%'
+                    AND ActType.deleted = 0
+            '''
+
+        if referral_org_role:
+            select.append(u'ReferralOrg.shortName AS referralOrg')
+            join += u'''
+                LEFT JOIN Action AS ActOrg ON ActOrg.event_id = Event.id
+                    AND ActOrg.deleted = 0
+                LEFT JOIN ActionPropertyType AS ActPropTypeOrg ON ActPropTypeOrg.actionType_id = ActType.id
+                    AND ActPropTypeOrg.typeName LIKE 'Organisation%%'
+                    AND ActPropTypeOrg.descr LIKE 'направлен%%'
+                    AND ActPropTypeOrg.deleted = 0
+                LEFT JOIN ActionProperty AS ActPropOrg ON ActPropOrg.action_id = ActOrg.id
+                    AND ActPropOrg.type_id = ActPropTypeOrg.id
+                    AND ActPropOrg.deleted = 0
+                LEFT JOIN ActionProperty_Organisation ON ActionProperty_Organisation.id = ActPropOrg.id
+                LEFT JOIN Organisation AS ReferralOrg ON ReferralOrg.id = ActionProperty_Organisation.value
+                    AND ReferralOrg.deleted = 0
+            '''
+
+        if diag_referral_role:
+            select.append(u'ActionProperty_String.value AS diagReferralOrg')
+            join += u'''
+                LEFT JOIN Action AS ActDiag ON ActDiag.event_id = Event.id
+                    AND ActDiag.deleted = 0
+                LEFT JOIN ActionPropertyType AS ActPropTypeDiag ON ActPropTypeDiag.actionType_id = ActType.id
+                    AND ActPropTypeDiag.typeName LIKE 'String%%'
+                    AND ActPropTypeDiag.descr LIKE 'Диагноз направившего учреждения%%'
+                    AND ActPropTypeDiag.deleted = 0
+                LEFT JOIN ActionProperty AS ActPropDiag ON ActPropDiag.action_id = ActDiag.id
+                    AND ActPropDiag.type_id = ActPropTypeDiag.id
+                    AND ActPropDiag.deleted = 0
+                LEFT JOIN ActionProperty_String ON ActionProperty_String.id = ActPropDiag.id
+            '''
+
+        if loc_address_role:
+            select.append(u'getClientLocAddress(Event.client_id) AS clientLocAddress')
+
+        if reg_address_role:
+            select.append(u'getClientRegAddress(Event.client_id) AS clientRegAddress')
+
+        if work_role or post_role:
+            join += (
+                ' LEFT JOIN ClientWork ON ClientWork.client_id = Client.id '
+                'AND ClientWork.id = getClientWorkId(Client.id) '
+                'AND ClientWork.deleted = 0'
+            )
+
+        if work_role:
+            select.append(
+                'if(ClientWork.org_id IS NOT NULL, WorkOrg.shortName, ClientWork.freeInput) '
+                'AS clientWork'
+            )
+            join += ' LEFT JOIN Organisation WorkOrg ON WorkOrg.id = ClientWork.org_id'
+
+        if post_role:
+            select.append('ClientWork.post')
+
+        if len(select) == 1:  # только Event.id
+            return {}
+
+        stmt = u'''
+            SELECT %(select)s
+            FROM Event
+            %(join)s
+            WHERE Event.deleted = 0
+                AND Event.id IN %(event_id_sql)s
+        ''' % {
+            'select': ', '.join(select),
+            'join': join,
+            'event_id_sql': event_id_sql,
+        }
+        query = db.query(stmt)
+
+        field_map = {
+            passport_role: 'clientPassport',
+            policy_role: 'clientPolicy',
+            referral_org_role: 'referralOrg',
+            diag_referral_role: 'diagReferralOrg',
+            loc_address_role: 'clientLocAddress',
+            reg_address_role: 'clientRegAddress',
+            work_role: 'clientWork',
+            post_role: 'post',
+        }
+        while query.next():
+            record = query.record()
+            event_id = forceInt(record.value('id'))
+
+            for role, field_name in field_map.items():
+                if not role:
+                    continue
+                value = forceString(record.value(field_name))
+                if value and event_id not in temp_additional_columns[role]:
+                    temp_additional_columns[role][event_id] = value
+
+        for role in selected_roles:
+            additional_col[role] = temp_additional_columns[role]
+
+        return additional_col
+
+
+    def _printConfiguredTable(self,  table, dialogKey, header, description, orientation=None, pageFormat=None,):
+        dialog = CHospitalBedsSettingSetupDialog( self, table.model(), dialogKey, CHospitalBedsSettingSetupDialog.ADDITIONAL_COLUMN_TITLES, )
+
+        if not dialog.exec_():
+            return
+
+        checked_items = dialog.lstColumn.model().getModelData()
+
+        base_column_count = table.model().columnCount()
+        additional_column_count = len(CHospitalBedsSettingSetupDialog.ADDITIONAL_COLUMN_TITLES)
+
+        expected_count = base_column_count + additional_column_count
+
+        # защита от старых prefs
+        checked_items = list(checked_items[:expected_count])
+        if len(checked_items) < expected_count:
+            checked_items.extend([True] * (expected_count - len(checked_items)))
+
+        base_checked_items = checked_items[:base_column_count]
+        additional_checked_items = checked_items[base_column_count:base_column_count + additional_column_count]
+
+        font_size = forceInt(dialog.edtFontSize.text()) if dialog.edtFontSize.text() else 8
+
+        items_display = []
+        for checked in base_checked_items:
+            if checked:
+                items_display.append(Qt.DisplayRole)
+            else:
+                items_display.append(None)
+
+        table.setReportHeader(header)
+        table.setReportDescription(description)
+
+        role_list = [
+            CHospitalBedsSettingSetupDialog.ADDITIONAL_COLUMN_TITLES[i] if additional_checked_items[i] else ''
+            for i in xrange(len(additional_checked_items))
+        ]
+
+        additional_col = self.addReportColumn(table.model().items, role_list,)
+
+        table.printConfigeredContent(items_display, None, font_size, additional_col, CHospitalBedsSettingSetupDialog.ADDITIONAL_COLUMN_TITLES,
+            orientation=orientation, pageFormat=pageFormat, )
+
+
+    def _getConfiguredPrintSpec(self, widgetIndex):
+        titleDescription, titlePresenceDay, rows = self.getConditionFilter()
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabPresence):
+            presenceDay = self.edtPresenceDayValue.value()
+            if presenceDay:
+                titlePresenceDay += u'\n' + u'присутсвуют дней ' + forceString(presenceDay)
+            titlePresenceDay += u'\n' + u'отчёт составлен: ' + forceString(QDateTime.currentDateTime())
+
+            return {
+                'table': self.tblPresence,
+                'dialogKey': 'PrintTblPresence',
+                'header': u'Присутствуют в стационаре',
+                'description': titlePresenceDay,
+                'orientation': QtGui.QPrinter.Landscape,
+                'pageFormat': CPageFormat(
+                    pageSize=CPageFormat.A4,
+                    orientation=CPageFormat.Landscape,
+                    leftMargin=5,
+                    topMargin=1,
+                    rightMargin=1,
+                    bottomMargin=1,
+                ),
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabReceived):
+            return {
+                'table': self.tblReceived,
+                'dialogKey': 'PrintTblReceived',
+                'header': u'Поступили %s' % self.cmbReceived.currentText(),
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabTransfer):
+            return {
+                'table': self.tblTransfer,
+                'dialogKey': 'PrintTblTransfer',
+                'header': u'Переведены %s' % self.cmbTransfer.currentText(),
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabLeaved):
+            return {
+                'table': self.tblLeaved,
+                'dialogKey': 'PrintTblLeaved',
+                'header': u'Выбыло %s' % self.cmbLeaved.currentText(),
+                'description': titleDescription,
+                'orientation': QtGui.QPrinter.Landscape,
+                'pageFormat': CPageFormat(
+                    pageSize=CPageFormat.A4,
+                    orientation=CPageFormat.Landscape,
+                    leftMargin=10,
+                    topMargin=10,
+                    rightMargin=10,
+                    bottomMargin=10,
+                ),
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabReabyToLeave):
+            return {
+                'table': self.tblReabyToLeave,
+                'dialogKey': 'PrintTblReabyToLeave',
+                'header': u'Готовятся к выбытию %s' % self.cmbLeaved.currentText(),
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabQueue):
+            return {
+                'table': self.tblQueue,
+                'dialogKey': 'PrintTblQueue',
+                'header': u'Планирование',
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabEmergency):
+            return {
+                'table': self.tblEmergency,
+                'dialogKey': 'PrintTblEmergency',
+                'header': u'СМП',
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabRenunciation):
+            if self.cmbRenunciation.text() != u'не определено':
+                reason = u'. Причина: %s' % self.cmbRenunciation.text()
+            else:
+                reason = u''
+            reason += u' Отказ при %s' % self.cmbRenunciationAction.currentText()
+
+            return {
+                'table': self.tblRenunciation,
+                'dialogKey': 'PrintTblRenunciation',
+                'header': u'Отказы от госпитализации%s' % reason,
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        if widgetIndex == self.tabWidget.indexOf(self.tabDeath):
+            return {
+                'table': self.tblDeath,
+                'dialogKey': 'PrintTblDeath',
+                'header': u'Умерло %s' % self.cmbDeath.currentText(),
+                'description': titleDescription,
+                'orientation': None,
+                'pageFormat': None,
+            }
+
+        return None
+
+
+    def printConfiguredReport(self):
+        widgetIndex = self.tabWidget.currentIndex()
+        spec = self._getConfiguredPrintSpec(widgetIndex)
+        if not spec:
+            return
+
+        self._printConfiguredTable(
+            spec['table'],
+            spec['dialogKey'],
+            spec['header'],
+            spec['description'],
+            orientation=spec['orientation'],
+            pageFormat=spec['pageFormat'],
+        )
+
+
+    def printReportDetailed(self):
+        widgetIndex = self.tabWidget.currentIndex()
+        if widgetIndex == self.tabWidget.indexOf(self.tabFund):
+            report = CHospitalBedsReport(self)
+            view = CReportViewDialog(self)
+            view.setText(report.build(self.filterAsText, self.modelHospitalBeds.idList()))
+            view.exec_()
+        elif widgetIndex in (
+                self.tabWidget.indexOf(self.tabPresence),
+                self.tabWidget.indexOf(self.tabReceived),
+                self.tabWidget.indexOf(self.tabTransfer),
+                self.tabWidget.indexOf(self.tabLeaved),
+                self.tabWidget.indexOf(self.tabReabyToLeave),
+                self.tabWidget.indexOf(self.tabQueue),
+                self.tabWidget.indexOf(self.tabEmergency),
+                self.tabWidget.indexOf(self.tabRenunciation),
+                self.tabWidget.indexOf(self.tabDeath),
+        ):
+            return self.printConfiguredReport()
 
 
     def getContextData(self):

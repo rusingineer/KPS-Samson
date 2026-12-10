@@ -1166,9 +1166,10 @@ class CF0882022EditDialog(CItemEditorBaseDialog, Ui_F0882022Dialog):
         return filter
 
 
-    def resetAmbCardFilter(self, edtBegDate, edtEndDate, cmbGroup, edtOffice, cmbOrgStructure):
-        edtBegDate.setDate(QDate())
-        edtEndDate.setDate(QDate())
+    def resetAmbCardFilter(self, edtBegDate, edtEndDate, cmbGroup, edtOffice, cmbOrgStructure, prefilled=False):
+        date = QDate.currentDate().addDays(-30) if prefilled else QDate()
+        edtBegDate.setDate(date)
+        edtEndDate.setDate(QDate.currentDate() if prefilled else QDate())
         cmbGroup.setValue(None)
         edtOffice.setText('')
         cmbOrgStructure.setValue(None)
@@ -1206,7 +1207,8 @@ class CF0882022EditDialog(CItemEditorBaseDialog, Ui_F0882022Dialog):
                                 self.edtAmbCardDiagnosticEndDate_30,
                                 self.cmbAmbCardDiagnosticGroup_30,
                                 self.edtAmbCardDiagnosticOffice_30,
-                                self.cmbAmbCardDiagnosticOrgStructure_30
+                                self.cmbAmbCardDiagnosticOrgStructure_30,
+                                prefilled=True
                                 )
 
 
@@ -2759,9 +2761,13 @@ class CF0882022EditDialog(CItemEditorBaseDialog, Ui_F0882022Dialog):
     @pyqtSignature('int')
     def on_cmbClientRelationRepresentative_currentIndexChanged(self, value):
         if not self.isRelationRepresentativeSetClientId:
-            self.recordEvent.setValue('relative_id', toVariant(self.cmbClientRelationRepresentative.value()))
-            self.tabNotes.cmbClientRelationConsents.setClientId(self.clientId)
-            self.tabNotes.cmbClientRelationConsents.setValue(forceRef(self.recordEvent.value('relative_id')))
+            self.isRelationRepresentativeSetClientId = True
+            try:
+                self.recordEvent.setValue('relative_id', toVariant(self.cmbClientRelationRepresentative.value()))
+                self.tabNotes.cmbClientRelationConsents.setClientId(self.clientId)
+                self.tabNotes.cmbClientRelationConsents.setValue(forceRef(self.recordEvent.value('relative_id')))
+            finally:
+                self.isRelationRepresentativeSetClientId = False
 
 
     @pyqtSignature('int')

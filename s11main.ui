@@ -48,6 +48,7 @@
      <addaction name="actClearMruEvents"/>
     </widget>
     <addaction name="actLogin"/>
+    <addaction name="actChangePassword"/>
     <addaction name="actChangeCurrentPerson"/>
     <addaction name="actLogout"/>
     <addaction name="separator"/>
@@ -71,6 +72,8 @@
     <addaction name="actAccounting"/>
     <addaction name="actCashBook"/>
     <addaction name="actContract"/>
+    <addaction name="separator"/>
+    <addaction name="actFPUMP"/>
    </widget>
    <widget class="QMenu" name="menuHelp">
     <property name="title">
@@ -312,6 +315,7 @@
     <addaction name="actPersonSubstitutionService"/>
     <addaction name="actDistantMonitoring"/>
     <addaction name="actStreetCorrect"/>
+    <addaction name="actRSOSZService"/>
     <addaction name="separator"/>
     <addaction name="mnuUnlockDialog"/>
    </widget>
@@ -704,6 +708,14 @@
      <property name="title">
       <string>Диспансерное наблюдение</string>
      </property>
+     <widget class="QMenu" name="mnuRequestedBySMO">
+      <property name="title">
+       <string>Отчеты для СМО</string>
+      </property>
+      <addaction name="actRequestedBySMOOnko"/>
+      <addaction name="actRequestedBySMOCilculatory"/>
+      <addaction name="actRequestedBySMOMKB"/>
+     </widget>
      <addaction name="actDispObservationList"/>
      <addaction name="actDispObservationSurvey"/>
      <addaction name="actStatReportF12Clients"/>
@@ -714,6 +726,8 @@
      <addaction name="actDispReport"/>
      <addaction name="actPeopleOfCancer"/>
      <addaction name="actPeopleWithDiseasesCirculatorySystem"/>
+     <addaction name="separator"/>
+     <addaction name="mnuRequestedBySMO"/>
     </widget>
     <widget class="QMenu" name="mnuReportImunoprophylaxis">
      <property name="title">
@@ -6674,6 +6688,21 @@
     <string>Форма N 030-Д/с/о-13</string>
    </property>
   </action>
+  <action name="actRequestedBySMOOnko">
+   <property name="text">
+    <string>Онкологические заболевания</string>
+   </property>
+  </action>
+  <action name="actRequestedBySMOCilculatory">
+   <property name="text">
+    <string>Система кровообращения</string>
+   </property>
+  </action>
+  <action name="actRequestedBySMOMKB">
+   <property name="text">
+    <string>По выборке МКБ</string>
+   </property>
+  </action>
   <action name="actReportPatientSchoolJournal">
    <property name="text">
     <string>Журнал регистрации пациентов, обучающихся в Школах с ХНИЗ</string>
@@ -6682,6 +6711,11 @@
   <action name="actReportMonthlySchoolJournal">
    <property name="text">
     <string>Отчет о работе школ для пациентов с ХНИЗ</string>
+   </property>
+  </action>
+  <action name="actChangePassword">
+   <property name="text">
+    <string>Изменить пароль пользователя</string>
    </property>
   </action>
   <action name="actReportAFT_002">
@@ -6702,6 +6736,16 @@
   <action name="actFerzlAttach">
    <property name="text">
     <string>Данные прикреплённого населения ФЕРЗЛ</string>
+   </property>
+  </action>
+  <action name="actFPUMP">
+   <property name="text">
+    <string>ГИС ОМС ФПУМП</string>
+   </property>
+  </action>
+  <action name="actRSOSZService">
+   <property name="text">
+    <string>Сервис РСОСЗ (ГИР ВУ)</string>
    </property>
   </action>
  </widget>

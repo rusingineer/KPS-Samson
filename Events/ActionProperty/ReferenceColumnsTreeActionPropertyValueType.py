@@ -170,8 +170,12 @@ class CReferenceColumnsTreeActionPropertyValueType(CActionPropertyValueType):
         db = QtGui.qApp.db
         table = db.table(tableName)
 
-        nameField = table.findField('name')
-        nameField = 'name' if nameField else None
+        fields = self.fields
+        nameField = "*"
+        if len(fields) >= 1:
+            nameField = fields[1]
+        if len(fields) < 1:
+            nameField = fields[0]
         
         if self.text[0] == v:
             return u'' if self.text[1] is None else self.text[1]

@@ -12,9 +12,10 @@
 ##
 #############################################################################
 
-from library.interchange     import getCheckBoxValue, getComboBoxValue, getLineEditValue, getSpinBoxValue, setCheckBoxValue, setComboBoxValue, setLineEditValue, setSpinBoxValue
+from library.interchange     import getCheckBoxValue, getRBComboBoxValue, getComboBoxValue, getLineEditValue, getSpinBoxValue, setCheckBoxValue, setComboBoxValue, setLineEditValue, setSpinBoxValue, setRBComboBoxValue
 from library.ItemsListDialog import CItemsListDialog, CItemEditorBaseDialog
 from library.TableModel      import CBoolCol, CEnumCol, CNumCol, CTextCol
+from library.Utils import forceString
 
 from RefBooks.Tables         import rbCode, rbName
 
@@ -47,15 +48,18 @@ class CRBAgreementTypeEditor(CItemEditorBaseDialog, Ui_RBClientConsentTypeEditor
         CItemEditorBaseDialog.__init__(self, parent, 'rbClientConsentType')
         self.setupUi(self)
         self.setWindowTitleEx(u'Тип согласия пациента')
+        self.cmbRelative.setTable('rbClientConsentType', addNone=True )
 
 
     def setRecord(self, record):
         CItemEditorBaseDialog.setRecord(self, record)
+        self.cmbRelative.setFilter('id not in (' + forceString(record.value('id')) + u')')
         setLineEditValue(self.edtCode,                record, 'code')
         setLineEditValue(self.edtName,                record, 'name')
         setComboBoxValue(self.cmbPeriodFlag,          record, 'periodFlag')
         setSpinBoxValue(self.edtDefaultPeriod,        record, 'defaultPeriod')
         setCheckBoxValue(self.chkInClientInfoBrowser, record, 'inClientInfoBrowser')
+        setRBComboBoxValue(self.cmbRelative,          record, 'relative_id')
 
 
     def getRecord(self):
@@ -65,4 +69,5 @@ class CRBAgreementTypeEditor(CItemEditorBaseDialog, Ui_RBClientConsentTypeEditor
         getComboBoxValue(self.cmbPeriodFlag,          record, 'periodFlag')
         getSpinBoxValue(self.edtDefaultPeriod,        record, 'defaultPeriod')
         getCheckBoxValue(self.chkInClientInfoBrowser, record, 'inClientInfoBrowser')
+        getRBComboBoxValue(self.cmbRelative, record, 'relative_id')
         return record

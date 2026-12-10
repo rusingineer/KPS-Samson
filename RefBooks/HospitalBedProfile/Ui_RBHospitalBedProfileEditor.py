@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file '/home/green/s11_trunk/RefBooks/RBHospitalBedProfileEditor.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\RefBooks\HospitalBedProfile\RBHospitalBedProfileEditor.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Thu Oct 22 17:18:23 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -28,8 +29,8 @@ class Ui_ItemEditorDialog(object):
         ItemEditorDialog.resize(400, 317)
         ItemEditorDialog.setSizeGripEnabled(True)
         self.verticalLayout = QtGui.QVBoxLayout(ItemEditorDialog)
-        self.verticalLayout.setMargin(4)
         self.verticalLayout.setSpacing(4)
+        self.verticalLayout.setMargin(4)
         self.verticalLayout.setObjectName(_fromUtf8("verticalLayout"))
         self.tabWidget = QtGui.QTabWidget(ItemEditorDialog)
         self.tabWidget.setObjectName(_fromUtf8("tabWidget"))
@@ -111,7 +112,7 @@ class Ui_ItemEditorDialog(object):
         self.cmbMedicalAidProfile = CRBComboBox(self.tabMain)
         self.cmbMedicalAidProfile.setObjectName(_fromUtf8("cmbMedicalAidProfile"))
         self.gridLayout_2.addWidget(self.cmbMedicalAidProfile, 4, 1, 1, 2)
-        self.cmbService = CRBComboBox(self.tabMain)
+        self.cmbService = CRBServiceComboBox(self.tabMain)
         self.cmbService.setObjectName(_fromUtf8("cmbService"))
         self.gridLayout_2.addWidget(self.cmbService, 3, 1, 1, 2)
         self.edtRegionalCode = QtGui.QLineEdit(self.tabMain)
@@ -180,16 +181,7 @@ class Ui_ItemEditorDialog(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabMain), _translate("ItemEditorDialog", "&Основная информация", None))
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabIdentification), _translate("ItemEditorDialog", "&Идентификация", None))
 
-from library.DateEdit import CDateEdit
 from library.InDocTable import CInDocTableView
 from library.crbcombobox import CRBComboBox
-
-if __name__ == "__main__":
-    import sys
-    app = QtGui.QApplication(sys.argv)
-    ItemEditorDialog = QtGui.QDialog()
-    ui = Ui_ItemEditorDialog()
-    ui.setupUi(ItemEditorDialog)
-    ItemEditorDialog.show()
-    sys.exit(app.exec_())
-
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
+from library.DateEdit import CDateEdit

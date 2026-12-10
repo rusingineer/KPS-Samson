@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>485</width>
-    <height>513</height>
+    <width>486</width>
+    <height>525</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -43,7 +43,7 @@
         <widget class="QLineEdit" name="edtUsishCode"/>
        </item>
        <item row="16" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbAltProvinceService"/>
+        <widget class="CRBServiceComboBox" name="cmbAltProvinceService"/>
        </item>
        <item row="5" column="1" colspan="3">
         <widget class="QLineEdit" name="edtOKSOName"/>
@@ -178,10 +178,10 @@
         </widget>
        </item>
        <item row="13" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbOtherService"/>
+        <widget class="CRBServiceComboBox" name="cmbOtherService"/>
        </item>
        <item row="12" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbProvinceService"/>
+        <widget class="CRBServiceComboBox" name="cmbProvinceService"/>
        </item>
        <item row="6" column="0">
         <widget class="QLabel" name="lblOKSOCode">
@@ -216,7 +216,7 @@
         </widget>
        </item>
        <item row="11" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbLocalService"/>
+        <widget class="CRBServiceComboBox" name="cmbLocalService"/>
        </item>
        <item row="11" column="0">
         <widget class="QLabel" name="lblLocalService">
@@ -313,7 +313,7 @@
         </widget>
        </item>
        <item row="17" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbAltOtherService"/>
+        <widget class="CRBServiceComboBox" name="cmbAltOtherService"/>
        </item>
        <item row="12" column="3">
         <widget class="QToolButton" name="btnSelectProvinceService">
@@ -330,7 +330,7 @@
         </widget>
        </item>
        <item row="15" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbAltLocalService"/>
+        <widget class="CRBServiceComboBox" name="cmbAltLocalService"/>
        </item>
        <item row="16" column="0">
         <widget class="QLabel" name="lblAltProvinceService">
@@ -573,7 +573,7 @@
         </widget>
        </item>
        <item row="14" column="1" colspan="2">
-        <widget class="CRBComboBox" name="cmbAmbAppointmentService"/>
+        <widget class="CRBServiceComboBox" name="cmbAmbAppointmentService"/>
        </item>
        <item row="14" column="3">
         <widget class="QToolButton" name="btnSelectAmbAppointmentService">
@@ -644,6 +644,11 @@
    <class>CInDocTableView</class>
    <extends>QTableView</extends>
    <header>library/InDocTable.h</header>
+  </customwidget>
+  <customwidget>
+   <class>CRBServiceComboBox</class>
+   <extends>QComboBox</extends>
+   <header>RefBooks/Service/RBServiceComboBox.h</header>
   </customwidget>
  </customwidgets>
  <tabstops>

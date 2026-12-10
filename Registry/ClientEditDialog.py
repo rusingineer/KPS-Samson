@@ -83,6 +83,7 @@ from Orgs.OrgComboBox import COrgComboBox, CInsurerInDocTableCol, CPolyclinicCom
 from Orgs.Orgs                                import selectOrganisation
 from Orgs.OrgStructureCol                     import COrgStructureInDocTableCol
 import Exchange.AttachService as AttachService
+from Exchange.ferzl.FerzlPersonSelectDialog import selectFerzlPerson
 
 from Orgs.Utils import advisePolicyType, findOrgStructuresByHouseAndFlat, getOKVEDName, getOrganisationInfo, \
     getOrganisationInfisAndShortName, getOrgStructureDescendants, getOrgStructureIdentification
@@ -3455,6 +3456,15 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                     self.modelPolicies.setValue(previousRow, 'endDate', toVariant(begDate.addDays(-1)))
 
 
+    def getCurrentPolicyJournalItem(self, isCompulsory=True):
+        """Текущая (последняя) запись журнала полисов"""
+        items = self.modelPolicies.items()
+        row = self.modelPolicies.getCurrentPolicyRowInt(isCompulsory)
+        if 0 <= row < len(items):
+            return row, items[row]
+        return -1, None
+
+
     def evalSexByName(self, tableName, name):
         if not self.cmbSex.currentIndex():
             detectedSex = forceInt(QtGui.qApp.db.translate(tableName, 'name', name, 'sex'))
@@ -4347,6 +4357,21 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                 service.showMessageBox(message, isError=True, title=title)
                 return
 
+            isFAP = False
+            # определяем тип профиль прикрепления терапевтический/ФАП
+            if orgStructureId:
+                db = QtGui.qApp.db
+                table = db.table('OrgStructure')
+                tmpOrgStructureId = orgStructureId
+                while tmpOrgStructureId:
+                    dep_record = db.getRecordEx(table, 'isFAP, parent_id', where=table['id'].eq(tmpOrgStructureId))
+                    if dep_record:
+                        isFAP = forceBool(dep_record.value('isFAP'))
+                        if isFAP:
+                            break
+                        else:
+                            tmpOrgStructureId = forceRef(dep_record.value('parent_id'))
+
             dataJson = {}
             dataJson['data'] = {}
             dataJson['data']['dateApplication'] = str(QDate.currentDate().toString('yyyy-MM-dd'))
@@ -4357,7 +4382,7 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
             if not dateAttachE.isNull():
                 dataJson['data']['dateAttachE'] = str(dateAttachE.toString('yyyy-MM-dd'))
             dataJson['data']['attachMethod'] = attachMethod
-            dataJson['data']['areaType'] = 1
+            dataJson['data']['areaType'] = 5 if isFAP else 1
             dataJson['data']['moId'] = moId
             dataJson['data']['moCode'] = moCode
             dataJson['data']['moDepId'] = moDepId
@@ -4581,13 +4606,21 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                         btnUpdate.setText(u'Обновить данные')
                         btnAdd.setText(u'Добавить новую запись')
                         messageBox.addButton(QtGui.QMessageBox.Cancel)
-                        # если дата начала полиса отличаются, то показывать кнопку добавить
-                        if newPolicyBegDate != self.edtCompulsoryPolisBegDate.date():
-                            messageBox.addButton(btnAdd, QtGui.QMessageBox.ActionRole)
-                            messageBox.setDefaultButton(btnAdd)
-                        else:
+                        # решение "дополнить/обновить существующую запись или создать новую"
+                        # принимаем по датам начала действия полиса (журнал фиксирует периоды,
+                        # а не каждую правку реквизитов):
+                        #   дата начала не заполнена  -> дополняем существующую запись
+                        #   дата начала не изменилась -> обновляем реквизиты существующей записи
+                        #                               (СМО, номер, вид и т.п.)
+                        #   дата начала другая        -> новый период, добавляем новую запись
+                        policyRow, policyRecord = self.getCurrentPolicyJournalItem(True)
+                        currentBegDate = forceDate(policyRecord.value('begDate')) if policyRecord else QDate()
+                        if currentBegDate.isNull() or currentBegDate == newPolicyBegDate:
                             messageBox.addButton(btnUpdate, QtGui.QMessageBox.ActionRole)
                             messageBox.setDefaultButton(btnUpdate)
+                        else:
+                            messageBox.addButton(btnAdd, QtGui.QMessageBox.ActionRole)
+                            messageBox.setDefaultButton(btnAdd)
                         messageBox.exec_()
                         if messageBox.clickedButton() == btnAdd:
                             # дата закрытия текущего полиса
@@ -4634,6 +4667,10 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                             self.edtCompulsoryPolisEndDate.setDate(newPolicyEndDate)
                             self.edtCompulsoryPolisName.setText('')
                             self.edtCompulsoryPolisNote.setText('')
+                            # дата начала в существующей записи не была заполнена — дописываем её,
+                            # не создавая новую строку журнала изменений полиса
+                            if policyRow > -1 and currentBegDate.isNull() and newPolicyBegDate:
+                                self.modelPolicies.setValue(policyRow, 'begDate', toVariant(newPolicyBegDate))
                             self.syncPolicy(True)
                             row = self.modelPolicies.getCurrentCompulsoryPolicyRow(newPolicySerial, newPolicyNumber)
                             self.modelPolicies.setValue(row, 'checkDate', toVariant(checkDate))
@@ -4779,13 +4816,21 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
 
             msgbox.addButton(QtGui.QMessageBox.Cancel)
 
-            # если дата начала полиса отличаются, то показывать кнопку добавить
-            if forceDate(descr.begDate) != forceDate(self.edtCompulsoryPolisBegDate.date()):
-                msgbox.addButton(btnAdd, QtGui.QMessageBox.ActionRole)
-                msgbox.setDefaultButton(btnAdd)
-            else:
+            # решение "дополнить/обновить существующую запись или создать новую"
+            # принимаем по датам начала действия полиса (журнал фиксирует периоды,
+            # а не каждую правку реквизитов):
+            #   дата начала не заполнена  -> дополняем существующую запись
+            #   дата начала не изменилась -> обновляем реквизиты существующей записи
+            #   дата начала другая        -> новый период, добавляем новую запись
+            policyRow, policyRecord = self.getCurrentPolicyJournalItem(True)
+            currentBegDate = forceDate(policyRecord.value('begDate')) if policyRecord else QDate()
+            newBegDate = forceDate(descr.begDate)
+            if currentBegDate.isNull() or currentBegDate == newBegDate:
                 msgbox.addButton(btnUpdate, QtGui.QMessageBox.ActionRole)
                 msgbox.setDefaultButton(btnUpdate)
+            else:
+                msgbox.addButton(btnAdd, QtGui.QMessageBox.ActionRole)
+                msgbox.setDefaultButton(btnAdd)
 
             msgbox.exec_()
             if msgbox.clickedButton() in (btnAdd, btnUpdate):
@@ -4842,6 +4887,10 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                     self.edtCompulsoryPolisEndDate.setDate(descr.endDate)
                     self.edtCompulsoryPolisName.setText('')
                     self.edtCompulsoryPolisNote.setText('')
+                    # дата начала в существующей записи не была заполнена — дописываем её,
+                    # не создавая новую строку журнала изменений полиса
+                    if policyRow > -1 and currentBegDate.isNull() and newBegDate:
+                        self.modelPolicies.setValue(policyRow, 'begDate', toVariant(newBegDate))
                     self.syncPolicy(True)
                     row = self.modelPolicies.getCurrentCompulsoryPolicyRow(descr.policySerial, descr.policyNumber)
                     self.modelPolicies.setValue(row, 'checkDate', toVariant(QDateTime().currentDateTime()))
@@ -5354,7 +5403,7 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                 break
         return canRemove
 
-    def param_ferzl(self, show = u'ATTACH PERSON OMS_POLICY'):
+    def param_ferzl(self, show = u'ATTACH PERSON OMS_POLICY', enp=u''):
         param_dict = {}
         if self.edtDocSerialLeft.text() != u'' or self.edtDocSerialRight.text() != u'' or self.edtDocNumber.text() != u"":
             docTypeId = self.cmbDocType.value()
@@ -5395,7 +5444,8 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
             param_dict['pcyNum'] = forceString(self.edtCompulsoryPolisNumber.text())
             param_dict['pcyType'] = u'С'
 
-        enp = unicode(self.edtCompulsoryPolisNumber.text()).strip()
+        if not enp:
+            enp = unicode(self.edtCompulsoryPolisNumber.text()).strip()
         if len(enp) == 16 and enp.isdigit():
             param_dict['enp'] = enp
         param_dict['dt'] = forceString(date.today().strftime('%Y-%m-%d'))
@@ -5406,22 +5456,42 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         
     @pyqtSignature('')
     def on_btn_FERZL_clicked(self):
+        self._getInsuranceStatusFromFERZL()
+
+
+    def _getInsuranceStatusFromFERZL(self, enp=u'', isRetry=False):
+
+        def _retryWithSelectedPerson(getInsuranceStatusParamDict):
+            """
+            Используется в случае если пришла ошибка 409 "В ФЕРЗЛ было найдено > 1 персоны"
+            Вызывает findPersonsByPersCriteria с такими же параметрами и позволяет выбрать определённого пациента
+            Затем снова вызывает получение инф о страховке (getInsuranceStatus), но уже по выбранному ЕНП
+            """
+            selectedEnp = selectFerzlPerson(self, getInsuranceStatusParamDict, tableTitle=u'В ФЕРЗЛ было найдено > 1 персоны!\nПожалуйста выберите нужную строку:')
+            if selectedEnp:
+                return self._getInsuranceStatusFromFERZL(enp=selectedEnp, isRetry=True)
+            return None
+
         from Registry.Ferzl_service import Ferzl_service
         try:
             service = Ferzl_service()
-            param_dict = self.param_ferzl(u'ATTACH')
+            param_dict = self.param_ferzl(u'ATTACH', enp=enp)
             result_service = service.getInsuranceStatus(param_dict)
             if result_service.get('result') is False:
-                message = result_service.get('elements','')
-                if message:
-                    buttons = QtGui.QMessageBox.Ok
-                    QtGui.QMessageBox.warning(QtGui.qApp.mainWindow,
-                                              u'Информация',
-                                              message if message else '',
-                                              buttons)
-                return None
+                errorCode = result_service.get('error_code', '')
+                if errorCode and errorCode == '409.36.3' and not isRetry:
+                    return _retryWithSelectedPerson(param_dict)
+                else:
+                    message = result_service.get('elements', '')
+                    if message:
+                        buttons = QtGui.QMessageBox.Ok
+                        QtGui.QMessageBox.warning(QtGui.qApp.mainWindow,
+                                                  u'Информация',
+                                                  message if message else '',
+                                                  buttons)
+                    return None
             if result_service:
-                if result_service.get('result',None):
+                if result_service.get('result', None):
                     elements = result_service.get('elements', None)
                     if elements:
                         gender = elements.get('gender', None)
@@ -5431,6 +5501,7 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                         pcySer = elements.get('policySer', None)
                         pcyNum = elements.get('policyNumEnp', None)
                         polisDateB = elements.get('policyValidFrom', None)
+                        policy_pcyDateTo = elements.get('policyValidTo', None)
                         pcyType = elements.get('policyType', None)
                         if pcyNum or pcySer:
                             if pcyNum:
@@ -5438,10 +5509,14 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                                 self.cmbCompulsoryPolisType.setValue(1)
                             if pcySer:
                                 self.edtCompulsoryPolisSerial.setText(pcySer)
-                                
+                            else:
+                                self.edtCompulsoryPolisSerial.setText('')
                         if polisDateB:
                             polisDateB = QDate.fromString(polisDateB, "yyyy-MM-dd")
-                            self.edtCompulsoryPolisBegDate.setDate(forceDate(polisDateB))
+                            self.edtCompulsoryPolisBegDate.setDate(polisDateB)
+                        if policy_pcyDateTo:
+                            policy_pcyDateTo = QDate.fromString(policy_pcyDateTo, "yyyy-MM-dd")
+                            self.edtCompulsoryPolisEndDate.setDate(policy_pcyDateTo)
                         if pcyType:
                             pcyType_request = u"select id from rbPolicyKind where code = '/*CODE*/' "
                             if pcyType in [u'П', u'Ц']:
@@ -5479,10 +5554,10 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                                     pcyType_id = pcyType_query.record().value('id')
                                     if pcyType_id:
                                         self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
-# enp = polis.get('policyNumEnp', None) - передаётся в одно поле с номером описание "Номер полиса ОМС или ЕНП" как определять енп или номер полиса я хз,
-# возможно если тип полиса "Х - Состояние на учёте без полиса ОМС" то это будет ЕНП, на текщий момент не знаю куда это прописать.
-#                             elif pcyType == u'Х':
-#                                 enp = polis.get('policyNumEnp', None)
+                        # enp = polis.get('policyNumEnp', None) - передаётся в одно поле с номером описание "Номер полиса ОМС или ЕНП" как определять енп или номер полиса я хз,
+                        # возможно если тип полиса "Х - Состояние на учёте без полиса ОМС" то это будет ЕНП, на текщий момент не знаю куда это прописать.
+                        #                             elif pcyType == u'Х':
+                        #                                 enp = polis.get('policyNumEnp', None)
 
                         # Определение страховой организации
                         insurer_code = elements.get('smo', None)
@@ -5794,7 +5869,7 @@ def checkSNILSEntered(self):
 class CSocStatusTypeInDocTableCol(CRBInDocTableCol):
     def setEditorData(self, editor, value, record):
         socStatusClassId = forceRef(record.value('socStatusClass_id'))
-        filter = ('class_id = %d' % socStatusClassId) if socStatusClassId else 'class_id is NULL'
+        filter = ('class_id = %d' % socStatusClassId) if socStatusClassId else 'FALSE'
         editor.setFilter(filter)
         editor.setValue(forceInt(value))
 
@@ -7538,7 +7613,7 @@ class CClientConsentsInDocModel(CInDocTableModel):
         self.addCol(CRBInDocTableCol(u'Тип согласия', 'clientConsentType_id', 15, 'rbClientConsentType'))
         self.addCol(CDateInDocTableCol(u'Дата регистрации согласия', 'date', 15))
         self.addCol(CEnumInDocTableCol( u'Значение', 'value', 10, [u'Нет', u'Да']))
-        self.addCol(CDateInDocTableCol(u'Дата окончания согласия', 'endDate', 15))
+        self.addCol(CDateInDocTableCol(u'Дата окончания согласия', 'endDate', 15, canBeEmpty=True))
         self.addCol(CInDocTableCol(u'Примечания', 'note', 15))
         self._colClientRelation = CClientConsentsInDocModel.CClientRelationInDocCol()
         self.addCol(self._colClientRelation)

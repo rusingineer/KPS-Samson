@@ -338,6 +338,8 @@ class CExportPage1(CAbstractExportPage1, Ui_ExportR23NativePage1, CExportHelperM
         self.mapEventTypeToTFOMSAccIdent = {}
         self.mapOrgStructF033 = {}
         self.mapOrganisationF033 = {}
+        self.mapOrgStructOidSpmo = {}
+        self.mapOrgStructOmsCode = {}
 
         self.chkMakeInvoice.setEnabled(self.exportType in [self.exportTypeP29])
         if self.exportType in [self.exportTypeInvoice, self.exportTypeInvoiceNil]:
@@ -389,12 +391,22 @@ class CExportPage1(CAbstractExportPage1, Ui_ExportR23NativePage1, CExportHelperM
             record = query.record()
             self.pregnancyServices.add(forceString(record.value('infis')))
 
-        # для определения значения поля LPU_1
-        stmt = u"""SELECT id, getOrgStructureF033Identification(OrgStructure.id) AS uid FROM OrgStructure;"""
+        # карты подразделений за один проход по OrgStructure:
+        #   mapOrgStructF033     - для поля LPU_1  (getOrgStructureF033Identification от самого подразделения)
+        #   mapOrgStructOidSpmo  - для поля OID_FRMO (getOrgStructureF033OidIdentification от родителя подразделения)
+        #   mapOrgStructOmsCode  - для поля PODR    (getOMSCode от самого подразделения)
+        stmt = u"""SELECT os.id AS id,
+                          getOrgStructureF033Identification(os.id) AS uid,
+                          getOrgStructureF033OidIdentification(os.parent_id) AS oid,
+                          getOMSCode(os.id) AS omsCode
+                   FROM OrgStructure AS os;"""
         query = self.db.query(stmt)
         while query.next():
             record = query.record()
-            self.mapOrgStructF033[forceRef(record.value('id'))] = forceString(record.value('uid'))
+            orgStructureId = forceRef(record.value('id'))
+            self.mapOrgStructF033[orgStructureId] = forceString(record.value('uid'))
+            self.mapOrgStructOidSpmo[orgStructureId] = forceString(record.value('oid'))
+            self.mapOrgStructOmsCode[orgStructureId] = forceString(record.value('omsCode'))
 
         # для определения услуг тмк
         self.telemedServices = set()
@@ -699,7 +711,8 @@ class CExportPage1(CAbstractExportPage1, Ui_ExportR23NativePage1, CExportHelperM
             if not self.ignoreErrors:
                 self.aborted = True
                 return False
-
+        params['codeLpuPref'] = forceString(
+            self.db.translate('Organisation', 'id', QtGui.qApp.currentOrgId(), 'infisCode'))
         if accountId:
             self.accInfo['codeLpu'] = params['codeLpu']
             params.update(self.accInfo)
@@ -3096,7 +3109,7 @@ where t.typeFile = 'D'""")
                              'B04.058.005', 'B04.064.003', 'B04.065.001', 'B04.065.003', 'B04.065.005', 'B04.001.006',
                              'B04.008.005', 'B04.009.001', 'B04.010.001', 'B04.014.007', 'B04.015.005', 'B04.023.016',
                              'B04.026.004', 'B04.028.004', 'B04.029.006', 'B04.031.001', 'B04.031.003', 'B04.050.008',
-                             'B04.053.003', 'B04.058.002') and mt.regionalCode in ('21', '22', '31', '32'), 1, 0) as DNService,
+                             'B04.053.003', 'B04.058.002', 'B04.070.010') and mt.regionalCode in ('21', '22', '31', '32'), 1, 0) as DNService,
   IF(rbItemService.infis in ('B04.012.001', 'B04.012.001.010', 'B04.012.001.011', 'B04.012.001.012'), 1, 0) as diabetSchoolService,
   IF(rbItemService.name like '%%беременной%%' or rbItemService.name like '%%патронаж%%', 1, 0) as patronService,
   IF(rbItemService.infis in ('B01.047.015', 'B01.031.008'), 1, 0) as homeService,
@@ -3257,7 +3270,9 @@ IF(COALESCE(rbItemService.infis, rbEventService.infis) like 'G%%' and IF(Event.e
         AND AT1.deleted = 0)), NULL) as rehabilitation,
     org_addr.org_adr_gar AS ORG_ADR_GAR,
     org_addr.org_address AS ORG_ADDRESS,
-    PersonProfile.id AS medicalAidProfile_id 
+    PersonProfile.id AS medicalAidProfile_id,
+    Person.orgStructure_id AS personOrgStructureId,
+    OrgStructure.parent_id AS ParentPersonORG
 FROM Account_Item
   LEFT JOIN Account ON Account_Item.master_id = Account.id
   LEFT JOIN rbAccountType on rbAccountType.id = Account.type_id
@@ -3803,7 +3818,9 @@ ORDER BY Account_Item.event_id, Account_Item.id""" % self.db.joinAnd(cond)
                 dbfRecord['MKBXS'] = forceString(record.value('MKBXSP'))[:6]
                 dbfRecord['MKBX_PR'] = forceString(record.value('MKBX_PR_P20'))[:1]
 
-                if endDate >= QDate(2018, 9, 1) and VP in ['11', '12', '301', '302', '43', '51', '52', '511', '522']:
+                if params['codeLpuPref'] == '07606' and VP in ['51', '511']:
+                    vmp = '13'
+                elif endDate >= QDate(2018, 9, 1) and VP in ['11', '12', '301', '302', '43', '51', '52', '511', '522']:
                     vmp = '31'
                 elif endDate < QDate(2018, 9, 1) and VP in ['11', '12', '301', '302', '41', '42', '411', '422', '43', '51', '52', '511', '522']:
                     vmp = '31'
@@ -4189,7 +4206,9 @@ ORDER BY Account_Item.event_id, Account_Item.id""" % self.db.joinAnd(cond)
 
             dbfRecord['PROFIL'] = forceString(record.value('medicalAidProfileRegionalCode'))[:3]
 
-            if endDate >= QDate(2018, 9, 1) and VP in ['11', '12', '301', '302', '43', '51', '52', '511', '522']:
+            if params['codeLpuPref'] == '07606' and VP in ['51', '511']:
+                vmp = '13'
+            elif endDate >= QDate(2018, 9, 1) and VP in ['11', '12', '301', '302', '43', '51', '52', '511', '522']:
                 vmp = '31'
             elif endDate < QDate(2018, 9, 1) and VP in ['11', '12', '301', '302', '41', '42', '411', '422', '43', '51', '52', '511', '522']:
                 vmp = '31'
@@ -4712,9 +4731,11 @@ ORDER BY Account_Item.event_id, Account_Item.id""" % self.db.joinAnd(cond)
                     #'RSLT': forceString(record.value('diagnosticResultCode'))[:3],
                     #'ISHOD': forceString(record.value('eventResultCode'))[:3],
                     'ISTI': forceString(record.value('externalId'))[:20] or forceString(record.value('client_id'))[:20],
-                    'PODR': forceString(record.value('orgStructCode'))[:4],
-                    'PODR_NAME': forceString(self.db.translate('OrgStructure', 'infisCode',
-                                                               forceString(record.value('orgStructCode')), 'name')),
+                    'PODR': self.mapOrgStructOmsCode.get(forceRef(record.value('personOrgStructureId')), ''), #('NAPR_MO_OMSCODE')),
+                    'PODR_NAME': forceString(self.db.translate('OrgStructure', 'id',
+                                                               forceString(record.value('ParentPersonORG')), 'name')),
+                    'OID_FRMO': self.mapOrgStructOidSpmo.get(forceRef(record.value('ParentPersonORG')), ''),
+                    'KRIT_ACTION_ID': forceRef(record.value('kritActionid')),
                     'PROFIL': forceString(record.value('medicalAidProfileRegionalCode'))[:3],
                     'PROFIL_K': self._getHospitalBedProfileCode(record),
                     'MKBX': forceString(record.value('MKBXP'))[:6],
@@ -4735,6 +4756,11 @@ ORDER BY Account_Item.event_id, Account_Item.id""" % self.db.joinAnd(cond)
                 'services': []
             }
 
+        event_implants = self.getEventImplants(eventId)
+
+        if event_implants:
+            self.eventsDict[eventId]['event_data']['implants'] = event_implants
+
         # Добавляем услугу
         service_data = {
             'UID': forceRef(record.value('UID')),
@@ -4745,16 +4771,16 @@ ORDER BY Account_Item.event_id, Account_Item.id""" % self.db.joinAnd(cond)
         self.eventsDict[eventId]['services'].append(service_data)
         self.eventsDict[eventId]['event_data']['SUMM'] += service_data['SUMM']
 
-        implants = self.getEventImplants(eventId)
-
-        if implants:
-            for implant in implants:
-                implant_data = {
-                    'DATE_MED': implant['DATE_MED'],
-                    'CODE_MEDDEV': self._getCodeMedDevByValue(implant['medkind_value']),
-                    'NUMBER_SER': implant['marknumber_value'],
-                }
-                self.eventsDict[eventId]['event_data'].setdefault('implants', []).append(implant_data)
+        # implants = self.getEventImplants(eventId)
+        #
+        # if implants:
+        #     for implant in implants:
+        #         implant_data = {
+        #             'DATE_MED': implant['DATE_MED'],
+        #             'CODE_MEDDEV': self._getCodeMedDevByValue(implant['medkind_value']),
+        #             'NUMBER_SER': implant['marknumber_value'],
+        #         }
+        #         self.eventsDict[eventId]['event_data'].setdefault('implants', []).append(implant_data)
 
     def _getEnp(self, record):
         """Получить ЕНП"""
@@ -4776,16 +4802,17 @@ ORDER BY Account_Item.event_id, Account_Item.id""" % self.db.joinAnd(cond)
             u"""SELECT 
                 a.id,
                 a.endDate AS DATE_MED,
-                medkind.value AS medkind_value,
+                medkind.regionalCode AS medkind_value,
                 marknumber.value AS marknumber_value
             FROM Action a
             INNER JOIN ActionType at ON a.actionType_id = at.id
             LEFT JOIN (
-                SELECT ap.action_id, aps.value
+                SELECT ap.action_id, rn.regionalCode
                 FROM ActionProperty ap
                 INNER JOIN ActionPropertyType apt ON ap.type_id = apt.id 
                     AND apt.shortName = 'medkind' AND apt.deleted = 0
-                INNER JOIN ActionProperty_String aps ON ap.id = aps.id
+                INNER JOIN ActionProperty_rbNomenclature aps ON ap.id = aps.id
+                INNER JOIN rbNomenclature rn ON rn.id = aps.value
                 WHERE ap.deleted = 0
             ) medkind ON medkind.action_id = a.id
             LEFT JOIN (
@@ -5033,6 +5060,7 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         self.setCodec(QTextCodec.codecForName('UTF-8'))
         self.recordCount = 0
         self.codeMo = None
+        self._exportPage = parent
 
     def _getKSGCodeAndGroupFromServices(self, services):
         """Получить код КСГ и группу из услуг"""
@@ -5069,7 +5097,7 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         if record:
             dzp = forceString(record.value('DZP'))
             if dzp:
-                return dzp
+                return dzp.replace(',', '.')
 
         return '1'
 
@@ -5082,8 +5110,9 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         is_rehabilitation = (ksg_group == '212')
 
         if is_stationary:
+            #return '1'
             if koef_z_val >= 2.0:
-                return '1.3' if is_obstetrics_gynecology else '1.2'
+                return '1.3' #if is_obstetrics_gynecology else '1.2'
             else:
                 if is_rehabilitation:
                     return '1'
@@ -5097,7 +5126,10 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
                 if is_rehabilitation:
                     return '1'
                 else:
-                    return '0.7'
+                    if koef_z_val >= 2.0:
+                        return '1.3'
+                    else:
+                        return '0.7'
 
     def _getKZByCodeForKSG(self, ksg_code):
         """Получить KZ для КСГ из справочника rbKSGGroup"""
@@ -5159,10 +5191,13 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
 
     def _getProfilForKSG(self, ksg_code):
         """Получить код профиля из rbKSGGroup по коду КСГ"""
+        #временно
+        #return ''
         if not ksg_code:
             return ''
 
         db = QtGui.qApp.db
+        #profil_code - федеральный справочник ProfileCode
         query = db.query(u"""
             SELECT profil_code
             FROM rbKSGGroup 
@@ -5174,48 +5209,64 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
             return forceString(record.value('profil_code'))
         return ''
 
-    def _getCritValue(self, ksg_code, service_code, birth_date, event_date):
+    def _getCritValue(self, ksg_code,  birth_date, event_date, krit_action_id=None): #service_code,
         """
-        Получение значения CRIT из справочника soc_spr69 с учетом возраста
+        Получение значения CRIT из action с flatCode='KRIT'
         """
-        if not ksg_code or not service_code:
+        # if not ksg_code: #or not service_code:
+        #     return ''
+        #
+        # ksg_full = 'G26' + ksg_code
+        #
+        # db = QtGui.qApp.db
+        #
+        # query = db.query(
+        #     "SELECT age, KRIT FROM soc_spr69 WHERE ksgkusl LIKE '%s'"# AND kusl LIKE '%s'"
+        #     % (ksg_full)#, service_code)
+        # )
+        #
+        # results = []
+        # while query.next():
+        #     record = query.record()
+        #     age_value = record.value('age')
+        #     krit_value = forceString(record.value('KRIT'))
+        #     results.append({'age': age_value, 'krit': krit_value})
+        #
+        # if not results:
+        #     return ''
+        #
+        # if len(results) == 1:
+        #     return results[0]['krit']
+        #
+        # patient_age = self._calculateAgeAtDate(birth_date, event_date)
+        #
+        # # age = 5 - младше 18 лет, age = 6 - 18 лет и старше
+        # if patient_age < 18:
+        #     for result in results:
+        #         if result['age'] == 5:
+        #             return result['krit']
+        # else:
+        #     for result in results:
+        #         if result['age'] == 6:
+        #             return result['krit']
+        #
+        # return results[0]['krit']
+        if not krit_action_id:
             return ''
-
-        ksg_full = 'G26' + ksg_code
 
         db = QtGui.qApp.db
+        try:
+            action = CAction(record=db.getRecord('Action', '*', krit_action_id))
+            for prop in action.getProperties():
+                value = prop.getValue()
+                if value:
+                    code = self._exportPage.getKRITCode(forceRef(value))#self.getKRITCode(forceRef(value))
+                    if code:
+                        return code[:20]
+        except Exception:
+            QtGui.qApp.logCurrentException()
 
-        query = db.query(
-            "SELECT age, KRIT FROM soc_spr69 WHERE ksgkusl LIKE '%s' AND kusl LIKE '%s'"
-            % (ksg_full, service_code)
-        )
-
-        results = []
-        while query.next():
-            record = query.record()
-            age_value = record.value('age')
-            krit_value = forceString(record.value('KRIT'))
-            results.append({'age': age_value, 'krit': krit_value})
-
-        if not results:
-            return ''
-
-        if len(results) == 1:
-            return results[0]['krit']
-
-        patient_age = self._calculateAgeAtDate(birth_date, event_date)
-
-        # age = 5 - младше 18 лет, age = 6 - 18 лет и старше
-        if patient_age < 18:
-            for result in results:
-                if result['age'] == 5:
-                    return result['krit']
-        else:
-            for result in results:
-                if result['age'] == 6:
-                    return result['krit']
-
-        return results[0]['krit']
+        return ''
 
     def _getPriorityKSGCode(self, services, current_ksg_code, ds1=None, ds2=None):
         """
@@ -5469,6 +5520,8 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         self.writeTextElement('TAL_NUM', talon_num)
         self.writeTextElement('NPR_MO', self.codeMo)
 
+        self.writeTextElement('POVOD', '1')
+
     def _writeZSlElement(self, eventData, services):
         """Запись блока Z_SL"""
         vp = forceString(eventData.get('VP', ''))
@@ -5500,6 +5553,8 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
                 days = begDate.daysTo(endDate)
             else:
                 days = (endDate.toPyDate() - begDate.toPyDate()).days
+            if is_day_hospital:
+                days += 1
             self.writeTextElement('KD_Z', str(days))
         else:
             self.writeTextElement('KD_Z', '0')
@@ -5507,29 +5562,32 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         self.writeTextElement('RSLT', forceString(eventData.get('RSLT', '101')))
         self.writeTextElement('ISHOD', forceString(eventData.get('ISHOD', '102')))
         self.writeTextElement('IS_PRERV', '0')
-        if is_stationary or is_day_hospital:
-            if is_stationary:
-                koef_priv = '0.272'
-            else:
-                koef_priv = '0.323'
-            self.writeTextElement('KOEF_PRIV', koef_priv)
 
-            # Получаем исходный код КСГ из услуг (для KOEF_SPEC)
-            ksg_code_original = ''
+        ksg_code_original = ''
+        if is_stationary or is_day_hospital:
             for service in services:
                 kusl = forceString(service.get('KUSL', ''))
                 if kusl.startswith('G'):
                     ksg_code_original = kusl[3:]
                     break
 
+            if is_stationary:
+                koef_priv = '0.272'
+            else:
+                koef_priv = '0.323'
+            self.writeTextElement('KOEF_PRIV', koef_priv)
+
+
+
             profil = '000'
+            koef_spec = '1'
             if ksg_code_original:
                 ksg_profil = self._getProfilForKSG(ksg_code_original)
                 if ksg_profil:
                     profil = ksg_profil
 
-            koef_spec = self._getKOEF_SPEC(self._getKZByCodeForKSG(ksg_code_original), is_stationary,
-                                           self._getKSGGroup(ksg_code_original), profil)
+                koef_spec = self._getKOEF_SPEC(self._getKZByCodeForKSG(ksg_code_original), is_stationary,
+                                               self._getKSGGroup(ksg_code_original), profil)
             self.writeTextElement('KOEF_SPEC', koef_spec)
 
             # Сохраняем KOEF_SPEC в eventData для использования в _writeSlElement
@@ -5550,18 +5608,21 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
 
         # Рассчитываем SUMV с учетом возможного изменения КСГ
         if is_stationary or is_day_hospital:
-            # Определяем, какой код КСГ использовать для расчета
-            if final_ksg_code and final_ksg_code != ksg_code_original:
-                ksg_code_for_sumv = final_ksg_code
-            else:
-                ksg_code_for_sumv = ksg_code_original
+            if final_ksg_code and ksg_code_original:
+                # Определяем, какой код КСГ использовать для расчета
+                if final_ksg_code != ksg_code_original:
+                    ksg_code_for_sumv = final_ksg_code
+                else:
+                    ksg_code_for_sumv = ksg_code_original
 
-            # Получаем KOEF_Z для выбранного кода
-            koef_z = float(self._getKZByCodeForKSG(ksg_code_for_sumv))
+                # Получаем KOEF_Z для выбранного кода
+                koef_z = float(self._getKZByCodeForKSG(ksg_code_for_sumv))
+                koef_spec = float(eventData.get('KOEF_SPEC', '1'))
+                dzp = self._getDZPByGroupForKSG(ksg_code_for_sumv, self._getKSGGroup(ksg_code_for_sumv))
 
-            # Рассчитываем сумму
-            sumv = float(sred_nfz) * float(koef_priv) * koef_z * float(koef_spec)
-            self.writeTextElement('SUMV', '{:.2f}'.format(sumv))
+                # Рассчитываем сумму
+                sumv = float(sred_nfz) * float(koef_priv) * koef_z * ((1 - float(dzp)) + float(dzp) * koef_spec)
+                self.writeTextElement('SUMV', '{:.2f}'.format(sumv))
         else:
             self.writeTextElement('SUMV', forceString(eventData.get('SUMM', '0.00')))
 
@@ -5574,7 +5635,7 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         self.writeTextElement('SL_ID', forceString(eventData.get('SN', '0')))
         self.writeTextElement('PODR', forceString(eventData.get('PODR', '0000')))
         self.writeTextElement('PODR_NAME', forceString(eventData.get('PODR_NAME', '')))
-        self.writeTextElement('OID_FRMO', '')
+        self.writeTextElement('OID_FRMO', forceString(eventData.get('OID_FRMO', '')))
 
         profil = forceString(eventData.get('PROFIL', '000'))
 
@@ -5598,7 +5659,7 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
         self.writeTextElement('NHISTORY', forceString(eventData.get('ISTI', '')))
 
         mkb = forceString(eventData.get('MKBX', ''))
-        self.writeTextElement('DS_GR', mkb[:3] if len(mkb) >= 3 else mkb)
+        self.writeTextElement('DS_GR', mkb)
         self.writeTextElement('DS1', mkb)
 
         final_ksg_code = ''
@@ -5628,13 +5689,15 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
                 crit_value = ''
                 birth_date = eventData.get('DATR')
                 event_date = eventData.get('DATO')
+                crit_action_id = eventData.get('KRIT_ACTION_ID')
 
-                for service in services:
-                    service_code = forceString(service.get('KUSL', ''))
-                    if not service_code.startswith('G'):
-                        crit_value = self._getCritValue(final_ksg_code, service_code, birth_date, event_date)
-                        if crit_value:
-                            break
+                # for service in services:
+                #     service_code = forceString(service.get('KUSL', ''))
+                #     if not service_code.startswith('G'):
+                #         crit_value = self._getCritValue(final_ksg_code, service_code, birth_date, event_date)
+                #         if crit_value:
+                #             break
+                crit_value = self._getCritValue(final_ksg_code, birth_date, event_date, crit_action_id)
                 self.writeTextElement('CRIT', crit_value)
                 self.writeTextElement('SL_K', '0')
                 self.writeTextElement('IT_SL', '0')
@@ -5676,7 +5739,8 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
             koef_z = float(self._getKZByCodeForKSG(final_ksg_code))
             koef_spec = float(eventData.get('KOEF_SPEC', '1'))
 
-            tarif = float(sred_nfz) * float(koef_priv) * koef_z * koef_spec
+            #tarif = float(sred_nfz) * float(koef_priv) * koef_z * koef_spec
+            tarif = float(sred_nfz) * float(koef_priv) * koef_z * ((1 - float(dzp)) + float(dzp) * koef_spec)
             self.writeTextElement('TARIF', '{:.2f}'.format(tarif))
         else:
             # КСГ не изменилась - пишем исходную сумму
@@ -5718,18 +5782,16 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
             else:
                 self.writeTextElement('VID_VME', kusl)
 
-            self.writeEndElement()
-            serv_num += 1
-
-        implants = eventData.get('implants', [])
-
-        if implants:
+            implants = eventData.get('implants', [])
             for implant in implants:
                 self.writeStartElement('MED_DEV')
                 self.writeTextElement('DATE_MED', self._formatDate(implant.get('DATE_MED')))
-                self.writeTextElement('CODE_MEDDEV', implant.get('CODE_MEDDEV'))
-                self.writeTextElement('NUMBER_SER', implant.get('NUMBER_SER'))
+                self.writeTextElement('CODE_MEDDEV', implant.get('medkind_value'))
+                self.writeTextElement('NUMBER_SER', implant.get('marknumber_value'))
                 self.writeEndElement()
+
+            self.writeEndElement()
+            serv_num += 1
 
         return final_ksg_code
 
@@ -5742,7 +5804,7 @@ class CGisOmsXmlStreamWriter(CAbstractExportXmlStreamWriter):
             '801': '4', '802': '4',
         }
         #return '2'
-        return mapping.get(vp, '2')
+        return mapping.get(vp, '1')
 
     def _mapVpToVidPom(self, vp):
         """Преобразование кода условия в VIDPOM"""

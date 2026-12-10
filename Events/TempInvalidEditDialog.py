@@ -4846,7 +4846,7 @@ class CTempInvalidDocumentCareModel(CInDocTableModel):
         self.addCol(CDateInDocTableCol( u'Окончание','endDate',              10, canBeEmpty=True))
         self.addCol(CRBInDocTableCol(   u'Режим',    'tempInvalidRegime_id', 10, 'rbTempInvalidRegime', filter=u'type = 0'))
         self.addCol(CICDExInDocTableCol(u'Диагноз',  'MKB',                  10))
-        self.addCol(CRBInDocTableCol(   u'Причина',  'tempInvalidReason_id', 10, 'rbTempInvalidReason', filter=u'''code IN ('03', '09', '12', '13', '14', '15')'''))
+        self.addCol(CRBInDocTableCol(   u'Причина',  'tempInvalidReason_id', 10, 'rbTempInvalidReason', filter=u'''code IN ('03', '09', '12', '13', '14', '15') and type = 0'''))
         self.clientCache = clientCache
         self.clientId = None
         self.eventEditor = None

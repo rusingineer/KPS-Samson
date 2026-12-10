@@ -11,26 +11,25 @@
 ## условиям GNU GPL версии 3 или любой более поздней версии.
 ##
 #############################################################################
-
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QDate, QEvent, QVariant, pyqtSignature, SIGNAL
-from library.TableModel import CCol, CTableModel
+from PyQt4.QtCore import Qt
+
+from library.InDocTable import CInDocTableModel, CIntInDocTableCol, CTextInDocTableCol, CBoolInDocTableCol
 from library.DialogBase import CDialogBase
-from library.TableModel import CBoolCol, CTextCol
-from library.Utils import forceInt, forceRef
+from library.Utils import forceBool, forceRef, forceInt
 from Events.Action import CActionTypeCache
 from Ui_AddRelatedAction import Ui_AddRelatedAction
 
 
 class CAddRelatedAction(CDialogBase, Ui_AddRelatedAction):
   
-    def __init__(self, parent, idList):
+    def __init__(self, parent, masterId=None):
         CDialogBase.__init__(self, parent)
         self.setupUi(self)
         self.selectedActionTypeIdList = []
         self.addModels('ActionTypes', CActionsModel(self))
         self.setModels(self.tblActionTypes, self.modelActionTypes, self.selectionModelActionTypes)
-        self.tblActionTypes.setIdList(idList)
+        self.modelActionTypes.loadData(masterId)
 
     
     def isSelected(self, actionTypeId):
@@ -55,54 +54,73 @@ class CAddRelatedAction(CDialogBase, Ui_AddRelatedAction):
         for actionTypeId in self.selectedActionTypeIdList:
             result.append(actionTypeId)
         return result
-
-class CActionsModel(CTableModel):
+    
+    def getAmountDict(self):
+        amountDict = {}
+        items = self.modelActionTypes.items()
+        for item in items:
+            actionTypeId = forceRef(item.value('id'))
+            if actionTypeId in self.selectedActionTypeIdList:
+                amountDict[actionTypeId] = forceInt(item.value('amount'))
+        return amountDict
+        
+        
+class CActionsModel(CInDocTableModel):
     def __init__(self, parent):
-        cols = [CEnableCol(u'Включить', ['id'],   20,  parent),
-                CTextCol(u'Код', ['code'], 20),
-                CTextCol(u'Наименование', ['name'], 20)]
-        self.initModel(parent, cols)
+        CInDocTableModel.__init__(self, 'ActionType', 'id', 'master_id', parent)
+        self.tbl = parent
+        self.addCol(CBoolInDocTableCol(u'Включить', 'include', 10))
+        self.addCol(CTextInDocTableCol(u'Код', 'code', 10)).setReadOnly()
+        self.addCol(CTextInDocTableCol(u'Наименование', 'name', 10)).setReadOnly()
+        self.addCol(CIntInDocTableCol(u'Количество', 'amount', 10, low=1, high=10))
+        self.addHiddenCol('id')
+
+    
+    def getAmountDict(self):
+            return self.cols()[3].getAmountDict()
 
 
-    def initModel(self, parent, cols):
-        self.parentWidget = parent
-        CTableModel.__init__(self, parent, cols, 'ActionType')
+    def loadData(self, masterId):
+        self._items = []
+        
+        if not masterId:
+            self.reset()
+            return
+        
+        parentActionType = CActionTypeCache.getById(masterId)
+        reqActionTypes = parentActionType.getRelatedActionTypes()
+        
+        db = QtGui.qApp.db
+        tableActionType_Relations = db.table('ActionType_Relations')
+        tableActionType = db.table('ActionType')
+        table = tableActionType_Relations.leftJoin(tableActionType, tableActionType['id'].eq(tableActionType_Relations['related_id']))
+        cols = [
+            tableActionType['name'],
+            tableActionType['code'],
+            tableActionType_Relations['amount'],
+            'FALSE as include',
+            tableActionType['id']
+        ]
 
-
-    def flags(self, index):
-        result = CTableModel.flags(self, index)
-        if index.column() == 0:
-            result |= Qt.ItemIsUserCheckable
-        return result
-
-
-    def data(self, index, role=Qt.DisplayRole):
-        if not index.isValid():
-            return QVariant()
-        return CTableModel.data(self, index, role)
-
-
+        cond = [
+            tableActionType['deleted'].eq(0),
+            tableActionType_Relations['master_id'].eq(masterId),
+            tableActionType_Relations['related_id'].isNotNull(),
+        ]
+        
+        order = 'ActionType_Relations.idx'
+        self._items = db.getRecordList(table, cols, cond, order)
+        self.reset()
+    
+    
     def setData(self, index, value, role=Qt.EditRole):
+        result = CInDocTableModel.setData(self, index, value, role)
         if role == Qt.CheckStateRole:
+            column = index.column()
             row = index.row()
-            id = self._idList[row]
-            if not id:
-                return False
-            self.parentWidget.setSelected(self._idList[row], forceInt(value) == Qt.Checked)
-            self.emitDataChanged()
-            return True
-        return False
-
-
-class CEnableCol(CBoolCol):
-    def __init__(self, title, fields, defaultWidth, selector):
-        CBoolCol.__init__(self, title, fields, defaultWidth)
-        self.selector = selector
-
-    def checked(self, values):
-        actionTypeId = forceRef(values[0])
-        if self.selector.isSelected(actionTypeId):
-            return CBoolCol.valChecked
-        else:
-            return CBoolCol.valUnchecked   
+            if column == 0:
+                items = self.items()
+                record = items[row]
+                self.tbl.setSelected(forceRef(record.value('id')), forceBool(value))
+        return result
         

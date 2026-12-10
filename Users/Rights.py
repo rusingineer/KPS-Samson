@@ -196,6 +196,8 @@ urAccessPriceCalculate = 'accPriceCalculate'  # имеет доступ к кн�
 urAccessCashBook       = 'accCashBook'        # имеет доступ к журналу кассовых операций
 urAccessCashBookOnlyJournal = 'accCashJournal' # имеет доступ только к журналу кассовых операций
 
+urAccessFPUMP          = 'accFPUMP'           # имеет доступ к ФПУМП
+
 # Справочники
 urAccessRefBooks          =       'ref'                # имеет доступ к справочнику
 

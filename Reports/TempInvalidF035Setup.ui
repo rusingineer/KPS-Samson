@@ -10,7 +10,7 @@
     <x>0</x>
     <y>0</y>
     <width>412</width>
-    <height>496</height>
+    <height>526</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -20,10 +20,45 @@
    <bool>true</bool>
   </property>
   <layout class="QGridLayout" name="gridLayout">
-   <item row="0" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkFilterExpertExpertiseTypeMC">
+   <item row="15" column="2" colspan="2">
+    <widget class="QCheckBox" name="chkClientId">
      <property name="text">
-      <string>Тип экспертизы</string>
+      <string>Номер амбулаторной карты</string>
+     </property>
+    </widget>
+   </item>
+   <item row="14" column="2" colspan="2">
+    <widget class="QCheckBox" name="chkNumberPolicy">
+     <property name="text">
+      <string>Номер полиса</string>
+     </property>
+    </widget>
+   </item>
+   <item row="11" column="2" colspan="2">
+    <widget class="CRBComboBox" name="cmbFilterExpertExpertiseArgumentMC">
+     <property name="enabled">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="13" column="2" colspan="2">
+    <widget class="QCheckBox" name="chkRegAddress">
+     <property name="text">
+      <string>Адрес пациента</string>
+     </property>
+    </widget>
+   </item>
+   <item row="10" column="2" colspan="2">
+    <widget class="CRBComboBox" name="cmbFilterExpertExpertiseObjectMC">
+     <property name="enabled">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="3" column="2" colspan="2">
+    <widget class="CPersonComboBoxEx" name="cmbFilterExpertSetPersonMC">
+     <property name="enabled">
+      <bool>false</bool>
      </property>
     </widget>
    </item>
@@ -31,6 +66,20 @@
     <widget class="QCheckBox" name="chkFilterExecDateMC">
      <property name="text">
       <string>Период Экпертизы</string>
+     </property>
+    </widget>
+   </item>
+   <item row="0" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkFilterExpertExpertiseTypeMC">
+     <property name="text">
+      <string>Тип экспертизы</string>
+     </property>
+    </widget>
+   </item>
+   <item row="7" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkFilterExpertClosedMC">
+     <property name="text">
+      <string>Состояние</string>
      </property>
     </widget>
    </item>
@@ -77,13 +126,6 @@
      </item>
     </layout>
    </item>
-   <item row="3" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkFilterExpertSetPersonMC">
-     <property name="text">
-      <string>Назначивший</string>
-     </property>
-    </widget>
-   </item>
    <item row="4" column="0" colspan="2">
     <widget class="QCheckBox" name="chkFilterExpertOrgStructMC">
      <property name="text">
@@ -98,24 +140,10 @@
      </property>
     </widget>
    </item>
-   <item row="7" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkFilterExpertClosedMC">
+   <item row="3" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkFilterExpertSetPersonMC">
      <property name="text">
-      <string>Состояние</string>
-     </property>
-    </widget>
-   </item>
-   <item row="8" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkFilterExpertExpertiseCharacterMC">
-     <property name="text">
-      <string>Характеристика экспертизы</string>
-     </property>
-    </widget>
-   </item>
-   <item row="9" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkFilterExpertExpertiseKindMC">
-     <property name="text">
-      <string>Вид экспертизы</string>
+      <string>Назначивший</string>
      </property>
     </widget>
    </item>
@@ -126,27 +154,17 @@
      </property>
     </widget>
    </item>
-   <item row="11" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkFilterExpertExpertiseArgumentMC">
+   <item row="9" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkFilterExpertExpertiseKindMC">
      <property name="text">
-      <string>Обоснование</string>
+      <string>Вид экспертизы</string>
      </property>
     </widget>
    </item>
-   <item row="12" column="0" colspan="2">
-    <widget class="QLabel" name="lblCntUser">
+   <item row="8" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkFilterExpertExpertiseCharacterMC">
      <property name="text">
-      <string>Номер строки с</string>
-     </property>
-    </widget>
-   </item>
-   <item row="12" column="2">
-    <widget class="QSpinBox" name="edtCntUser">
-     <property name="minimum">
-      <number>1</number>
-     </property>
-     <property name="maximum">
-      <number>999999999</number>
+      <string>Характеристика экспертизы</string>
      </property>
     </widget>
    </item>
@@ -163,7 +181,14 @@
      </property>
     </spacer>
    </item>
-   <item row="16" column="1">
+   <item row="12" column="0" colspan="2">
+    <widget class="QLabel" name="lblCntUser">
+     <property name="text">
+      <string>Номер строки с</string>
+     </property>
+    </widget>
+   </item>
+   <item row="17" column="1">
     <spacer name="verticalSpacer">
      <property name="orientation">
       <enum>Qt::Vertical</enum>
@@ -176,22 +201,25 @@
      </property>
     </spacer>
    </item>
-   <item row="0" column="2" colspan="2">
-    <widget class="CRBMultivalueComboBox" name="cmbFilterExpertExpertiseTypeMC">
-     <property name="enabled">
-      <bool>false</bool>
+   <item row="11" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkFilterExpertExpertiseArgumentMC">
+     <property name="text">
+      <string>Обоснование</string>
+     </property>
+    </widget>
+   </item>
+   <item row="12" column="2">
+    <widget class="QSpinBox" name="edtCntUser">
+     <property name="minimum">
+      <number>1</number>
+     </property>
+     <property name="maximum">
+      <number>999999999</number>
      </property>
     </widget>
    </item>
    <item row="2" column="2" colspan="2">
     <widget class="CPersonComboBoxEx" name="cmbExpertIdMC">
-     <property name="enabled">
-      <bool>false</bool>
-     </property>
-    </widget>
-   </item>
-   <item row="3" column="2" colspan="2">
-    <widget class="CPersonComboBoxEx" name="cmbFilterExpertSetPersonMC">
      <property name="enabled">
       <bool>false</bool>
      </property>
@@ -204,8 +232,22 @@
      </property>
     </widget>
    </item>
+   <item row="0" column="2" colspan="2">
+    <widget class="CRBMultivalueComboBox" name="cmbFilterExpertExpertiseTypeMC">
+     <property name="enabled">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
    <item row="5" column="2" colspan="2">
     <widget class="CRBComboBox" name="cmbFilterExpertSpecialityMC">
+     <property name="enabled">
+      <bool>false</bool>
+     </property>
+    </widget>
+   </item>
+   <item row="7" column="2" colspan="2">
+    <widget class="CActionStatusComboBox" name="cmbFilterExpertClosedMC">
      <property name="enabled">
       <bool>false</bool>
      </property>
@@ -284,13 +326,6 @@
      </item>
     </layout>
    </item>
-   <item row="7" column="2" colspan="2">
-    <widget class="CActionStatusComboBox" name="cmbFilterExpertClosedMC">
-     <property name="enabled">
-      <bool>false</bool>
-     </property>
-    </widget>
-   </item>
    <item row="8" column="2" colspan="2">
     <widget class="CRBComboBox" name="cmbFilterExpertExpertiseCharacterMC">
      <property name="enabled">
@@ -305,48 +340,10 @@
      </property>
     </widget>
    </item>
-   <item row="10" column="2" colspan="2">
-    <widget class="CRBComboBox" name="cmbFilterExpertExpertiseObjectMC">
-     <property name="enabled">
-      <bool>false</bool>
-     </property>
-    </widget>
-   </item>
-   <item row="11" column="2" colspan="2">
-    <widget class="CRBComboBox" name="cmbFilterExpertExpertiseArgumentMC">
-     <property name="enabled">
-      <bool>false</bool>
-     </property>
-    </widget>
-   </item>
-   <item row="13" column="2" colspan="2">
-    <widget class="QCheckBox" name="chkRegAddress">
+   <item row="2" column="0" colspan="2">
+    <widget class="QCheckBox" name="chkExpertIdMC">
      <property name="text">
-      <string>Адрес пациента</string>
-     </property>
-    </widget>
-   </item>
-   <item row="14" column="2" colspan="2">
-    <widget class="QCheckBox" name="chkNumberPolicy">
-     <property name="text">
-      <string>Номер полиса</string>
-     </property>
-    </widget>
-   </item>
-   <item row="15" column="2" colspan="2">
-    <widget class="QCheckBox" name="chkClientId">
-     <property name="text">
-      <string>Номер амбулаторной карты</string>
-     </property>
-    </widget>
-   </item>
-   <item row="17" column="0" colspan="4">
-    <widget class="QDialogButtonBox" name="buttonBox">
-     <property name="orientation">
-      <enum>Qt::Horizontal</enum>
-     </property>
-     <property name="standardButtons">
-      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+      <string>Эксперт</string>
      </property>
     </widget>
    </item>
@@ -357,10 +354,20 @@
      </property>
     </widget>
    </item>
-   <item row="2" column="0" colspan="2">
-    <widget class="QCheckBox" name="chkExpertIdMC">
+   <item row="18" column="0" colspan="4">
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation">
+      <enum>Qt::Horizontal</enum>
+     </property>
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Cancel|QDialogButtonBox::Ok</set>
+     </property>
+    </widget>
+   </item>
+   <item row="16" column="2">
+    <widget class="QCheckBox" name="chkNumberVk">
      <property name="text">
-      <string>Эксперт</string>
+      <string>Номер протокола ВК</string>
      </property>
     </widget>
    </item>

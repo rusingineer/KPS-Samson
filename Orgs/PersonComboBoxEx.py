@@ -217,6 +217,7 @@ class CPersonComboBoxEx(CPersonComboBox):
     def setSpecialityIndependents(self):
         if not self._popup:
             self._popup = CPersonComboBoxExPopup(self)
+            self._popup.setOnlyDoctors(self.isOnlyDoctors)
             self.connect(self._popup, SIGNAL('personIdSelected(int)'), self.setValue)
         self._popup.setSpecialityIndependents()
 
@@ -224,6 +225,7 @@ class CPersonComboBoxEx(CPersonComboBox):
     def setChkSpecialityDefaultStatus(self, value):
         if not self._popup:
             self._popup = CPersonComboBoxExPopup(self)
+            self._popup.setOnlyDoctors(self.isOnlyDoctors)
             self.connect(self._popup, SIGNAL('personIdSelected(int)'), self.setValue)
         self._popup.setChkSpecialityDefaultStatus(value)
     
@@ -231,6 +233,7 @@ class CPersonComboBoxEx(CPersonComboBox):
     def filterInSearch(self, orgStructureIdList, specialityIdList):
         if not self._popup:
             self._popup = CPersonComboBoxExPopup(self)
+            self._popup.setOnlyDoctors(self.isOnlyDoctors)
             self.connect(self._popup, SIGNAL('personIdSelected(int)'), self.setValue)
         if specialityIdList:
             tableSpeciality = QtGui.qApp.db.table('rbSpeciality')

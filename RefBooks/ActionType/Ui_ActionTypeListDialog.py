@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'D:\Samson\UP_s11\client_stock\RefBooks\ActionType\ActionTypeListDialog.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_pre_release\RefBooks\ActionType\ActionTypeListDialog.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Thu Oct 22 17:15:41 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -28,8 +29,8 @@ class Ui_ActionTypeListDialog(object):
         ActionTypeListDialog.resize(702, 427)
         ActionTypeListDialog.setSizeGripEnabled(True)
         self.verticalLayout_3 = QtGui.QVBoxLayout(ActionTypeListDialog)
-        self.verticalLayout_3.setMargin(4)
         self.verticalLayout_3.setSpacing(4)
+        self.verticalLayout_3.setMargin(4)
         self.verticalLayout_3.setObjectName(_fromUtf8("verticalLayout_3"))
         self.splitter = QtGui.QSplitter(ActionTypeListDialog)
         sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Expanding)
@@ -49,7 +50,7 @@ class Ui_ActionTypeListDialog(object):
         self.lblService = QtGui.QLabel(self.pnlTree)
         self.lblService.setObjectName(_fromUtf8("lblService"))
         self.gridLayout.addWidget(self.lblService, 1, 0, 1, 1)
-        self.cmbService = CRBComboBox(self.pnlTree)
+        self.cmbService = CRBServiceComboBox(self.pnlTree)
         self.cmbService.setObjectName(_fromUtf8("cmbService"))
         self.gridLayout.addWidget(self.cmbService, 1, 1, 1, 2)
         self.treeItems = CTreeView(self.pnlTree)
@@ -111,8 +112,8 @@ class Ui_ActionTypeListDialog(object):
         self.pnlList = QtGui.QWidget(self.splitter)
         self.pnlList.setObjectName(_fromUtf8("pnlList"))
         self.gridLayout_2 = QtGui.QGridLayout(self.pnlList)
-        self.gridLayout_2.setContentsMargins(2, 1, 1, 1)
         self.gridLayout_2.setSpacing(1)
+        self.gridLayout_2.setContentsMargins(2, 1, 1, 1)
         self.gridLayout_2.setObjectName(_fromUtf8("gridLayout_2"))
         self.lblCountRows = QtGui.QLabel(self.pnlList)
         self.lblCountRows.setText(_fromUtf8(""))
@@ -228,7 +229,8 @@ class Ui_ActionTypeListDialog(object):
         self.statusBar.setToolTip(_translate("ActionTypeListDialog", "A status bar", None))
         self.statusBar.setWhatsThis(_translate("ActionTypeListDialog", "A status bar.", None))
 
-from Events.ActionServiceType import CActionServiceTypeComboBox
-from library.TableView import CTableView
 from library.TreeView import CTreeView
 from library.crbcombobox import CRBComboBox
+from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
+from library.TableView import CTableView
+from Events.ActionServiceType import CActionServiceTypeComboBox

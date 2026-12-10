@@ -19,6 +19,7 @@ from Registry.AmbCardMixin import CAmbCardMixin
 
 
 from Ui_AmbCardPage        import Ui_AmbCardPage
+from library.Utils import forceString
 
 
 class CAmbCardPage(QtGui.QWidget, CAmbCardMixin, Ui_AmbCardPage):
@@ -181,6 +182,7 @@ class CAmbCardPage(QtGui.QWidget, CAmbCardMixin, Ui_AmbCardPage):
         self._attachedFilesItems = []
         self.cmbAmbCardFilesActionTypeGroup.setVisible(False)
         self.lblAmbCardFilesActionTypeGroup.setVisible(False)
+        self.serviceUrl = forceString(QtGui.qApp.getGlobalPreference('23:servicesURL'))
 
     def setClientId(self, clientId, clientSex, clientAge):
         self._clientId = clientId

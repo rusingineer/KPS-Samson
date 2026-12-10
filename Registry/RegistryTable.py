@@ -44,13 +44,13 @@ from Accounting.Utils     import unpackExposeDiscipline
 from Events.Action        import CActionTypeCache, CAction
 from Events.ActionStatus  import CActionStatus
 from Events.ActionTypeCol import CActionTypeCol
-from Events.Utils         import orderTexts, payStatusText
+from Events.Utils         import orderTexts, codeIsPrimary, payStatusText
 from RefBooks.TempInvalidState   import CTempInvalidState
 from Registry.Utils       import canRemoveEventWithTissue, canRemoveEventWithJobTicket
 from Reports.ReportBase   import CReportBase, createTable
 from Users.Rights import urDeleteAnyEvents, urDeleteOwnEvents
 
-codeIsPrimary = [u'-', u'первичный', u'повторный', u'активное посещение', u'перевозка', u'амбулаторно']
+
 
 
 class CSNILSCol(CTextCol):
@@ -1404,7 +1404,7 @@ class CAmbCardAttachedFilesTableModel(CAttachedFilesModel):
         #         items.extend(CAttachedFilesLoader.loadItems(self.interface, 'Action_FileAttach', actionId))
 
         # была жалоба на скорость. Я подумал так быстрее
-        items = CAttachedFilesLoader.loadAllItems(self.interface, clientId, filterFiles)
+        items = CAttachedFilesLoader.loadAllItems(self.interface, clientId, filterFiles, emptyTemplate=True)
         eventsToActionsMap = {}
         actionIdList = []
         eventIdList = []
@@ -2645,4 +2645,163 @@ class CSchedulesTableView(CTableView):
             for item in items:
                 idList.append(forceRef(item.value('id')))
         return idList
+
+
+class CDisabilityTempInvalidTableModel(CTableModel):
+    class CLocClientColumn(CEventsTableModel.CLocClientColumn):
+        def __init__(self, title, fields, defaultWidth, clientCache):
+            CEventsTableModel.CLocClientColumn.__init__(self, title, fields, defaultWidth, clientCache)
+
+    class CLocClientBirthDateColumn(CEventsTableModel.CLocClientBirthDateColumn):
+        def __init__(self, title, fields, defaultWidth, clientCache):
+            CEventsTableModel.CLocClientBirthDateColumn.__init__(self, title, fields, defaultWidth, clientCache)
+
+    class CLocClientSexColumn(CEventsTableModel.CLocClientSexColumn):
+        def __init__(self, title, fields, defaultWidth, clientCache):
+            CEventsTableModel.CLocClientSexColumn.__init__(self, title, fields, defaultWidth, clientCache)
+
+
+    class CLocDisabilitySetTypeColumn(CCol):
+        types = {0: u'Впервые', 1: u'Повторно'}
+        def __init__(self, title, fields, defaultWidth):
+            CCol.__init__(self, title, fields, defaultWidth, 'l')
+            self.disabilityCache = {}
+
+        def format(self, values):
+            disabilityId = forceRef(values[0])
+            result = self.disabilityCache.get(disabilityId, u'')
+            if not result:
+                db = QtGui.qApp.db
+                setType = db.translate('TempInvalid_Disability', 'master_id', disabilityId, 'setType')
+                result = forceInt(setType)
+                self.disabilityCache[disabilityId] = result
+            return self.types[result]
+
+        def updateRecordsCache(self, id):
+            if id in self.disabilityCache.keys():
+                self.disabilityCache.pop(id, None)
+
+
+    class CLocDisabilityCaseDateDueToColumn(CCol):
+        def __init__(self, title, fields, defaultWidth):
+            CCol.__init__(self, title, fields, defaultWidth, 'l')
+            self.disabilityCache = {}
+
+        def format(self, values):
+            disabilityId = forceRef(values[0])
+            result = self.disabilityCache.get(disabilityId, u'')
+            if not result:
+                db = QtGui.qApp.db
+                caseDateDueTo = db.translate('TempInvalid_Disability', 'master_id', disabilityId, 'caseDateDueTo')
+                result = forceDate(caseDateDueTo)
+                self.disabilityCache[disabilityId] = result
+            return result
+
+        def updateRecordsCache(self, id):
+            if id in self.disabilityCache.keys():
+                self.disabilityCache.pop(id, None)
+
+
+    class CLocDisabilityNextCaseDateColumn(CCol):
+        def __init__(self, title, fields, defaultWidth):
+            CCol.__init__(self, title, fields, defaultWidth, 'l')
+            self.disabilityCache = {}
+
+        def format(self, values):
+            disabilityId = forceRef(values[0])
+            result = self.disabilityCache.get(disabilityId, u'')
+            if not result:
+                db = QtGui.qApp.db
+                nextCaseDate = db.translate('TempInvalid_Disability', 'master_id', disabilityId, 'nextCaseDate')
+                result = forceDate(nextCaseDate)
+                self.disabilityCache[disabilityId] = result
+            return result
+
+        def updateRecordsCache(self, id):
+            if id in self.disabilityCache.keys():
+                self.disabilityCache.pop(id, None)
+
+    col_SetType = 8
+    col_CaseDateDueToColumn = 9
+    col_NextCaseDateColumn = 10
+
+    def __init__(self, parent, clientCache):
+        CTableModel.__init__(self, parent)
+        clientCol   = CDisabilityTempInvalidTableModel.CLocClientColumn( u'Ф.И.О.', ['client_id'], 60, clientCache)
+        clientBirthDateCol = CDisabilityTempInvalidTableModel.CLocClientBirthDateColumn(u'Дата рожд.', ['client_id'], 20, clientCache)
+        clientSexCol = CDisabilityTempInvalidTableModel.CLocClientSexColumn(u'Пол', ['client_id'], 5, clientCache)
+        self.addColumn(clientCol)
+        self.addColumn(clientBirthDateCol)
+        self.addColumn(clientSexCol)
+        self.addColumn(CRefBookCol(u'Причина инвалидности', ['tempInvalidReason_id'], 'rbTempInvalidReason', 15))
+        self.addColumn(CDateCol(u'Дата начала инвалидности', ['caseBegDate'], 10))
+        self.addColumn(CDateCol(u'Начало', ['begDate'], 12))
+        self.addColumn(CDateCol(u'Окончание', ['endDate'], 12))
+        self.addColumn(CDesignationCol(u'МКБ', ['diagnosis_id'], ('Diagnosis', 'MKB'), 6))
+        self.addColumn(CDisabilityTempInvalidTableModel.CLocDisabilitySetTypeColumn(u'Тип установления инвалидности', ['id'], 12))
+        self.addColumn(CDisabilityTempInvalidTableModel.CLocDisabilityCaseDateDueToColumn(u'Инвалидность установлена на срок до', ['id'], 12))
+        self.addColumn(CDisabilityTempInvalidTableModel.CLocDisabilityNextCaseDateColumn(u'Дата освидетельствования', ['id'], 12))
+        self.setTable('TempInvalid')
+    
+    
+    def updateColumnsCaches(self, id):
+        self._cols[CDisabilityTempInvalidTableModel.col_SetType].updateRecordsCache(id)
+        self._cols[CDisabilityTempInvalidTableModel.col_CaseDateDueToColumn].updateRecordsCache(id)
+        self._cols[CDisabilityTempInvalidTableModel.col_NextCaseDateColumn].updateRecordsCache(id)
+
+
+class CExpertDisabilityTempInvalidDocumentsTableModel(CTableModel):
+    class CLocParentClientCol(CDesignationCol):
+        def __init__(self, title, fields, designationChain, defaultWidth, alignment='l'):
+            CDesignationCol.__init__(self, title, fields, designationChain, defaultWidth, alignment)
+
+        def format(self, values):
+            val = values[0]
+            tempInvalidId = val.toInt()[0]
+            if tempInvalidId:
+                tempInvalidRecord = self._caches[0].get(tempInvalidId)
+                clientId = forceRef(tempInvalidRecord.value('client_id')) if tempInvalidRecord else None
+                if clientId:
+                    record = self._caches[1].get(clientId)
+                    if record:
+                        birthDate = forceString(record.value('birthDate'))
+                        sex = formatSex(record.value('sex'))
+                        return toVariant(formatName(forceString(record.value('lastName')),
+                               forceString(record.value('firstName')),
+                               forceString(record.value('patrName'))) + u', ' + birthDate + u', ' + sex)
+            return QVariant()
+
+    class CLocDocumentCol(CDesignationCol):
+        def __init__(self, title, fields, designationChain, defaultWidth, alignment='l'):
+            CDesignationCol.__init__(self, title, fields, designationChain, defaultWidth, alignment)
+
+        def format(self, values):
+            val = values[0]
+            for cache in self._caches:
+                recordId  = val.toInt()[0]
+                if recordId:
+                    record = cache.get(recordId)
+                    if record:
+                        issueDate = forceString(record.value('issueDate'))
+                        val = toVariant(forceString(record.value('serial')) + u'-' + forceString(record.value('number')) + u', ' + forceString(record.value('placeWork')) + u', ' + issueDate)
+                    else:
+                        return QVariant()
+                else:
+                    return QVariant()
+            return val
+
+    def __init__(self, parent):
+        CTableModel.__init__(self, parent)
+        self.addColumn(CExpertTempInvalidDocumentsTableModel.CLocParentClientCol(u'ФИО', ['master_id'], [('TempInvalid', 'id, client_id'), ('Client', 'id, birthDate, lastName, firstName, patrName, birthDate, sex')], 30))
+        self.addColumn(CDateCol(u'Дата выдачи', ['issueDate'], 12))
+        self.addColumn(CTextCol(u'Серия', ['serial'], 6))
+        self.addColumn(CTextCol(u'Номер', ['number'], 6))
+        self.addColumn(CBoolCol(u'Д', ['duplicate'], 3).setToolTip(u'Дубликат'))
+        self.addColumn(CRefBookCol(u'Причина выдачи дубликата', ['duplicateReason_id'], 'rbTempInvalidDuplicateReason', 10))
+        self.addColumn(CTextCol(u'ПДН', ['prevNumber'], 12).setToolTip(u'Продолжение документа с номером'))
+        self.addColumn(CExpertTempInvalidDocumentsTableModel.CLocDocumentCol(u'ИПД',   ['prev_id'], ('TempInvalidDocument', 'serial, number, placeWork, issueDate'), 20).setToolTip(u'Идентификатор продолжения документа'))
+        self.addColumn(CDesignationCol(u'Выдал', ['org_id'], ('Organisation', 'shortName'), 20))
+        self.addColumn(CTextCol(u'№ акта освидетельствования', ['examinationActNumber'], 15).setToolTip(u'№ акта освидетельствования'))
+        self.addColumn(CDateCol(u'Дата акта освидетельствования', ['examinationDate'], 50).setToolTip(u'Дата акта освидетельствования'))
+        self.setTable('TempInvalidDocument')
 

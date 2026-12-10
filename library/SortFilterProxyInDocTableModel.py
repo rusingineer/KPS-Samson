@@ -33,6 +33,9 @@ class CSortFilterProxyInDocTableModel(QtGui.QSortFilterProxyModel):
     def __invalidateFilter(self):
         self.reset()
 
+    def cols(self):
+        return self.sourceModel().cols()
+
 
     def setCodeFilter(self, value):
         value = value.upper()

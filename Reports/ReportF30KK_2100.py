@@ -23,6 +23,70 @@ from Reports.ReportBase import CReportBase, createTable
 from Reports.ReportF30  import CReportF30Base
 from Reports.Utils import getRetireeAges
 
+
+Table2100SpecialityRows = {
+    '4': (                                  # в такую строку
+        ['B04.001.003', 'B04.001.003.010'], # услуги с такими кодами считаются
+        ['8', '207']                        # только при таких кодах специальности врача
+    ),
+    '10': (
+        ['B04.004.010'],
+        ['79']
+    ),
+    '19': (
+        ['B04.015.010', 'B04.015.011'],
+        ['118']
+    ),
+    '20': (
+        ['B04.015.001.010', 'B04.015.002.010'],
+        ['81']
+    ),
+    '34': (
+        ['B04.025.004', 'B04.025.004.010'],
+        ['89']
+    ),
+    '35': (
+        ['B04.004.010', 'B04.015.001', 'B04.015.002', 'B04.015.010', 'B04.015.011', 'B04.025.004', 'B04.037.003', 'B04.037.010', 'B04.070.007', 'B04.070.009', 'B04.070.015', 'B04.070.016', 'B05.069.008'],
+        ['16']
+    ),
+    '46': (
+        ['B04.001.003.010', 'B04.015.001.010', 'B04.015.002.010', 'B04.025.004.010', 'B04.025.004.010', 'B04.037.003.010', 'B04.037.003.010', 'B04.070.007.010', 'B04.070.009.010', 'B05.070.008.010'],
+        ['22']
+    ),
+    '47': (
+        ['B04.001.003.010', 'B04.015.001.010', 'B04.015.002.010', 'B04.025.004.010', 'B04.025.004.010', 'B04.037.003.010', 'B04.037.003.010', 'B04.070.007.010', 'B04.070.009.010', 'B05.070.008.010'],
+        ['22']
+    ),
+    '58': (
+        ['B04.004.010', 'B04.015.001', 'B04.015.002', 'B04.015.010', 'B04.015.011', 'B04.025.004', 'B04.037.003', 'B04.037.010', 'B04.070.007', 'B04.070.009', 'B04.070.015', 'B04.070.016', 'B05.069.008'],
+        ['2']
+    ),
+    '98': (
+        ['B04.004.010', 'B04.015.001', 'B04.015.002', 'B04.015.010', 'B04.015.011', 'B04.025.004', 'B04.037.003', 'B04.037.010', 'B04.070.007', 'B04.070.009', 'B04.070.015', 'B04.070.016', 'B05.069.008'],
+        ['27']
+    ),
+    '99': (
+        ['B04.004.010', 'B04.015.001', 'B04.015.002', 'B04.015.010', 'B04.015.011', 'B04.025.004', 'B04.037.003', 'B04.037.010', 'B04.070.007', 'B04.070.009', 'B04.070.015', 'B04.070.016', 'B05.069.008'],
+        ['27']
+    ),
+    '106': (
+        ['B04.025.004'],
+        ['145']
+    ),
+    '107': (
+        ['B04.025.004.010'],
+        ['42']
+    ),
+    '120': (
+        ['B04.012.001.010', 'B04.012.001.011'],
+        ['31']
+    ),
+    '121': (
+        ['B05.070.008.010', 'B04.012.001.012'],
+        ['83']
+    ),
+}
+
 def getAgeGroupCond(begDate, today='Action.begDate'):
     maleAge, femaleAge = getRetireeAges(begDate)
 
@@ -87,6 +151,8 @@ SELECT
         WHEN ReportUslCol.reportLine_id = 1445 THEN 2
         WHEN ReportUslCol.reportLine_id = 1446 THEN 3
     END) AS columnGroup,
+    ReportData.serviceCode,
+    ReportData.specialityCode,
     ReportData.isRural,
     ReportData.ageGroup,
     SUM(ReportData.cnt) AS cnt
@@ -96,6 +162,7 @@ FROM soc_Report AS Report
     LEFT JOIN soc_ReportUsl AS ReportUslCol ON ReportUslCol.kusl = ReportUsl.kusl AND ReportUslCol.reportLine_id BETWEEN 1443 AND 1446
     LEFT JOIN (
         SELECT rbService.code AS serviceCode,
+            rbSpeciality.usishCode as specialityCode,
             isAddressVillager(ClientAddress.address_id) AS isRural,
             %(ageGroupCond)s AS ageGroup,
             count(Action.id) AS cnt
@@ -103,6 +170,7 @@ FROM soc_Report AS Report
             INNER JOIN ActionType ON ActionType.id = Action.actionType_id
             INNER JOIN rbService ON rbService.id = ActionType.nomenclativeService_id
             INNER JOIN Person ON Person.id = Action.person_id
+            LEFT JOIN rbSpeciality ON rbSpeciality.id = Person.speciality_id
             INNER JOIN Event ON Event.id = Action.event_id
             INNER JOIN EventType ON EventType.id = Event.eventType_id
             LEFT JOIN Client ON Client.id = Event.client_id
@@ -116,7 +184,7 @@ FROM soc_Report AS Report
         WHERE Action.deleted = 0
             AND Event.deleted = 0
             AND %(cond)s
-        GROUP BY rbService.code, isRural, ageGroup
+        GROUP BY rbService.code, rbSpeciality.usishCode, isRural, ageGroup
     ) AS ReportData ON ReportData.serviceCode = ReportUslCol.kusl
 WHERE Report.code = '30.2.1.2100'
     AND ReportLine.descrb is not null   
@@ -280,6 +348,13 @@ class CReportF30KK_2100(CReportF30Base):
             cnt = forceInt(record.value('cnt'))
             if not cnt:
                 continue
+            serviceCode = forceString(record.value('serviceCode'))
+            # в некоторых случаях кода услуги не достаточно для определения строки, нужно еще и специальность врача
+            if descrb in Table2100SpecialityRows:
+                specialityCode = forceString(record.value('specialityCode'))
+                serviceCodes, validSpecialityCodes = Table2100SpecialityRows[descrb]
+                if serviceCode in serviceCodes and specialityCode not in validSpecialityCodes:
+                    continue
             columnGroup = forceInt(record.value('columnGroup'))
             isRural = forceBool(record.value('isRural'))
             ageGroup = forceInt(record.value('ageGroup'))

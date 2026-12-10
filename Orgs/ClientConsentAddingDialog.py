@@ -165,8 +165,9 @@ class CClientConsentModel(CInDocTableModel):
     def checkRecordByExists(self, record):
         db = QtGui.qApp.db
         consentTypeId = forceRef(record.value('clientConsentType_id'))
+        consentTypeIdList = db.getIdList('rbClientConsentType',where='(id in (%d) or id in (select cct1.relative_id from rbClientConsentType cct1 where cct1.id in (%d)) or relative_id in (%d) )'%(consentTypeId,consentTypeId,consentTypeId ))
         consentTypePeriodFlag = forceInt(db.translate('rbClientConsentType', 'id', consentTypeId, 'periodFlag'))
-        existsClientConsentRecordList = db.getRecordList('ClientConsent', '*', 'clientConsentType_id=%d AND client_id=%d AND deleted=0'%(consentTypeId, self._clientId))
+        existsClientConsentRecordList = db.getRecordList('ClientConsent', '*', 'clientConsentType_id in (%s) AND client_id=%d AND deleted=0'%(u','.join([forceString(el) for el in consentTypeIdList]) , self._clientId))
         if consentTypePeriodFlag:
             for existsClientConsentRecord in existsClientConsentRecordList:
                 if not forceDate(existsClientConsentRecord.value('endDate')):
@@ -193,7 +194,7 @@ class CClientConsentModel(CInDocTableModel):
             if consentTypeRecord and forceInt(consentTypeRecord.value('periodFlag')):
                 defaultPeriod = forceInt(consentTypeRecord.value('defaultPeriod'))
                 date = self._parent.edtDate.date()
-                if date:
+                if date and defaultPeriod>0:
                     newItem.setValue('endDate', QVariant(date.addMonths(defaultPeriod)))
             newItem.setValue('clientConsentType_id', QVariant(consentTypeId))
             newItem.setValue('value', QVariant(consentValue))

@@ -17,7 +17,7 @@ from PyQt4.QtCore import QVariant, SIGNAL, QObject, QDateTime #, QDate
 
 from library.Counter import CCounterController
 from library.InDocTable import CInDocTableView
-from library.Utils import forceRef, forceStringEx
+from library.Utils import forceBool, forceRef, forceStringEx
 from Events.Utils import getActionTypeIdListByFlatCode
 from Events.Action import CAction, CActionTypeCache
 from F111.F111CreateDialog import CF111CreateDialog
@@ -66,8 +66,8 @@ class CF025DiagnosticsInDocTableView(CInDocTableView):
                     items = model.items()
                     item = items[row]
                     MKB = forceStringEx(item.value('MKB'))
-                    if (MKB >= u'O00' and MKB <= u'O99.99') or (MKB >= u'Z30' and MKB <= u'Z39.99'):
-                        isEnabled = True
+                    rec = db.getRecordEx('rbMKB_vimis', 'code', ['rbMKB_vimis.profile = "AKINEO"', 'rbMKB_vimis.code = "{}"'.format(MKB)])
+                    isEnabled = forceBool(rec.value(0)) if rec else False
                 if isEnabled and eventId:
                     actionTypeIdListByKBiR = getActionTypeIdListByFlatCode(u'111/y-20')
                     if actionTypeIdListByKBiR:

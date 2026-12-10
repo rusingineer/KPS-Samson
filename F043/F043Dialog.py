@@ -313,11 +313,15 @@ class CF043Dialog(CEventEditDialog, Ui_F043Dialog, CTableSummaryActionsMenuMixin
 
     @pyqtSignature('')
     def on_btnPlanning_clicked(self):
+        lenActions = len(self.modelActionsSummary.items())
         actionListToNewEvent = []
         self.prepare(self.clientId, self.eventTypeId, self.orgId, self.personId, self.eventDate, self.eventDate, None, None, None, None, None, isEdit=True)
-        self.initPrevEventTypeId(self.eventTypeId, self.clientId)
-        self.initPrevEventId(None)
+        if not self.prevEventId:
+            self.initPrevEventTypeId(self.eventTypeId, self.clientId)
+            self.initPrevEventId(None)
         self.addActions(actionListToNewEvent)
+        if lenActions != len(self.modelActionsSummary.items()):
+            self.setIsDirty(True)
 
 
     def on_actionItemsCountChanged(self):
@@ -677,6 +681,19 @@ class CF043Dialog(CEventEditDialog, Ui_F043Dialog, CTableSummaryActionsMenuMixin
                 presentActionTypes.append(actionTypeId)
                 if not self.checkMaxOccursLimit(actionTypeId) and actionTypeId not in maxOccursLimitActionTypes:
                     maxOccursLimitActionTypes.append(actionTypeId)
+                    
+        if self.prevEventId:
+            db = QtGui.qApp.db
+            if self.prevEventId:
+                tableAction = db.table('Action')
+                prevActionTypeIds = db.getDistinctIdList(tableAction, 'actionType_id', [
+                    tableAction['event_id'].eq(self.prevEventId),
+                    tableAction['deleted'].eq(0)
+                ])
+                for atId in prevActionTypeIds:
+                    if forceString(atId) not in presentActionTypes:
+                        presentActionTypes.append(forceString(atId))
+                        
         if QtGui.qApp.userHasAnyRight([urAccessF043planner, urAdmin]):
             dlg = CPreF043Dialog(self, self.contractTariffCache)
             try:

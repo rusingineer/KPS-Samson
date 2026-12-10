@@ -569,12 +569,12 @@ class CNilDialog(CDialogBase, Ui_NilDialog):
                 params['assignNum'] = v
 
         # --- Дата поступления ---
-        d_from = self._dateStr(self.edtDateKhodatSince)
-        d_to = self._dateStr(self.edtDateKhodatTill)
+        d_from = self._dateStr(self.edtWhenAdmittedSince)
+        d_to = self._dateStr(self.edtWhenAdmittedTill)
         if d_from:
-            params['dateKhodatSince'] = d_from
+            params['whenAdmittedSince'] = d_from
         if d_to:
-            params['dateKhodatTill'] = d_to
+            params['whenAdmittedTill'] = d_to
 
         return params
 
@@ -615,8 +615,8 @@ class CNilDialog(CDialogBase, Ui_NilDialog):
             Проверяет даты в params.
             Возвращает True, если всё ок, иначе показывает сообщение и возвращает False.
             """
-            d_from = params.get('dateKhodatSince')
-            d_to = params.get('dateKhodatTill')
+            d_from = params.get('whenAdmittedSince')
+            d_to = params.get('whenAdmittedTill')
 
             dt_from = _parseDate(d_from)
             dt_to = _parseDate(d_to)

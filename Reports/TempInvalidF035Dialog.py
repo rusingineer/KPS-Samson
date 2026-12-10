@@ -78,6 +78,7 @@ class CTempInvalidF035Dialog(CDialogBase, Ui_TempInvalidF035Dialog):
         self.chkRegAddress.setChecked(params.get('isRegAddress', 1))
         self.chkNumberPolicy.setChecked(params.get('isNumberPolicy', 0))
         self.chkClientId.setChecked(params.get('isClientId', 0))
+        self.chkNumberVk.setChecked(params.get('numberVk', 0))
 
 
     def params(self):
@@ -132,5 +133,6 @@ class CTempInvalidF035Dialog(CDialogBase, Ui_TempInvalidF035Dialog):
         result['isRegAddress'] = self.chkRegAddress.isChecked()
         result['isNumberPolicy'] = self.chkNumberPolicy.isChecked()
         result['isClientId'] = self.chkClientId.isChecked()
+        result['numberVk'] = self.chkNumberVk.isChecked()
         return result
 

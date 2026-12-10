@@ -178,12 +178,26 @@
              </widget>
             </item>
             <item>
-             <widget class="QLabel" name="lblSpeciality">
+             <widget class="QLabel" name="lblPostPerson">
               <property name="text">
-               <string>&amp;Специальность</string>
+               <string>Должность врача</string>
               </property>
-              <property name="buddy">
-               <cstring>cmbSpeciality</cstring>
+             </widget>
+            </item>
+            <item>
+             <widget class="QCheckBox" name="chkPostPerson">
+              <property name="text">
+               <string>Должность врача</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="CRBMultivalueComboBox" name="cmbPostPerson"/>
+            </item>
+            <item>
+             <widget class="QCheckBox" name="chkSpeciality">
+              <property name="text">
+               <string>Специальность</string>
               </property>
              </widget>
             </item>
@@ -260,7 +274,7 @@ p, li { white-space: pre-wrap; }
              </widget>
             </item>
             <item>
-             <widget class="QLabel" name="lblFinance">
+             <widget class="QCheckBox" name="chkFinance">
               <property name="text">
                <string>Финансирование </string>
               </property>
@@ -453,6 +467,37 @@ p, li { white-space: pre-wrap; }
               <item>
                <property name="text">
                 <string>Есть только pdf</string>
+               </property>
+              </item>
+             </widget>
+            </item>
+            <item>
+             <widget class="QCheckBox" name="chkFilterIExportSuccess">
+              <property name="text">
+               <string>Статус отправки в Региональный РЭМД</string>
+              </property>
+             </widget>
+            </item>
+            <item>
+             <widget class="QComboBox" name="cmbExportSuccess">
+              <item>
+               <property name="text">
+                <string>Все</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Не указано</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Успешно</string>
+               </property>
+              </item>
+              <item>
+               <property name="text">
+                <string>Ошибка</string>
                </property>
               </item>
              </widget>

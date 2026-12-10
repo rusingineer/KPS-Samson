@@ -12,14 +12,15 @@
 #############################################################################
 
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QDateTime, QSize, QModelIndex, QVariant, SIGNAL, pyqtSignature, QEvent, QTimer
+from PyQt4.QtCore import Qt, QDateTime, QSize, QModelIndex, QVariant, SIGNAL, pyqtSignature, QEvent, QTimer, QDate
 
 from Orgs.PersonComboBox import CPersonComboBox
 from library.InDocTable import CInDocTableModel, CRecordListModel, CDateInDocTableCol, CInDocTableCol
-from library.TableModel import CTableModel, CTextCol
+from library.TableModel import CTableModel, CTextCol, CDateCol
 from library.TableView  import CTableView
 from library.database import decorateString, CTableRecordCache, checkViewURN
-from library.Utils      import trim, forceRef, forceStringEx, forceBool, forceString, forceInt, toVariant, getPref, setPref
+from library.Utils import trim, forceRef, forceStringEx, forceBool, forceString, forceInt, toVariant, getPref, setPref, \
+    forceDate
 from library.crbcombobox import CRBComboBox
 from library.Ui_IdentificationComboBoxExPopup import Ui_IdentificationComboBoxExPopup
 
@@ -266,7 +267,10 @@ class CAccountingSystemInDocTableColHybrid(CInDocTableCol):
             temp_code = None
             if forceString(parent.parent().currentItem().value('value_spr')) != '':
                 temp_code = forceString(parent.parent().currentItem().value('value_spr'))
-            editor = CSprComboBoxEx(parent, tableName, temp_code)
+            if tableName == u"`vPersonFRMRInfo`":
+                editor = CPersonFRMRInfoComboBoxEx(parent, tableName, temp_code)
+            else:
+                editor = CSprComboBoxEx(parent, tableName, temp_code)
             if tableName == u'`v1.2.643.5.1.13.13.11.1078`':
                 editor.setFilter(u"`v1.2.643.5.1.13.13.11.1078`.ACTUAL = 'true'")
         else:
@@ -292,12 +296,14 @@ class CAccountingSystemInDocTableColHybrid(CInDocTableCol):
             if hasattr(parent.parent().currentItem(), 'value'):
                 system_id = parent.parent().currentItem().value('system_id').toString()
                 if system_id:
-                    stmt = u"""select urn from rbAccountingSystem where id =""" + forceString(system_id)
+                    stmt = u"""select code, urn from rbAccountingSystem where id =""" + forceString(system_id)
                     db = QtGui.qApp.db
                     query = db.query(stmt)
                     if query.next():
                         rec_urn = query.record()
                         urn = forceString(rec_urn.value('urn'))
+                        code = forceString(rec_urn.value('code'))
+                        urn = 'vPersonFRMRInfo' if code == 'FRMR' else urn
                         if urn and urn != '':
                             urn = urn.replace('urn:oid:', 'v')
                             return urn
@@ -308,12 +314,14 @@ class CAccountingSystemInDocTableColHybrid(CInDocTableCol):
             else:
                 return None
         elif systemid:
-            stmt = u"""select urn from rbAccountingSystem where id =""" + forceString(systemid)
+            stmt = u"""select code, urn from rbAccountingSystem where id =""" + forceString(systemid)
             db = QtGui.qApp.db
             query = db.query(stmt)
             if query.next():
                 rec_urn = query.record()
                 urn = forceString(rec_urn.value('urn'))
+                code = forceString(rec_urn.value('code'))
+                urn = 'vPersonFRMRInfo' if code == 'FRMR' else urn
                 if urn and urn != '':
                     urn = urn.replace('urn:oid:', 'v')
                     return urn
@@ -334,7 +342,10 @@ class CAccountingSystemInDocTableColHybrid(CInDocTableCol):
                     view_record = QtGui.qApp.db.getRecordEx(urn, 'id,code,name', where="id=%s" % value_id)
                     self.mapValues[(urn, value_id)] = view_record
                 if view_record:
-                    value_text = forceString(view_record.value('name'))
+                    if urn == u"`vPersonFRMRInfo`":
+                        value_text = forceString(view_record.value('code')) + u" | " + forceString(view_record.value('name'))
+                    else:
+                        value_text = forceString(view_record.value('name'))
         return value_text
 
 
@@ -467,6 +478,10 @@ class CSprComboBoxExPopup(QtGui.QFrame, Ui_IdentificationComboBoxExPopup):
         QtGui.QFrame.__init__(self, parent, Qt.Popup)
         self.setFrameShape(QtGui.QFrame.StyledPanel)
         self.setAttribute(Qt.WA_WindowPropagation)
+        # if sprName == u'`vPersonFRMRInfo`':
+        #     self.tableModel = CPersonFRMRInfoTableModel(self, sprName)
+        # else:
+        #     self.tableModel = CSprTableModel(self, sprName)
         self.tableModel = CSprTableModel(self, sprName)
         self.tableSelectionModel = QtGui.QItemSelectionModel(self.tableModel, self)
         self.tableSelectionModel.setObjectName('tableSelectionModel')
@@ -738,3 +753,169 @@ class CSprTableModel(CTableModel):
         self._recordsCache = CTableRecordCache(db, self._table, loadFields, fakeValues=self._specialValues)
 
 
+class CPersonFRMRInfoComboBoxEx(CSprComboBoxEx):
+
+    def _createPopup(self):
+        if not self._popup:
+            self._popup = CPersonFRMRInfoComboBoxExPopup(self, self._tableName, self._code)
+            self.connect(self._popup, SIGNAL('sprCodeSelected(int)'), self.setValue)
+
+
+class CPersonFRMRInfoComboBoxExPopup(CSprComboBoxExPopup):
+
+    def __init__(self, parent=None, sprName=None, code=None):
+        QtGui.QFrame.__init__(self, parent, Qt.Popup)
+        self.setFrameShape(QtGui.QFrame.StyledPanel)
+        self.setAttribute(Qt.WA_WindowPropagation)
+        self.tableModel = CPersonFRMRInfoTableModel(self, sprName)
+        self.tableSelectionModel = QtGui.QItemSelectionModel(self.tableModel, self)
+        self.tableSelectionModel.setObjectName('tableSelectionModel')
+        self.setupUi(self)
+        self.tblSpr.setModel(self.tableModel)
+        self.tblSpr.setSelectionModel(self.tableSelectionModel)
+        self.tblSpr.setSortingEnabled(True)
+        self.buttonBox.button(QtGui.QDialogButtonBox.Apply).setDefault(True)
+        self.buttonBox.button(QtGui.QDialogButtonBox.Apply).setShortcut(Qt.Key_Return)
+        self.spr_code = code
+        self.spr_title = None
+        self.tblSpr.installEventFilter(self)
+        preferences = getPref(QtGui.qApp.preferences.windowPrefs, 'CIdentificationComboBoxExPopup', {})
+        self.tblSpr.loadPreferences(preferences)
+        self.prevColumn = None
+        self.asc = True
+        self.connect(self.tblSpr.horizontalHeader(), SIGNAL('sectionClicked(int)'), self._setSprOrderByColumn)
+        self.buttonBox.setVisible(False)
+        self.edit_title.setText('')
+        self.leCode.setText('')
+        self._parent = parent
+        self._customFilter = None
+        self._tableName = sprName
+        self.loadListIdFromComboBox()
+        self.tblSpr.horizontalHeader().setSortIndicator(1, Qt.AscendingOrder)
+        self.label_title.setText(u"ФИО врача")
+        self.lblCode.setText(u"Идентификатор")
+
+    def getSprIdList(self, tableName, code, title, orderByColumn=1):
+        db = QtGui.qApp.db
+        if not QtGui.qApp.dbInside.databaseName() in tableName:
+            tableName = QtGui.qApp.dbInside.databaseName() + u'.'+tableName
+        tableSpr = db.table(tableName)
+
+        cond = []
+        if code:
+            cond.append(tableSpr['code'].eq(code))
+        if title:
+            title_cond = u"% ".join(title.split(u" "))
+            cond.append(tableSpr['name'].like(forceString(title_cond+u'%')))
+        if self._customFilter:
+            cond.append(self._customFilter)
+
+        order = tableName+ u".name "
+        asc = u'ASC'
+        desc = u'DESC'
+        orderName = u", " + tableName + u".name "
+        if orderByColumn == 0:
+            order = tableName + u".code"
+        if orderByColumn == 1:
+            order = tableName+ u".name "
+
+        if self.prevColumn == orderByColumn and self.asc:
+            self.asc = False
+            order+=u' '+desc + u' '+ orderName + asc
+        elif self.prevColumn == orderByColumn and not self.asc:
+            self.asc = True
+            order+= u' '+asc + u' '+ orderName + asc
+        else:
+            self.asc = True
+            order+= u' '+ asc + u' '+orderName + asc
+        order = str(order)
+        stmt = db.selectStmt(tableSpr, [tableSpr['id'].name(), tableSpr['code'].name(), tableSpr['name'].name()], where=cond, order=order)
+        result = CheckedStmtIdList.getIdList(stmt)
+        if not result:
+            idList = db.getDistinctIdList(
+                tableSpr, [tableSpr['id'].name(), tableSpr['code'].name(), tableSpr['name'].name()],
+                where=cond, order=order
+            )
+            CheckedStmtIdList.setIdList(stmt, idList)
+            return idList
+        else:
+            return result
+
+    def getSprRealId(self, tableName, code):
+        db = QtGui.qApp.db
+        if not QtGui.qApp.dbInside.databaseName() in tableName:
+            tableName = QtGui.qApp.dbInside.databaseName() + u'.'+tableName
+        tableSpr = db.table(tableName)
+        cond = []
+        if code:
+            cond.append(tableSpr['id'].eq(forceString(code)))
+        order = u' id asc'
+        id = db.getDistinctIdList(tableSpr, [tableSpr['id'].name()], where=cond, order=order, limit=1)
+        return id
+
+
+
+class CPersonFRMRInfoTableModel(CSprTableModel):
+    class CPositionTypeCol(CTextCol):
+        def format(self, values):
+            typeId = forceString(values[0])
+            if typeId == '1':
+                return u'Основная'
+            elif typeId == '2':
+                return u'Совмещение'
+            elif typeId == '3':
+                return u'Совместительство внутреннее'
+            elif typeId == '4':
+                return u'Совместительство внешнее'
+            else:
+                return u'Неизвестный тип'
+
+    def __init__(self, parent, tableName):
+        cols = [
+            CTextCol(u"Код", ['code'], 30),
+            CTextCol(u"СНИЛС", ['personSNILS'], 30),
+            CTextCol(u"ФИО врача", ['name'], 30),
+            CTextCol(u"Подразделение", ['nrPmuDepartName'], 30),
+            CTextCol(u"Должность", ['postName'], 30),
+            self.CPositionTypeCol(u"Тип занятия должности", ['positionTypeId'], 30),
+            CTextCol(u"Ставка", ['rate'], 30),
+            CDateCol(u"Действителен с", ['begDate'], 30),
+            CDateCol(u"Действителен по", ['endDate'], 30)
+        ]
+        CTableModel.__init__(self, parent, cols=cols)
+        self._parent = parent
+        self._specialValues = []
+        self._fieldNames = [
+            u"vPersonFRMRInfo.id",u"vPersonFRMRInfo.code", u"vPersonFRMRInfo.name", u"vPersonFRMRInfo.personSNILS",
+            u"vPersonFRMRInfo.nrPmuDepartName", u"vPersonFRMRInfo.postName", u"vPersonFRMRInfo.positionTypeId",
+            u"vPersonFRMRInfo.rate", u"vPersonFRMRInfo.begDate", u"vPersonFRMRInfo.endDate"
+        ]
+        self.setTable(tableName)
+        self._tableName = tableName
+
+    def getStringValue(self, id):
+        row = self._idList.index(id) if id in self._idList else None
+        if row is not None:
+            title = forceStringEx(self.data(self.index(row, 0))) + u" | " + forceStringEx(self.data(self.index(row, 2)))
+            return title
+        code = forceString(QtGui.qApp.db.translate(self._tableName, 'id', id, 'code'))
+        fio = forceString(QtGui.qApp.db.translate(self._tableName, 'id', id, 'name'))
+        return code + u" | " + fio
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return QVariant()
+        column = index.column()
+        row    = index.row()
+        (col, values) = self.getRecordValues(8, row)
+        personFRMREndDate = forceDate(values[0])
+        personFRMRHasEndDate = True if forceString(values[0]) else False
+        if role == Qt.BackgroundColorRole:
+            if personFRMRHasEndDate and personFRMREndDate <= QDate.currentDate():
+                return toVariant(QtGui.QColor('tomato'))
+        elif role == Qt.ToolTipRole:
+            if personFRMRHasEndDate and personFRMREndDate <= QDate.currentDate():
+                return u"Данная запись в ФРМР является неактуальной"
+            else:
+                return u""
+        return CSprTableModel.data(self, index, role)

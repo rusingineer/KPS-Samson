@@ -188,6 +188,10 @@ class CResourcesDockWidget(CDockWidget):
             self.content.showQueueItem(orgStructureId, specialityId, None, personId, begDate, None, appointmentType)
 
 
+    def updateContingentCache(self):
+        self.content.updateContingentCache()
+
+
 class CResourcesDockContent(QtGui.QWidget,
                             Ui_Form,
                             CConstructHelperMixin,
@@ -1854,6 +1858,11 @@ class CResourcesDockContent(QtGui.QWidget,
 
         return False
 
+
+    def updateContingentCache(self):
+        self.tblAmbQueue.model().updateContingentCache()
+        self.tblHomeQueue.model().updateContingentCache()
+
     @pyqtSignature('int')
     def on_tabPlace_currentChanged(self, index):
         self.isNeededUpdateSchedulesForSelectedDate = True
@@ -2890,6 +2899,7 @@ class CQueueModel(QAbstractTableModel):
         self.getPersonSpecialityId = parent.getPersonSpecialityId
         self.itemsAreCheckable = False
         self.mapClientIdToString = {}
+        self.mapContingentColorForClient = {}
         self.parent = parent
 
 
@@ -2967,6 +2977,35 @@ class CQueueModel(QAbstractTableModel):
         return None
 
 
+    def getContingentColorForClient(self, clientId, date):
+        result = self.mapContingentColorForClient.get((clientId, date), {})
+        if not result:
+            color_request = u"""SELECT color, name 
+FROM ClientContingentKind cck
+LEFT JOIN rbContingentKind ck ON cck.contingentKind_id = ck.id
+WHERE cck.client_id = {clientId} AND ck.needShow = 1 AND cck.deleted = 0 AND cck.begDate <= {date} AND (cck.endDate IS NULL OR cck.endDate >= {date})
+ORDER BY cck.id LIMIT 1""".format(clientId=clientId, date=date)
+            color_query = QtGui.qApp.db.query(color_request)
+            result_color = None
+            result_name = u''
+            if color_query.next():
+                color_record = color_query.record()
+                result_color = forceString(color_record.value('color'))
+                result_name = forceString(color_record.value('name'))
+            if not result_color:
+                result_color = "#000000"
+            result = {
+                'name': result_name,
+                'color': result_color,
+            }
+            self.mapContingentColorForClient[(clientId, date)] = result
+        return result
+
+
+    def updateContingentCache(self):
+        self.mapContingentColorForClient = {}
+
+
     def data(self, index, role=Qt.DisplayRole):
         row = index.row()
         column = index.column()
@@ -3006,7 +3045,12 @@ class CQueueModel(QAbstractTableModel):
                     additionalToolTip = u' неотложно'
                 elif item.recordType == 4:
                     additionalToolTip = u' (ТМК (MAX))'
-                text = u'Записал: '+cache.getStringById(item.recordPersonId, CRBComboBox.showName) + additionalToolTip
+                contingent = self.getContingentColorForClient(item.clientId, QtGui.qApp.db.formatDate(item.time.date()))
+                contingentName = contingent.get('name', None)
+                contingentToolTip = u''
+                if contingentName:
+                    contingentToolTip = u'\nКонтингент: ' + contingentName
+                text = u'Записал: '+cache.getStringById(item.recordPersonId, CRBComboBox.showName) + additionalToolTip + contingentToolTip
                 if item.complaint:
                     text += u'\nЖалобы: '+item.complaint
                 if item.note:
@@ -3042,6 +3086,11 @@ class CQueueModel(QAbstractTableModel):
                             return QVariant(QtGui.QIcon(':/new/prefix1/icons/redAndGreenBullet.png'))
                         else:
                             return QVariant(QtGui.QIcon(':/new/prefix1/icons/redBullet.png'))
+        elif role == Qt.BackgroundRole:
+            if item and item.clientId and QtGui.qApp.needShowContingentKind:
+                contingent = self.getContingentColorForClient(item.clientId, QtGui.qApp.db.formatDate(item.time.date()))
+                if contingent.get('color') != u"#000000":
+                    return QVariant(QtGui.QColor(contingent.get('color')))
         return QVariant()
 
 

@@ -111,7 +111,7 @@ class CReportDrugAtitumorCure(CReport):
         WHERE e.deleted = 0 
                     AND at.flatCode = 'KRIT'
                     AND apt.name = 'Схема лечения ЗНО'  AND ss.id is not null and ss.type in (1, 13)
-                    AND mat.regionalCode in (11, 12, 41, 42)
+                    AND mat.regionalCode in (11, 12, 41, 42, 51, 52)
                     AND dst.name like 'закл%'  
                     AND (ds.MKB like 'C%' or ds.MKB like 'D0%' )
                 """

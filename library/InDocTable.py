@@ -290,7 +290,9 @@ class CSelectStrInDocTableCol(CEnumInDocTableCol):
     # а на экране рисуется комбо-бокс с соотв. значениями
 
     def __init__(self, title, fieldName, width, values, **params):
-        CEnumInDocTableCol.__init__(self, title, fieldName, width, values, **params)
+        ignoreList = [u'RLS']
+        newValue = [val for val in values if forceString(val) not in ignoreList]
+        CEnumInDocTableCol.__init__(self, title, fieldName, width, newValue, **params)
 
 
     def toString(self, val, record):

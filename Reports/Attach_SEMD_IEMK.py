@@ -109,11 +109,23 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         self.getPreferences()
         self.cmbFinance.setTable('rbFinance', True)
         self.cmbFinance.setValue(0)
+        self.cmbFinance.setVisible(False)
+        self.cmbFinance.setEnabled(False)
         self.cmbSpeciality.setTable('rbSpeciality', True)
         self.cmbFilterIdentify.enableFilter(True)
+        self.cmbPostPerson.setTable('rbPost', True)
 
         self.edtFilterEventBegDate.setDate(QDate.currentDate())
         self.edtFilterEventEndDate.setDate(QDate.currentDate())
+
+        self.edtFilterLastName.setVisible(False)
+        self.edtFilterFirstName.setVisible(False)
+        self.edtFilterPatrName.setVisible(False)
+        self.edtFilterEventId.setVisible(False)
+        self.cmbFilterOrgStructure.setVisible(False)
+        self.cmbActionType.setVisible(False)
+        self.cmbEventType.setVisible(False)
+        self.cmbExportSuccess.setVisible(False)
 
     def updateFilterIdentify(self, signal=False):
         self.cmbFilterIdentify.clear()
@@ -181,6 +193,9 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         if forceBool(self.appPrefs.get('AttachSEMDChkEventType', False)):
             self.chkFilterEventType.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkEventType', False)))
 
+        if forceBool(self.appPrefs.get('AttachSEMDChkFinance', False)):
+            self.chkFinance.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkFinance', False)))
+
         if forceBool(self.appPrefs.get('AttachSEMDChkDateExecActionBegDate', False)):
             self.chkFilterDateExecActionBegDate.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkDateExecActionBegDate', False)))
         if forceBool(self.appPrefs.get('AttachSEMDChkDateExecActionEndDate', False)):
@@ -198,6 +213,9 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
 
         if forceBool(self.appPrefs.get('AttachSEMDChkIdentify', False)):
             self.chkFilterIdentify.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkIdentify', False)))
+
+        if forceBool(self.appPrefs.get('AttachSEMDChkExportSuccess', False)):
+            self.chkFilterIExportSuccess.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkExportSuccess', False)))
         
         if forceBool(self.appPrefs.get('AttachSEMDChkExportErrors', False)):
             self.chkFilterExportErrors.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkExportErrors', False)))
@@ -209,6 +227,16 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         else:
             self.edtFilterSchematronErrors.setVisible(False)
 
+        if forceBool(self.appPrefs.get('AttachSEMDChkPostPerson', False)):
+            self.chkPostPerson.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkPostPerson', False)))
+        else:
+            self.cmbPostPerson.setVisible(False)
+
+        if forceBool(self.appPrefs.get('AttachSEMDChkSpeciality', False)):
+            self.chkSpeciality.setChecked(forceBool(self.appPrefs.get('AttachSEMDChkSpeciality', False)))
+        else:
+            self.cmbSpeciality.setVisible(False)
+
         self.applyFilters()
 
     def setPreferences(self):
@@ -218,6 +246,7 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         self.appPrefs['AttachSEMDChkEventId'] = toVariant(self.chkFilterEventId.isChecked())
         self.appPrefs['AttachSEMDChkActionType'] = toVariant(self.chkFilterActionType.isChecked())
         self.appPrefs['AttachSEMDChkEventType'] = toVariant(self.chkFilterEventType.isChecked())
+        self.appPrefs['AttachSEMDChkFinance'] = toVariant(self.chkFinance.isChecked())
 
         self.appPrefs['AttachSEMDChkDateExecActionBegDate'] = toVariant(self.chkFilterDateExecActionBegDate.isChecked())
         self.appPrefs['AttachSEMDChkDateExecActionEndDate'] = toVariant(self.chkFilterDateExecActionEndDate.isChecked())
@@ -229,8 +258,11 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         self.appPrefs['AttachSEMDChkAttachFileEndDate'] = toVariant(self.chkFilterAttachFileEndDate.isChecked())
 
         self.appPrefs['AttachSEMDChkIdentify'] = toVariant(self.chkFilterIdentify.isChecked())
+        self.appPrefs['AttachSEMDChkExportSuccess'] = toVariant(self.chkFilterIExportSuccess.isChecked())
         self.appPrefs['AttachSEMDChkSchematronErrors'] = toVariant(self.chkFilterSchematronErrors.isChecked())
         self.appPrefs['AttachSEMDChkExportErrors'] = toVariant(self.chkFilterExportErrors.isChecked())
+        self.appPrefs['AttachSEMDChkPostPerson'] = toVariant(self.chkPostPerson.isChecked())
+        self.appPrefs['AttachSEMDChkSpeciality'] = toVariant(self.chkSpeciality.isChecked())
 
 
     def sortByColumn(self, column, sortBy=None):
@@ -355,16 +387,24 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         self.chkFilterOrgStructure.setChecked(False)
         self.chkFilterActionType.setChecked(False)
         self.chkFilterEventType.setChecked(False)
+        self.chkFinance.setChecked(False)
         self.chkFilterIdentify.setChecked(False)
+        self.chkFilterIExportSuccess.setChecked(False)
+        self.cmbExportSuccess.setCurrentIndex(0)
         self.chkFilterExportErrors.setChecked(False)
         self.chkFilterSchematronErrors.setChecked(False)
         self.cmbFilterIdentify.setEnabled(False)
         self.cmbFilterIdentify.setCurrentIndex(0)
         self.cmbFilterIdentify.clearItemChecked()
         self.cmbFilterIdentify.setToolTip("")
+        self.chkSpeciality.setChecked(False)
         self.cmbSpeciality.clearItemChecked()
         self.cmbSpeciality.setToolTip("")
         self.cmbSpeciality.setEditText("")
+        self.chkPostPerson.setChecked(False)
+        self.cmbPostPerson.clearItemChecked()
+        self.cmbPostPerson.setToolTip("")
+        self.cmbPostPerson.setEdtText("")
         self.cmbFinance.setValue(0)
         self.applyFilters()
 
@@ -410,7 +450,9 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         attachFileBegDate = None
         attachFileEndDate = None
         uploadedDocs = None
+        exportSuccess = None
         actionType = None
+        financeId = None
         identify = None
         eventType = None
 
@@ -445,11 +487,21 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
 
         if self.chkFilterActionType.isChecked():
             actionType = self.cmbActionType.value()
-        financeId = self.cmbFinance.value()
-        
-        specialityId = self.cmbSpeciality.value()
+        if self.chkFinance.isChecked():
+            financeId = self.cmbFinance.value()
+
+        specialityId = None
+
+        if self.chkSpeciality.isChecked():
+            specialityId = self.cmbSpeciality.value()
         if specialityId:
             specialityId = specialityId.split(',')
+
+        postId = None
+        if self.chkPostPerson.isChecked():
+            postId = self.cmbPostPerson.value()
+        if postId:
+            postId = postId.split(',')
 
         if self.chkFilterEventType.isChecked():
             eventType = self.cmbEventType.value()
@@ -459,8 +511,8 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
             identify = ", ".join(self.getListIdentify())
             result['listFilterIdentify'] = identify
 
-        #if self.chkFilterIExportSuccess.isChecked():
-        #    exportSuccess = self.cmbExportSuccess.currentIndex()
+        if self.chkFilterIExportSuccess.isChecked():
+            exportSuccess = self.cmbExportSuccess.currentIndex()
 
         actionNoFile = self.cmbFilterIsFile.currentIndex()
         actionNoFile = True if actionNoFile == 1 else False
@@ -492,8 +544,10 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
                        validationResultCodes=validationResultCodes,
                        financeId=financeId,
                        specialityId=specialityId,
+                       postId=postId,
                        actionNoFile=actionNoFile,
-                       uploadedDocs=uploadedDocs
+                       uploadedDocs=uploadedDocs,
+                       exportSuccess=exportSuccess
                        )
         QtGui.qApp.restoreOverrideCursor()
         self.rowCount()
@@ -524,41 +578,61 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
     @pyqtSignature('bool')
     def on_chkFilterLastName_toggled(self):
         if self.chkFilterLastName.isChecked():
+            self.edtFilterLastName.setVisible(True)
             self.edtFilterLastName.setEnabled(True)
             self.edtFilterLastName.setFocus()
         else:
+            self.edtFilterLastName.setVisible(False)
             self.edtFilterLastName.setDisabled(True)
 
     @pyqtSignature('bool')
     def on_chkFilterFirstName_toggled(self):
         if self.chkFilterFirstName.isChecked():
+            self.edtFilterFirstName.setVisible(True)
             self.edtFilterFirstName.setEnabled(True)
             self.edtFilterFirstName.setFocus()
         else:
+            self.edtFilterFirstName.setVisible(False)
             self.edtFilterFirstName.setDisabled(True)
 
     @pyqtSignature('bool')
     def on_chkFilterEventId_toggled(self):
         if self.chkFilterEventId.isChecked():
+            self.edtFilterEventId.setVisible(True)
             self.edtFilterEventId.setEnabled(True)
             self.edtFilterEventId.setFocus()
         else:
+            self.edtFilterEventId.setVisible(False)
             self.edtFilterEventId.setDisabled(True)
             
     @pyqtSignature('bool')
     def on_chkFilterActionType_toggled(self, check):
         if self.chkFilterActionType.isChecked():
+            self.cmbActionType.setVisible(True)
             self.cmbActionType.setEnabled(True)
             self.cmbActionType.setFocus()
         else:
+            self.cmbActionType.setVisible(False)
             self.cmbActionType.setDisabled(True)
+
+    @pyqtSignature('bool')
+    def on_chkFinance_toggled(self, check):
+        if self.chkFinance.isChecked():
+            self.cmbFinance.setVisible(True)
+            self.cmbFinance.setEnabled(True)
+            self.cmbFinance.setFocus()
+        else:
+            self.cmbFinance.setVisible(False)
+            self.cmbFinance.setDisabled(True)
 
     @pyqtSignature('bool')
     def on_chkFilterEventType_toggled(self, check):
         if self.chkFilterEventType.isChecked():
+            self.cmbEventType.setVisible(True)
             self.cmbEventType.setEnabled(True)
             self.cmbEventType.setFocus()
         else:
+            self.cmbEventType.setVisible(False)
             self.cmbEventType.setDisabled(True)
 
     @pyqtSignature('bool')
@@ -576,17 +650,21 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
     @pyqtSignature('bool')
     def on_chkFilterPatrName_toggled(self):
         if self.chkFilterPatrName.isChecked():
+            self.edtFilterPatrName.setVisible(True)
             self.edtFilterPatrName.setEnabled(True)
             self.edtFilterPatrName.setFocus()
         else:
+            self.edtFilterPatrName.setVisible(False)
             self.edtFilterPatrName.setDisabled(True)
 
     @pyqtSignature('bool')
     def on_chkFilterOrgStructure_toggled(self):
         if self.chkFilterOrgStructure.isChecked():
+            self.cmbFilterOrgStructure.setVisible(True)
             self.cmbFilterOrgStructure.setEnabled(True)
             self.cmbFilterOrgStructure.setFocus()
         else:
+            self.cmbFilterOrgStructure.setVisible(False)
             self.cmbFilterOrgStructure.setDisabled(True)
 
     @pyqtSignature('bool')
@@ -638,6 +716,13 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
             self.edtFilterAttachFileEndDate.setDisabled(True)
 
     @pyqtSignature('bool')
+    def on_chkFilterIExportSuccess_toggled(self, check):
+        if self.chkFilterIExportSuccess.isChecked():
+            self.cmbExportSuccess.setVisible(True)
+        else:
+            self.cmbExportSuccess.setVisible(False)
+
+    @pyqtSignature('bool')
     def on_chkFilterExportErrors_toggled(self, check):
         self.edtFilterExportErrors.setText(u'')
         if self.chkFilterExportErrors.isChecked():
@@ -679,6 +764,27 @@ class CAttach_SEMD_IEMK(CDialogBase, Ui_Attach_SEMD_IEMK_Dialog, CRecordLockMixi
         else:
             self.edtFilterSchematronErrors.setVisible(False)
             self.modelActionFileAttachSort.removeFilter('StatusSchematron')
+
+    @pyqtSignature('bool')
+    def on_chkSpeciality_toggled(self, check):
+        if self.chkSpeciality.isChecked():
+            self.cmbSpeciality.setVisible(True)
+            self.cmbSpeciality.setEnabled(True)
+            self.cmbSpeciality.setFocus()
+        else:
+            self.cmbSpeciality.setVisible(False)
+            self.cmbSpeciality.setEnabled(False)
+
+
+    @pyqtSignature('bool')
+    def on_chkPostPerson_toggled(self, check):
+        if self.chkPostPerson.isChecked():
+            self.cmbPostPerson.setVisible(True)
+            self.cmbPostPerson.setEnabled(True)
+            self.cmbPostPerson.setFocus()
+        else:
+            self.cmbPostPerson.setVisible(False)
+            self.cmbPostPerson.setEnabled(False)
 
     @pyqtSignature('QString')
     def on_edtFilterSchematronErrors_textChanged(self, text):
@@ -917,6 +1023,8 @@ class CActionFileAttachModel(CRecordListModel):
         self.addCol(CInDocTableCol(u'Дата \nприкрепления', 'documentDate', 20)).setReadOnly()
         self.addCol(CInDocTableCol(u'Назначил', 'setPerson', 20)).setReadOnly()
         self.addCol(CInDocTableCol(u'Врач', 'person', 20)).setReadOnly()
+        self.addCol(CInDocTableCol(u'Должность', 'pPostName', 20)).setReadOnly()
+        self.addCol(CInDocTableCol(u'Специальность', 'pSpecialityName', 20)).setReadOnly()
         self.addCol(CInDocTableCol(u'Подразделение', 'orgStructureName', 20)).setReadOnly()
         self.addCol(CInDocTableCol(u'Имя файла', 'fileName', 40)).setReadOnly()
         self.addCol(CInDocTableCol(u'Дата \nподписания \nЭЦП врача', 'date_sign_ecp_person', 40)).setReadOnly()
@@ -963,8 +1071,8 @@ class CActionFileAttachModel(CRecordListModel):
                  orgStructureList=None, begDate=None, endDate=None, actionType=None, personId=None,
                  identify=None, eventType=None, dateExecActionBegDate=None, dateExecActionEndDate=None,
                  eventBegDate=None, eventEndDate=None, attachFileBegDate=None, attachFileEndDate=None,
-                 validationResultCodes=None, specialityId=None, personSNILS=None,
-                 financeId=None, actionNoFile=None, uploadedDocs=None):
+                 validationResultCodes=None, specialityId=None, postId=None, personSNILS=None,
+                 financeId=None, actionNoFile=None, uploadedDocs=None, exportSuccess=None):
 
         db = QtGui.qApp.db
 
@@ -975,6 +1083,8 @@ class CActionFileAttachModel(CRecordListModel):
         tableEvent = db.table('Event')
         tablePerson = db.table('Person')
         tablePersonOrgStructure = db.table('Person').alias('pOrgStructure')
+        tablePersonSpeciality = db.table('rbSpeciality').alias('pSpeciality')
+        tablePersonPost = db.table('rbPost').alias('pPost')
         tableSetPersonOrgStructure = db.table('Person').alias('labPers')
         tableOrgStructureLab = db.table('OrgStructure').alias('oslabPers')
         tableOrgStructure = db.table('OrgStructure').alias('os')
@@ -986,6 +1096,9 @@ class CActionFileAttachModel(CRecordListModel):
         tableActionFileAttachExport = db.table('Action_FileAttach_Export').alias('afe')
         tableAccountingSystem = db.table('rbAccountingSystem').alias('rbAS')
         tableContract = db.table('Contract')
+        tableActionFLPrintTemplate = db.table('Action_FileAttach_PrintTemplate')
+        tableActionFLPrintTemplatePDF = db.table('Action_FileAttach_PrintTemplate').alias('afaptpdf')
+        tableEventExport = db.table('Event_Export').alias('ee')
 
         # Общие колонки на вывод
         cols0 = [
@@ -1005,6 +1118,8 @@ class CActionFileAttachModel(CRecordListModel):
             ELSE  concat( labPers.code,'|', formatPersonName(labPers.id))    END as person""",
             u"""CASE WHEN ati.value != '291' THEN  os.name
             ELSE  oslabPers.name END as orgStructureName""",
+            u""" pSpeciality.name as pSpecialityName """,
+            u""" pPost.name as  pPostName """
         ]
 
         # Колонки первого запроса
@@ -1016,7 +1131,7 @@ class CActionFileAttachModel(CRecordListModel):
             tableActionFileAttach['orgSigningDatetime'].alias('fileAttachDatetime'),
             tableActionFileAttachExport['dateTime'].alias('export_date'),
             tableActionFileAttachExport['note'].alias('StatusSchematron'),
-            u"""if(afe.id is null and IM2.id IS NULL and IM1.id IS NULL, '', IF((afe.success = 1 or afe.note = 'XML - документ не подписан') OR IM2.id IS NOT NULL OR IM1.id IS NOT NULL, 'успешно', 'ошибка')) as export_success""",
+            u"""if(afe.id is null and IM2.id IS NULL and IM1.id IS NULL, '', IF((afe.success = 1 or afe.note = 'XML - документ не подписан') OR IM2.id IS NOT NULL OR IM1.id IS NOT NULL OR (ee.success = 1), 'успешно', IF(ee.success = 0,concat('ошибка', ' | ', ee.note),'ошибка'))) as export_success""",
             u"""case
             when IM1.RemdRegNumber                      then CONCAT('Успех - ', IM1.RemdRegNumber)
             when IM1.id is NULL AND IM2.status = 'Success' then 'Ожидается валидация документа на федеральном уровне'
@@ -1069,11 +1184,14 @@ class CActionFileAttachModel(CRecordListModel):
         tableQuery0 = tableQuery0.leftJoin(tableEventType, tableEventType['id'].eq(tableEvent['eventType_id']))
         tableQuery0 = tableQuery0.leftJoin(tableClient, tableClient['id'].eq(tableEvent['client_id']))
         tableQuery0 = tableQuery0.leftJoin(tablePersonOrgStructure, tablePersonOrgStructure['id'].eq(tableAction['person_id']))
+        # tablePersonOrgStructure -
+        tableQuery0 = tableQuery0.leftJoin(tablePersonSpeciality, tablePersonSpeciality['id'].eq(tablePersonOrgStructure['speciality_id']))
+        tableQuery0 = tableQuery0.leftJoin(tablePersonPost, tablePersonPost['id'].eq(tablePersonOrgStructure['post_id']))
         tableQuery0 = tableQuery0.leftJoin(tableOrgStructure, tableOrgStructure['id'].eq(tablePersonOrgStructure['orgStructure_id']))
         tableQuery0 = tableQuery0.leftJoin(tableSetPersonOrgStructure, tableSetPersonOrgStructure['id'].eq(tableAction['setPerson_id']))
         tableQuery0 = tableQuery0.leftJoin(tableOrgStructureLab, tableOrgStructureLab['id'].eq(tableSetPersonOrgStructure['orgStructure_id']))
         tableQuery0 = tableQuery0.leftJoin(tableContract, tableContract['id'].eq(tableEvent['contract_id']))
-
+        tableQuery0 = tableQuery0.leftJoin(tableEventExport, u""" ee.master_id = Event.id and ee.id = (select max(Event_Export.id) from Event_Export where Event_Export.master_id = Event.id) """ )
         if uploadedDocs:
             tableQuery0 = tableQuery0.leftJoin(tableActionFileAttach,
                                                u"""
@@ -1081,6 +1199,8 @@ class CActionFileAttachModel(CRecordListModel):
                                      WHERE    afa.master_id = a.id    AND afa.deleted = 0
                                        AND ( right(SUBSTRING_INDEX(afa.path, '/', -1 ),  3) = "xml" AND RIGHT(rbAS.urn, 3)= "cda") )
                                                """)
+            
+            tableQuery0 = tableQuery0.innerJoin(tableActionFLPrintTemplate, db.joinAnd([tableActionFLPrintTemplate['id'].eq(tableActionFileAttach['id']), tableActionFLPrintTemplate['template_id'].isNotNull()]))
         else:
             tableQuery0 = tableQuery0.leftJoin(tableActionFileAttach,
                                                u"""
@@ -1093,6 +1213,9 @@ class CActionFileAttachModel(CRecordListModel):
                                     afaPDF.id =(  SELECT    MAX(id) FROM    Action_FileAttach afa 
                                     WHERE    afa.master_id = a.id    AND afa.deleted = 0 AND right(SUBSTRING_INDEX(afa.path, '/', -1 ),  3) = "pdf" )
                                                """)
+
+            tableQuery0 = tableQuery0.leftJoin(tableActionFLPrintTemplate, [tableActionFLPrintTemplate['id'].eq(tableActionFileAttach['id'])])
+            tableQuery0 = tableQuery0.leftJoin(tableActionFLPrintTemplatePDF, [tableActionFLPrintTemplatePDF['id'].eq(tableActionFileAttachPDF['id'])])
 
         tableQuery0 = tableQuery0.leftJoin(tableActionFileAttachExport,
                                            u"""afe.id = (SELECT MAX(id) FROM Action_FileAttach_Export afae WHERE afa.id = afae.master_id)""")
@@ -1108,15 +1231,16 @@ class CActionFileAttachModel(CRecordListModel):
                                            Information_Messages WHERE typeMessages = 'REMDStatus' AND IdMedDocumentMis_id = afe.master_id )
                                            """)
 
+        hasTemplateCond = u"""(Action_FileAttach_PrintTemplate.template_id IS NOT NULL OR afaptpdf.template_id IS NOT NULL)"""
         if uploadedDocs:
             cond1 = cond0 + [u"""afa.id IS not NULL"""]
             cond2 = cond0
         elif uploadedDocs == False:
-            cond1 = cond0 + [u"""afaPDF.id IS not NULL"""] + [u"""afa.id IS NULL"""]
+            cond1 = cond0 + [u"""afaPDF.id IS not NULL""", u"""afa.id IS NULL""", u"""afaptpdf.template_id IS NOT NULL"""]
             cond2 = cond0
         else:
-            cond2 = cond0 + [u"""afaPDF.id IS NULL"""] + [u"""afa.id IS NULL"""]
-            cond1 = cond0
+            cond1 = cond0 + [hasTemplateCond]
+            cond2 = cond0 + [u"""afaPDF.id IS NULL""", u"""afa.id IS NULL"""]
 
         tableQuery1 = tableQuery0
         tableQuery2 = tableQuery0
@@ -1220,17 +1344,28 @@ class CActionFileAttachModel(CRecordListModel):
             appendCond("{0} IN ({1})".format(tableActionTypeIdentification['value'], identify))
 
         if eventType:
-            appendCond(tableEventType['id'].inlist([eventType]))
+            appendCond(tableEventType['id'].inlist(eventType.split(",")))
 
         if financeId:
             appendCond(tableContract['finance_id'].eq(financeId))
         
         if specialityId:
             appendCond(tablePersonOrgStructure['speciality_id'].inlist(specialityId))
-        #/\/\/\/\/\/\/\/\/\/\/\/\Filter/\/\/\/\/\/\/\/\/\/\/\
 
-        stmt1 = db.selectStmt(tableQuery1, cols1, cond1, 'a.id')  # С прикрепленными файлами
-        stmt2 = db.selectStmt(tableQuery2, cols2, cond2, 'a.id')  # Без прикрепленных файлов
+        if postId:
+            appendCond(tablePersonOrgStructure['post_id'].inlist(postId))
+
+        havi = ''
+        if exportSuccess:
+            if exportSuccess == 1:
+                havi = u"export_success = ''"
+            elif exportSuccess == 2:
+                havi = u"export_success = 'успешно'"
+            elif exportSuccess == 3:
+                havi = u"export_success like 'ошибк%'"
+        #/\/\/\/\/\/\/\/\/\/\/\/\Filter/\/\/\/\/\/\/\/\/\/\/\
+        stmt1 = db.selectHavingStmt(tableQuery1, cols1, cond1, havi, 'a.id')  # С прикрепленными файлами
+        stmt2 = db.selectHavingStmt(tableQuery2, cols2, cond2, havi, 'a.id')  # Без прикрепленных файлов
 
         if actionNoFile:
             stmt = stmt2

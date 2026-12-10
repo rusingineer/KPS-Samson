@@ -51,6 +51,7 @@ class CEventPage(Ui_eventPage, QtGui.QWidget):
         self.grbParam.setEnabled(planningCheck)
         self.edtPlanningFreq.setValue(forceInt(props.get('paramPlanningFreq', DefaultPlanningFreq)))
         self.cmbPlanningBegDate.setCurrentIndex(forceInt(props.get('paramPlanningBegDate', DefaultPlanningBegDate)))
+        self.cmbDeathPlace.setCurrentIndex(forceInt(props.get('deathPlaceLocAddressOrLpu', 0)))
 
 
     def getProps(self, props):
@@ -63,6 +64,7 @@ class CEventPage(Ui_eventPage, QtGui.QWidget):
         props['paramPlanningCheck'] = toVariant(self.chkPlanningParam.isChecked())
         props['paramPlanningFreq'] = toVariant(self.edtPlanningFreq.value())
         props['paramPlanningBegDate'] = toVariant(self.cmbPlanningBegDate.currentIndex())
+        props['deathPlaceLocAddressOrLpu'] = toVariant(self.cmbDeathPlace.currentIndex())
 
 
     @pyqtSignature('bool')

@@ -120,6 +120,8 @@ from RefBooks.NomenclatureActiveSubstance.ActiveSubstanceComboBox import CActive
 from RefBooks.ObservationSubgroup.ObservationSubgroupComboBox import CObservationSubgroupInDocTableCol
 from Registry.Ui_ClientEditDialog             import Ui_Dialog
 from datetime import date, timedelta
+from collections import OrderedDict
+from library.DialogBase import CDialogBase
 
 class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
     prevAddress = None
@@ -453,6 +455,8 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         chkActSocStat = getPref(QtGui.qApp.preferences.appPrefs, 'clientEditDialogChkShowOnlyActiveSocStatuses', False )
         self.chkShowOnlyActiveSocStatuses.setChecked(forceBool(chkActSocStat))
         self.socStatusChanged.connect(self.addPlanProfOsmotrSocStatusRecord,Qt.QueuedConnection)
+
+        self.btnFindBirthCert.setVisible(False)
 
 
     def on_chkShowOnlyActiveSocStatuses_stateChanged(self):
@@ -1248,6 +1252,9 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         self.syncPersonalInfo()
         if self.edtBirthDate.date():
             self.hide_show_btn_findNR()
+            self.btnFindBirthCert.setVisible(bool(date <= QDate().currentDate() < date.addMonths(2)))
+        else:
+            self.btnFindBirthCert.setVisible(False)
 
 
     @pyqtSignature('QDate')
@@ -5456,7 +5463,303 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         
     @pyqtSignature('')
     def on_btn_FERZL_clicked(self):
-        self._getInsuranceStatusFromFERZL()
+        # self._getInsuranceStatusFromFERZL() метод получения полиса, отправлен в архив, вместо него сейчас getPersonDataFrom
+        self.getPersonDataFromFerzl()
+        
+    def getPersonDataFromFerzl(self):
+        from Registry.Ferzl_service import Ferzl_service
+        try:
+            service = Ferzl_service()
+            param_dict = self.param_ferzl(u'ATTACH')
+            param_dict = self.param_ferzl(u'ATTACH')
+
+            loadingDialog = QtGui.QDialog(self)
+            loadingDialog.setWindowTitle(u'Получение данных')
+            loadingDialog.setWindowModality(Qt.ApplicationModal)
+            loadingLayout = QtGui.QVBoxLayout(loadingDialog)
+            loadingLabel = QtGui.QLabel(u'Получение данных из ФЕРЗЛ...', loadingDialog)
+            loadingLabel.setAlignment(Qt.AlignCenter)
+            loadingLabel.setWordWrap(True)
+            loadingLayout.addWidget(loadingLabel)
+            loadingProgressBar = QtGui.QProgressBar(loadingDialog)
+            loadingProgressBar.setRange(0, 0)
+            loadingProgressBar.setTextVisible(False)
+            loadingLayout.addWidget(loadingProgressBar)
+            loadingDialog.setFixedWidth(320)
+            loadingDialog.adjustSize()
+            loadingDialog.show()
+            QtGui.qApp.processEvents()
+
+            # HTTP-запрос выполняем в отдельном потоке, чтобы не блокировать
+            # отрисовка формы загрузки (анимацию прогресс-бара)
+            import threading
+            originalRequestsGet = requests.get
+            requestResult = {}
+
+            def threadedRequestsGet(*args, **kwargs):
+                requestUrl = kwargs.get('url') or (args[0] if args else u'')
+                if threading.current_thread().name != 'MainThread' or 'MpiPersonInfo' not in forceString(requestUrl):
+                    return originalRequestsGet(*args, **kwargs)
+                requestResult['response'] = None
+                requestResult['error'] = None
+
+                def runRequest():
+                    try:
+                        requestResult['response'] = originalRequestsGet(*args, **kwargs)
+                    except Exception as e:
+                        requestResult['error'] = e
+
+                requestThread = threading.Thread(target=runRequest)
+                requestThread.daemon = True
+                requestThread.start()
+                while requestThread.isAlive():
+                    QtGui.qApp.processEvents()
+                    requestThread.join(0.05)
+                QtGui.qApp.processEvents()
+                if requestResult['error'] is not None:
+                    raise requestResult['error']
+                return requestResult['response']
+
+            requests.get = threadedRequestsGet
+            try:
+                result_service = service.getPersonDataFrom(param_dict, 1, True)
+            finally:
+                requests.get = originalRequestsGet
+                loadingDialog.close()
+                loadingDialog.deleteLater()
+                QtGui.qApp.processEvents()
+            if not result_service:
+                return None
+            if result_service.get('result') is False:
+                message = result_service.get('massges_info') or result_service.get('elements', '')
+                if message:
+                    buttons = QtGui.QMessageBox.Ok
+                    QtGui.QMessageBox.warning(QtGui.qApp.mainWindow,
+                                              u'Информация',
+                                              forceString(message),
+                                              buttons)
+                return None
+            if result_service:
+                if result_service.get('result', None):
+                    elements = result_service.get('elements', None)
+                    if elements:
+                        isPolicyDataConfirmed = False
+                        message = forceString(result_service.get('massges_info', u''))
+                        if message:
+                            msgBox = QtGui.QMessageBox(QtGui.QMessageBox.Information,
+                                                       u'Данные персоны, полученные из ФЕРЗЛ',
+                                                       message,
+                                                       QtGui.QMessageBox.Ok | QtGui.QMessageBox.Cancel,
+                                                       QtGui.qApp.mainWindow)
+                            msgBox.setButtonText(QtGui.QMessageBox.Ok, u'Обновить данные?')
+                            msgBox.setDefaultButton(QtGui.QMessageBox.Ok)
+                            if msgBox.exec_() != QtGui.QMessageBox.Ok:
+                                return None
+                            isPolicyDataConfirmed = True
+                        gender = elements.get('gender', None)
+                        if gender:
+                            if self.cmbSex.currentIndex() != forceInt(gender):
+                                self.cmbSex.setCurrentIndex(forceInt(gender))
+                        surname = elements.get('surname', None)
+                        if surname:
+                            self.edtLastName.setText(forceString(surname.capitalize()))
+                        firstName = elements.get('firstName', None)
+                        if firstName:
+                            self.edtFirstName.setText(forceString(firstName.capitalize()))
+                        patronymic = elements.get('patronymic', None)
+                        if patronymic:
+                            self.edtPatrName.setText(forceString(patronymic.capitalize()))
+                        birthDay = elements.get('birthDay', None)
+                        if birthDay:
+                            birthDay = QDate.fromString(birthDay, "dd.MM.yyyy")
+                            self.edtBirthDate.setDate(birthDay)
+                        deathDate = elements.get('deathDate', None)
+                        if deathDate:
+                            deathDateValue = QDate.fromString(deathDate, "dd.MM.yyyy")
+                            self.edtDeathDate.setDate(deathDateValue)
+                            self.chkDeathDate.setChecked(True)
+                        policy_list = elements.get('policy', None) or []
+                        if isinstance(policy_list, dict):
+                            policy_list = [policy_list]
+                        policy = {}
+                        for policy_item in policy_list:
+                            if not isinstance(policy_item, dict):
+                                continue
+                            policy = policy_item
+                            if policy_item.get('policy_pcyStatus', None) in (u'ДПП', u'ДНП'):
+                                break
+                        pcySer = policy.get('policy_pcySer', None)
+                        pcyType = policy.get('policy_pcyType', None)
+                        if pcyType == u'Х':
+                            pcyNum = policy.get('policy_enp', None) or policy.get('policy_pcyNum', None)
+                        else:
+                            pcyNum = policy.get('policy_pcyNum', None) or policy.get('policy_enp', None)
+                        polisDateB = policy.get('policy_pcyDateB', None)
+                        policy_pcyDateTo = policy.get('policy_pcyDateE', None)
+                        if pcyNum or pcySer:
+                            if pcyNum:
+                                self.edtCompulsoryPolisNumber.setText(pcyNum)
+                                self.cmbCompulsoryPolisType.setValue(1)
+                            if pcySer:
+                                self.edtCompulsoryPolisSerial.setText(pcySer)
+                            else:
+                                self.edtCompulsoryPolisSerial.setText('')
+                        if polisDateB:
+                            polisDateB = QDate.fromString(polisDateB, "dd.MM.yyyy")
+                            self.edtCompulsoryPolisBegDate.setDate(polisDateB)
+                        if len(policy_list) > 0:
+                            if policy_pcyDateTo:
+                                policy_pcyDateTo = QDate.fromString(policy_pcyDateTo, "dd.MM.yyyy")
+                                self.edtCompulsoryPolisEndDate.setDate(policy_pcyDateTo)
+                            else:
+                                self.edtCompulsoryPolisEndDate.setDate(QDate())
+                        if pcyType:
+                            pcyType_request = u"select id from rbPolicyKind where code = '/*CODE*/' "
+                            if pcyType in [u'П', u'Ц']:
+                                pcyType_request = pcyType_request.replace(u'/*CODE*/', u'3')
+                                pcyType_query = QtGui.qApp.db.query(pcyType_request)
+                                if pcyType_query.next():
+                                    pcyType_id = pcyType_query.record().value('id')
+                                    if pcyType_id:
+                                        self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
+                            elif pcyType == u'С':
+                                pcyType_request = pcyType_request.replace(u'/*CODE*/', u'1')
+                                pcyType_query = QtGui.qApp.db.query(pcyType_request)
+                                if pcyType_query.next():
+                                    pcyType_id = pcyType_query.record().value('id')
+                                    if pcyType_id:
+                                        self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
+                            elif pcyType == u'В':
+                                pcyType_request = pcyType_request.replace(u'/*CODE*/', u'2')
+                                pcyType_query = QtGui.qApp.db.query(pcyType_request)
+                                if pcyType_query.next():
+                                    pcyType_id = pcyType_query.record().value('id')
+                                    if pcyType_id:
+                                        self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
+                            elif pcyType == u'Э':
+                                pcyType_request = pcyType_request.replace(u'/*CODE*/', u'4')
+                                pcyType_query = QtGui.qApp.db.query(pcyType_request)
+                                if pcyType_query.next():
+                                    pcyType_id = pcyType_query.record().value('id')
+                                    if pcyType_id:
+                                        self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
+                            elif pcyType == u'К':
+                                pcyType_request = pcyType_request.replace(u'/*CODE*/', u'5')
+                                pcyType_query = QtGui.qApp.db.query(pcyType_request)
+                                if pcyType_query.next():
+                                    pcyType_id = pcyType_query.record().value('id')
+                                    if pcyType_id:
+                                        self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
+                        # enp = polis.get('policyNumEnp', None) - передаётся в одно поле с номером описание "Номер полиса ОМС или ЕНП" как определять енп или номер полиса я хз,
+                        # возможно если тип полиса "Х - Состояние на учёте без полиса ОМС" то это будет ЕНП, на текщий момент не знаю куда это прописать.
+                        #                             elif pcyType == u'Х':
+                        #                                 enp = polis.get('policyNumEnp', None)
+
+                        insurfCode = policy.get('policy_insurfCode', None)
+                        insurfOkato = policy.get('policy_okato', None)
+                        if insurfCode:
+                            insurf_request = u"SELECT id from Organisation WHERE 1=1 and 2=2 and 3=3"
+                            if insurfCode:
+                                insurf_request = insurf_request.replace(u'1=1',
+                                                                        u"smoCode = '" + forceString(insurfCode) + u"'")
+                            if insurfOkato:
+                                insurf_request = insurf_request.replace(u'2=2',
+                                                                        u"OKATO = '" + forceString(insurfOkato) + u"'")
+                            insurf_query = QtGui.qApp.db.query(insurf_request)
+                            if insurf_query.next():
+                                insurf_id = insurf_query.record().value('id')
+                                if insurf_id:
+                                    self.cmbCompulsoryPolisCompany.setValue(forceInt(insurf_id))
+                        else:
+                            insurf_string = u""
+                            if insurfCode:
+                                insurf_string = insurf_string + forceString(insurfCode)
+                            self.edtCompulsoryPolisName.setText(insurf_string)
+                        oip = elements.get('oip', None)
+                        if oip:
+                            request_identification = u"SELECT id FROM rbAccountingSystem  WHERE code = 'FERZL_patient'"
+                            query_identification = QtGui.qApp.db.query(request_identification)
+                            if query_identification.next():
+                                accountingSystemId = query_identification.record().value('id')
+                                exists = False
+                                if accountingSystemId:
+                                    for row, item in enumerate(self.modelClientIdentification.items()):
+                                        if forceInt(item.value('accountingSystem_id')) == forceInt(accountingSystemId):
+                                            exists = True
+                                            item.setValue('identifier', toVariant(forceString(oip)))
+                                            item.setValue('client_id', toVariant(forceRef(self.getClientId())))
+                                            self.modelClientIdentification.emitRowChanged(row)
+                                            break
+                                    if not exists:
+                                        record = self.modelClientIdentification.getEmptyRecord()
+                                        record.setValue('accountingSystem_id', toVariant(forceRef(accountingSystemId)))
+                                        record.setValue('identifier', toVariant(forceString(oip)))
+                                        record.setValue('client_id', toVariant(forceRef(self.getClientId())))
+                                        self.modelClientIdentification.items().append(record)
+
+    # если дата начала не изменилась или в текущей записи не заполнена — обновляется существующая запись вкладки «Полисы»;
+    # если дата начала другая — предыдущий период закрывается, добавляется новая запись;
+                        if isPolicyDataConfirmed and (pcyNum or pcySer):
+                            db = QtGui.qApp.db
+                            insurerId = self.cmbCompulsoryPolisCompany.value()
+                            insurerName = forceStringEx(self.edtCompulsoryPolisName.text())
+                            if not insurerName:
+                                insurerName = forceString(policy.get('policy_insurfName'))
+                            if not insurerName:
+                                insurerName = forceString(insurfCode)
+                            policyTypeId = self.cmbCompulsoryPolisType.value()
+                            if not policyTypeId:
+                                policyTypeId = forceRef(db.translate('rbPolicyType', 'code', '1', 'id'))
+                            policyKindId = self.cmbCompulsoryPolisKind.value()
+                            serial = forceStringEx(self.edtCompulsoryPolisSerial.text())
+                            number = forceStringEx(self.edtCompulsoryPolisNumber.text())
+                            begDate = forceDate(self.edtCompulsoryPolisBegDate.date())
+                            endDate = forceDate(self.edtCompulsoryPolisEndDate.date())
+                            checkDate = QDateTime().currentDateTime()
+
+                            policyRow, policyRecord = self.getCurrentPolicyJournalItem(True)
+                            currentBegDate = forceDate(policyRecord.value('begDate')) if policyRecord else QDate()
+                            if policyRow > -1 and (currentBegDate.isNull() or currentBegDate == begDate):
+                                # дата начала не изменилась - обновляем существующую запись журнала
+                                self.modelPolicies.setValue(policyRow, 'serial', toVariant(serial))
+                                self.modelPolicies.setValue(policyRow, 'number', toVariant(number))
+                                self.modelPolicies.setValue(policyRow, 'insurer_id', toVariant(insurerId))
+                                self.modelPolicies.setValue(policyRow, 'policyType_id', toVariant(policyTypeId))
+                                self.modelPolicies.setValue(policyRow, 'policyKind_id', toVariant(policyKindId))
+                                self.modelPolicies.setValue(policyRow, 'name', toVariant(u'' if insurerId else insurerName))
+                                self.modelPolicies.setValue(policyRow, 'begDate', toVariant(begDate))
+                                self.modelPolicies.setValue(policyRow, 'endDate', toVariant(endDate))
+                                self.modelPolicies.setValue(policyRow, 'checkDate', toVariant(checkDate))
+                            else:
+                                # дата начала другая - закрываем предыдущий период и добавляем новую запись
+                                row = self.modelPolicies.getCurrentPolicyRowInt(True)
+                                if row > -1:
+                                    previousBegDate = forceDate(self.modelPolicies.items()[row].value('begDate'))
+                                    previousEndDate = forceDate(self.modelPolicies.items()[row].value('endDate'))
+                                    newEndDate = forceDate(begDate if begDate else QDate().currentDate()).addDays(-1)
+                                    if previousEndDate.isNull():
+                                        if previousBegDate > newEndDate:
+                                            newEndDate = previousBegDate
+                                        self.modelPolicies.setValue(row, 'endDate', toVariant(newEndDate))
+
+                                newRecord = self.modelPolicies.getEmptyRecord()
+                                row = self.modelPolicies.rowCount()
+                                newRecord.setValue('serial', toVariant(serial))
+                                newRecord.setValue('number', toVariant(number))
+                                newRecord.setValue('insurer_id', toVariant(insurerId))
+                                if not insurerId:
+                                    newRecord.setValue('name', toVariant(insurerName))
+                                newRecord.setValue('policyType_id', toVariant(policyTypeId))
+                                newRecord.setValue('policyKind_id', toVariant(policyKindId))
+                                newRecord.setValue('begDate', toVariant(begDate))
+                                newRecord.setValue('endDate', toVariant(endDate))
+                                newRecord.setValue('checkDate', toVariant(checkDate))
+                                self.modelPolicies.insertRecord(row, newRecord)
+                                self.setPolicyRecord(newRecord, True)
+
+        except Exception:
+            QtGui.qApp.logCurrentException()
+            raise
 
 
     def _getInsuranceStatusFromFERZL(self, enp=u'', isRetry=False):
@@ -5742,6 +6045,218 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         except Exception:
             QtGui.qApp.logCurrentException()
             raise
+
+
+    @pyqtSignature('')
+    def on_btnFindBirthCert_clicked(self):
+        db = QtGui.qApp.db
+        birthDate = self.edtBirthDate.date()
+        motherClientId = None
+        incorrectValuesList = []
+        if not birthDate or not (birthDate <= QDate().currentDate() < birthDate.addMonths(2)):
+            incorrectValuesList.append(u'Дата рождения некорректна или возраст больше 2-х месяцев!')
+        if self.modelBackwardRelations.items():
+            tableRBRT = db.table('rbRelationType')
+            cols = [
+                tableRBRT['id']
+            ]
+            cond = [
+                tableRBRT['isDirectRepresentative'].eq(1),
+                tableRBRT['regionalCode'].eq(1),
+                tableRBRT['leftSex'].eq(2)
+            ]
+            relationIdList = db.getIdList(tableRBRT, cols, cond)
+            if relationIdList:
+                for relative in self.modelBackwardRelations.items():
+                    if forceRef(relative.value('relativeType_id')) in relationIdList:
+                        motherClientId = forceRef(relative.value('client_id'))
+                        break
+                if not motherClientId:
+                    incorrectValuesList.append(u'Среди связей не найдена связь: мать-ребёнок!')
+            else:
+                incorrectValuesList.append(u'В справочнике не найден тип связи: мать-ребёнок!')
+        else:
+            incorrectValuesList.append(u'Необходимо добавить мать ребёнка в таблице связей пациента!!')
+
+        if motherClientId:
+            tableClient = db.table('Client')
+            cols = [
+                tableClient['lastName'],
+                tableClient['firstName'],
+                tableClient['patrName'],
+                tableClient['birthDate'],
+                tableClient['SNILS'],
+            ]
+            cond = [
+                tableClient['deleted'].eq(0),
+                tableClient['id'].eq(motherClientId),
+            ]
+            record = db.getRecordEx(tableClient, cols, cond)
+            if record:
+                motherLastName = forceString(record.value('lastName'))
+                motherFirstName = forceString(record.value('firstName'))
+                motherPatrName = forceString(record.value('patrName'))
+                motherBirthDate = forceDate(record.value('birthDate'))
+                snils = forceString(record.value('SNILS'))
+                if not motherLastName:
+                    incorrectValuesList.append(u'У матери не заполнен параметр: Фамилия!')
+                if not motherFirstName:
+                    incorrectValuesList.append(u'У матери не заполнен параметр: Имя!')
+                if not motherBirthDate:
+                    incorrectValuesList.append(u'У матери не заполнен параметр: Дата рождения!')
+
+        if incorrectValuesList:
+            title = u'Ошибка!'
+            message = u'Отсутствуют обязательные к заполнению параметры:\n'
+            missingMessage = u'\n'.join(u'  {0}. {1}'.format(i, val) for i, val in enumerate(incorrectValuesList, start=1))
+            message += missingMessage
+            QtGui.QMessageBox().critical(self, title, message, QtGui.QMessageBox.Close)
+            return
+
+        from library.JsonRpc.client import CJsonRpcClent
+
+        url = forceString(QtGui.qApp.preferences.appPrefs.get('TFCPUrl', ''))
+        url = url.replace('${dbServerName}', QtGui.qApp.preferences.dbServerName)
+        if not url:
+            url = forceString(QtGui.qApp.db.translate('GlobalPreferences', 'code', 'PHP_ServicesUrl', 'value'))
+            url = "http://%s/ident/handler.php" % (url if url else QtGui.qApp.preferences.dbServerName)
+
+        client = CJsonRpcClent(url)
+
+        params = dict()
+        params['surname'] = motherLastName
+        params['name'] = motherFirstName
+        if motherPatrName:
+            params['patronymic'] = motherPatrName
+        params['birthDate'] = forceString(motherBirthDate.toString('yyyy-MM-ddT00:00:00'))
+
+        try:
+            result = QtGui.qApp.callWithWaitCursor(self, client.call, methodName="findBirthCertificatesByMother", params=params, timeout=600)
+        except Exception as e:
+            message = u'Ошибка при запросе к сервису Демографии\nАдрес: %s\n' \
+                      u'Метод findBirthCertificatesByMother\n%s' % (url, exceptionToUnicode(e))
+            QtGui.QMessageBox.warning(self, u'Сервис Демографии', message, QtGui.QMessageBox.Close)
+            return
+
+        if result['ok']:
+            count = forceInt(result['count'])
+            if count > 1:
+                columns = OrderedDict([
+                    ('birthNumber', {'title': u'Порядковый номер ребенка при рождении', 'align': 'center'}),
+                    ('birthDateTime', {'title': u'Дата и время рождения', 'type': 'datetime', 'align': 'center'}),
+                    ('certSerial', {'title': u'Серия МСР', 'align': 'center'}),
+                    ('certNumber', {'title': u'Номер МСР', 'align': 'center'}),
+                    ('certDateTime', {'title': u'Дата МСР', 'type': 'date'}),
+                    ('gender', {'title': u'Пол', 'values': {0: u'Н', 1: u'М', 2: u'Ж'}, 'align': 'center'}),
+                    ('birthHeight', {'title': u'Рост', 'align': 'center'}),
+                    ('birthWeight', {'title': u'Вес', 'align': 'center'}),
+                ])
+                findResult = CRowSelectDialog.choose(result['findResultsList'], columns, title=u'Выберите МСР для заполнения!')
+                if not findResult:
+                    #QtGui.QMessageBox.critical(self, u'Сервис Демографии', u'МСР не выбрано!', QtGui.QMessageBox.Close)
+                    return
+            elif count:
+                if isinstance(result['findResultsList'], list):
+                    findResult = result['findResultsList'][0]
+                else:
+                    findResult = result['findResultsList']
+            else:
+                message = u'Сервис вернул пустой ответ (данные отсутствуют).'
+                QtGui.QMessageBox.information(self, u'Сервис Демографии', message, QtGui.QMessageBox.Ok)
+                return
+
+            docSerial, docNumber, docDate = findResult.get('certSerial', None), findResult.get('certNumber', None), findResult.get('certDateTime', None)
+
+            birthDateTime = QDateTime().fromString(findResult.get('birthDateTime', None), 'yyyy-MM-ddThh:mm:ss')
+            gender = forceInt(findResult.get('gender', 0))
+            birthHeigh = forceInt(findResult.get('birthHeight', 0))
+            birthWeight = forceInt(findResult.get('birthWeight', 0))
+            birthNumber = forceInt(findResult.get('birthNumber', 0))
+            docDate = QDate.fromString(docDate[:10], 'yyyy-MM-dd')
+
+            message = u"""Найденное медицинское свидетельство о рождении:
+  Серия МСР: {docSerial}
+  Номер МСР: {docNumber}
+  Дата МСР: {docDate}
+  Дата и время рождения: {birthDateTime}
+  Пол: {gender}
+  Порядковый номер ребенка при рождении: {birthNumber}
+  Рост: {birthHeigh}
+  Вес: {birthWeight}
+Заполнить данные в рег. карту?
+            """.format(docSerial=docSerial,
+                       docNumber=docNumber,
+                       docDate=docDate.toString('dd.MM.yyyy'),
+                       birthDateTime=birthDateTime.toString('dd.MM.yyyy HH:mm:ss'),
+                       gender={0: u'Н', 1: u'М', 2: u'Ж'}.get(gender),
+                       birthNumber=birthNumber,
+                       birthHeigh=birthHeigh,
+                       birthWeight=birthWeight,)
+
+            if QtGui.QMessageBox.question(self, u'Сервис Демографии',
+                                          message,
+                                          QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
+                                          QtGui.QMessageBox.No) != QtGui.QMessageBox.Yes:
+                return
+
+            tableRBDTI = db.table('rbDocumentType_Identification')
+            tableRBAS = db.table('rbAccountingSystem')
+            table = tableRBDTI.innerJoin(tableRBAS, tableRBAS['urn'].eq('urn:oid:1.2.643.5.1.13.13.99.2.48'))
+            record = db.getRecordEx(table, tableRBDTI['master_id'], [tableRBDTI['value'].eq('24')])
+            if not record:
+                QtGui.QMessageBox.information(self, u'Сервис Демографии',
+                                              u'С справочнике не найден документ с идентификацией: Медицинское свидетельство о рождении!',
+                                              QtGui.QMessageBox.Close)
+                return
+            docTypeId = forceRef(record.value('master_id'))
+
+            docChange = bool(
+                not self.cmbDocType.value() or
+                self.cmbDocType.value() == docTypeId or
+                (self.cmbDocType.value() != docTypeId and not self.edtDocNumber.text() and not (self.edtDocSerialLeft.text() or self.edtDocSerialRight.text()))
+            )
+
+            if docChange:
+                self.cmbDocType.setValue(docTypeId)
+                self.edtDocSerialLeft.setText(docSerial)
+                self.edtDocNumber.setText(docNumber)
+                self.edtDocSerialRight.setText(u'')
+                self.edtDocOriginCode.setText(u'')
+                self.edtDocOrigin.setText(u'')
+                if docDate and docDate.isValid():
+                    self.edtDocDate.setDate(docDate)
+                else:
+                    self.edtDocDate.setDate(QDate())
+            else:
+                currentDocRecord = getClientDocument(self.itemId())
+                currentDocRecord.setNull('id')
+                currentDocRecord.changed = True
+                birthCertRecord = self.modelIdentificationDocs.getEmptyRecord()
+                birthCertRecord.setValue('documentType_id', QVariant(docTypeId))
+                birthCertRecord.setValue('serial', QVariant(docSerial))
+                birthCertRecord.setValue('number', forceString(docNumber))
+                birthCertRecord.setValue('date', QVariant(docDate))
+                birthCertRecord.changed = True
+                self.modelIdentificationDocs.items().append(birthCertRecord)
+                self.modelIdentificationDocs.items().append(currentDocRecord)
+
+            if birthDateTime and birthDateTime.isValid():
+                self.edtBirthDate.setDate(birthDateTime.date())
+                self.edtBirthTime.setTime(birthDateTime.time())
+
+            self.cmbSex.setCurrentIndex(gender)
+
+            self.edtBirthHeight.setValue(birthHeigh)
+            self.edtBirthWeight.setValue(birthWeight)
+            self.edtBirthNumber.setValue(birthNumber)
+
+            #QtGui.QMessageBox.information(self, u'Сервис Демографии', u'Данные получены и записаны!', QtGui.QMessageBox.Close)
+        elif 'message' in result:
+            message = result['message']
+            QtGui.QMessageBox.warning(self, u'Сервис Демографии', message, QtGui.QMessageBox.Close)
+        else:
+            message = u'Неопознанная ошибка'
+            QtGui.QMessageBox.warning(self, u'Сервис Демографии', message, QtGui.QMessageBox.Close)
 
 def checkSNILSEntered(self):
     SNILS = unformatSNILS(forceStringEx(self.edtSNILS.text()))
@@ -8036,4 +8551,237 @@ class CCheckDatePolicyMessageBox(QtGui.QMessageBox):
 
     def on_correct(self):
         self.done(2)
+
+
+class CRowSelectDialog(CDialogBase):
+    ALIGN_MAP = {
+        'left': Qt.AlignLeft,
+        'right': Qt.AlignRight,
+        'center': Qt.AlignHCenter | Qt.AlignVCenter,
+    }
+
+    selected = pyqtSignal(dict)
+
+    def __init__(self, rows, columns, parent=None, dateFormat=u'dd.MM.yyyy', dateTimeFormat=u'dd.MM.yyyy HH:mm', title=u'Выберите строку', okText=u'ОК', cancelText=u'Отмена'):
+        super(CRowSelectDialog, self).__init__(parent)
+
+        self._rows = list(rows or [])
+        self._dateFormat = dateFormat
+        self._dateTimeFormat = dateTimeFormat
+        self._columns = self._normalizeColumns(columns)
+        self._result = None
+
+        self.setWindowTitle(title)
+        self.resize(740, 420)
+
+        self._buildUI(okText, cancelText)
+        self._fillTable()
+        self._updateOKState()
+
+
+    @classmethod
+    def choose(cls, rows, columns, parent=None, **kwargs):
+        dialog = cls(rows, columns, parent, **kwargs)
+        if dialog.exec_() == QtGui.QDialog.Accepted:
+            return dialog.resultRow()
+        return None
+
+
+    def resultRow(self):
+        return self._result
+
+
+    def selectedRow(self):
+        row = self._table.currentRow()
+        if 0 <= row < len(self._rows):
+            return self._rows[row]
+        return None
+
+
+    def _normalizeColumns(self, columns):
+        if isinstance(columns, dict):
+            items = list(columns.items())
+        else:
+            items = [(key, value) for key, value in columns]
+        return [(key, self._makeColumnSpec(value, key)) for key, value in items]
+
+
+    @classmethod
+    def _makeColumnSpec(cls, column, key):
+        if isinstance(column, dict):
+            spec = {
+                'title': column.get('title', key),
+                'type': column.get('type', 'text'),
+                'format': column.get('format'),
+                'values': column.get('values'),
+                'align': column.get('align'),
+            }
+        elif isinstance(column, (tuple, list)) and len(column) == 2:
+            title, tail = column
+            spec = {
+                'title': title,
+                'type': 'text',
+                'format': None,
+                'values': None,
+                'align': None,
+            }
+            if isinstance(tail, dict):
+                spec.update(tail)
+                spec['title'] = title
+            else:
+                spec['type'] = tail
+        else:
+            spec = {
+                'title': column,
+                'type': 'text',
+                'format': None,
+                'values': None,
+                'align': None,
+            }
+
+        if spec['values'] is not None and spec['type'] == 'text':
+            spec['type'] = 'choice'
+        if spec['type'] not in ('text', 'date', 'datetime', 'choice'):
+            spec['type'] = 'text'
+        return spec
+
+
+    @staticmethod
+    def toText(value):
+        if value is None:
+            return u''
+        if isinstance(value, unicode):
+            return value
+        if isinstance(value, str):
+            return value.decode('utf-8', 'replace')
+        return unicode(value)
+
+
+    def parseDateTime(self, value):
+        if value is None or value == u'':
+            return None
+        if isinstance(value, QDateTime):
+            return value
+        if isinstance(value, QDate):
+            return QDateTime(value, QTime(0, 0))
+
+        text = self.toText(value).strip()
+        if not text:
+            return None
+        parsed = QDateTime.fromString(text, Qt.ISODate)
+        if parsed.isValid():
+            return parsed
+        return None
+
+
+
+    def formatChoice(self, value, values):
+        try:
+            if value in values:
+                return self.toText(values[value])
+        except TypeError:
+            pass
+        try:
+            intValue = int(value)
+            if intValue in values:
+                return self.toText(values[intValue])
+        except (TypeError, ValueError):
+            pass
+        text = self.toText(value)
+        if text in values:
+            return self.toText(values[text])
+        return text
+
+
+    def _formatValue(self, value, spec):
+        if value is None or value == u'':
+            return u''
+
+        format_ = spec.get('format')
+        if callable(format_):
+            return self.toText(format_(value))
+
+        typeName = spec.get('type', 'text')
+        if typeName == 'choice' and spec.get('values') is not None:
+            return self.formatChoice(value, spec['values'])
+
+        if typeName in ('date', 'datetime'):
+            parsed = self.parseDateTime(value)
+            if parsed is None:
+                return self.toText(value)
+            if typeName == 'date':
+                parsed = parsed.date()
+            if not format_:
+                format_ = (self._dateFormat if typeName == 'date'
+                           else self._dateTimeFormat)
+            return self.toText(parsed.toString(format_))
+
+        return self.toText(value)
+
+
+    def _buildUI(self, okText, cancelText):
+        self._table = QtGui.QTableWidget(len(self._rows), len(self._columns), self)
+        self._table.setHorizontalHeaderLabels([self.toText(spec['title']) for _, spec in self._columns])
+        self._table.setSelectionBehavior(QtGui.QAbstractItemView.SelectRows)
+        self._table.setSelectionMode(QtGui.QAbstractItemView.SingleSelection)
+        self._table.setEditTriggers(QtGui.QAbstractItemView.NoEditTriggers)
+        self._table.verticalHeader().setVisible(False)
+        self._table.setAlternatingRowColors(True)
+        self._table.setShowGrid(True)
+        self._table.horizontalHeader().setStretchLastSection(True)
+        self._table.itemSelectionChanged.connect(self._updateOKState)
+        self._table.itemDoubleClicked.connect(self._onItemDoubleClicked)
+
+        self._okButton = QtGui.QPushButton(okText, self)
+        self._okButton.setDefault(True)
+        self._okButton.setAutoDefault(True)
+        self._okButton.clicked.connect(self._onOKClicked)
+
+        self._cancelButton = QtGui.QPushButton(cancelText, self)
+        self._cancelButton.clicked.connect(self.reject)
+
+        buttons = QtGui.QHBoxLayout()
+        buttons.addStretch(1)
+        buttons.addWidget(self._okButton)
+        buttons.addWidget(self._cancelButton)
+
+        layout = QtGui.QVBoxLayout(self)
+        layout.addWidget(self._table)
+        layout.addLayout(buttons)
+
+
+    def _fillTable(self):
+        notEditable = Qt.ItemIsEditable
+        for rowIndex, row in enumerate(self._rows):
+            for colIndex, (key, spec) in enumerate(self._columns):
+                item = QtGui.QTableWidgetItem(self._formatValue(row.get(key), spec))
+                item.setFlags(item.flags() & ~notEditable)
+                align = self.ALIGN_MAP.get(spec.get('align'))
+                if align:
+                    item.setTextAlignment(align)
+                item.setData(Qt.UserRole, rowIndex)
+                self._table.setItem(rowIndex, colIndex, item)
+        self._table.resizeColumnsToContents()
+
+
+    def _onItemDoubleClicked(self, item):
+        self._table.selectRow(item.row())
+        self._acceptCurrentRow()
+
+
+    def _onOKClicked(self):
+        self._acceptCurrentRow()
+
+
+    def _acceptCurrentRow(self):
+        row = self.selectedRow()
+        if row is None:
+            return
+        self._result = row
+        self.selected.emit(row)
+        self.accept()
+
+
+    def _updateOKState(self):
+        self._okButton.setEnabled(self._table.currentRow() >= 0)
 

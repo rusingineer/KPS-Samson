@@ -8,7 +8,7 @@ import base64, urlparse, json, requests, os, webbrowser
 from decimal import Decimal
 
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QDate, QAbstractTableModel, QVariant, pyqtSignature, QDateTime, SIGNAL, QDir
+from PyQt4.QtCore import Qt, QDate, QAbstractTableModel, QVariant, pyqtSignature, QDateTime, SIGNAL, QDir, QMimeData
 
 from Events.Utils import orderTexts, codeIsPrimary, CFinanceType, getWorkEventTypeFilter
 from Exchange.Export import CAbstractExportWizard, CAbstractExportPage2
@@ -83,8 +83,9 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
 
         self.selectionModelAccounts.selectionChanged.connect(self.on_selectionModelAccounts_currentRowChanged)
 
-        self.setupPopupMenuAccounts()
         self.setupPopupMenuEvents()
+        self.setupPopupMenuSEFD()
+        self.setupPopupMenuAccounts()
         # self.updateEventsList()
         
         self.url = forceString(QtGui.qApp.getGlobalPreference('23:servicesURL'))
@@ -194,8 +195,24 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
         self.actOpenEvent.setObjectName('actOpenEvent')
         self.mnuEvents.addAction(self.actOpenEvent)
         self.tblEvents.setPopupMenu(self.mnuEvents)
+        self.tblEvents.addPopupSeparator()
+        self.tblEvents.addPopupCopyCell()
         self.actOpenEvent.triggered.connect(self.on_actOpenEvent_triggered)
-        self.connect(self.tblEvents._popupMenu, SIGNAL('aboutToShow()'), self.on_popupMenuEvents_aboutToShow)
+        self.connect(self.tblEvents.popupMenu(), SIGNAL('aboutToShow()'), self.on_popupMenuEvents_aboutToShow)
+
+    def setupPopupMenuSEFD(self):
+        self.mnuSEFD = QtGui.QMenu(self)
+        self.mnuSEFD.setObjectName('mnuSEFD')
+        self.actSEFDCopyCurrentCell = QtGui.QAction('Копировать значение ячейки', self)
+        self.actSEFDCopyCurrentCell.setObjectName('actSEFDCopyCurrentCell')
+        self.mnuSEFD.addAction(self.actSEFDCopyCurrentCell)
+        self.mnuSEFD.addSeparator()
+        self.actSEFDCopyCurrentId = QtGui.QAction('Копировать идентификатор СЭФД', self)
+        self.actSEFDCopyCurrentId.setObjectName('actSEFDCopyCurrentId')
+        self.mnuSEFD.addAction(self.actSEFDCopyCurrentId)
+        self.tblSEFD.setPopupMenu(self.mnuSEFD)
+        self.actSEFDCopyCurrentCell.triggered.connect(self.on_actSEFDCopyCurrentCell_triggered)
+        self.actSEFDCopyCurrentId.triggered.connect(self.on_actSEFDCopyCurrentId_triggered)
 
     def updateEventsList(self, posToId=None):
         self.modelEvents.clearCache()
@@ -217,6 +234,7 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
                 tableEventType['context'].notlike('relatedAction%'),
                 table['execDate'].ge(self.edtEventDateFrom.date()),
                 table['execDate'].lt(self.edtEventDateTo.date().addDays(1)),
+                table['org_id'].eq(QtGui.qApp.currentOrgId()),
                 table['expose'].eq(1),
                 tableFinance['code'].eq(CFinanceType.CMI)
                 ]
@@ -243,8 +261,8 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
                 cond.append(table['execPerson_id'].eq(self.cmbFilterEventPerson.value()))
 
         if self.chkFilterEventDiagnosis.isChecked():
-            mkb_from = MKBwithoutSubclassification(self.edtFilterEventMKBFrom.text())
-            mkb_to = MKBwithoutSubclassification(self.edtFilterEventMKBTo.text())
+            mkb_from = MKBwithoutSubclassification(forceString(self.edtFilterEventMKBFrom.text()))
+            mkb_to = MKBwithoutSubclassification(forceString(self.edtFilterEventMKBTo.text()))
             if mkb_from or mkb_to:
                 if mkb_from and not mkb_to:
                     mkb_to = 'U'
@@ -396,6 +414,23 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
     def on_btnGetFlkMekResultSEFD_clicked(self):
         self.get_flk_mek_result(None)
 
+    def on_actSEFDCopyCurrentCell_triggered(self):
+        index = self.tblSEFD.currentIndex()
+        if index.isValid():
+            carrier = QMimeData()
+            data_as_text = self.tblSEFD.model().data(index, Qt.DisplayRole)
+            carrier.setText(data_as_text.toString() if data_as_text else '')
+            QtGui.qApp.clipboard().setMimeData(carrier)
+
+    def on_actSEFDCopyCurrentId_triggered(self):
+        index = self.tblSEFD.currentIndex()
+        if index.isValid():
+            index_for_sefd_id = self.tblSEFD.model().index(index.row(), 1)
+            carrier = QMimeData()
+            data_as_text = self.tblSEFD.model().data(index_for_sefd_id, Qt.DisplayRole)
+            carrier.setText(data_as_text.toString() if data_as_text else '')
+            QtGui.qApp.clipboard().setMimeData(carrier)
+
     def on_buttonBoxAccounts_apply(self):
         self.search_account()
 
@@ -510,6 +545,14 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
         for mkb_filter in self.event_mkb_filters:
             mkb_filter.setEnabled(checked)
 
+    @pyqtSignature('int')
+    def on_cmbFilterSEFDOrgStructure_currentIndexChanged(self, index):
+        org_structure_id = self.cmbFilterSEFDOrgStructure.value()
+        if org_structure_id:
+            self.cmbPerson.setOrgStructureId(org_structure_id)
+        else:
+            self.cmbPerson.setOrgStructureId(None)
+
 
     def on_popupMenuEvents_aboutToShow(self):
         self.actOpenEvent.setEnabled(bool(self.tblEvents.currentItem()))
@@ -593,6 +636,40 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
                 reselect = False
 
         return doctor_card, reselect
+
+
+    def get_org_structure_oid(self, org_structure_id):
+        org_structure_oid = None
+        reselect = False
+
+        if not org_structure_id:
+            return org_structure_oid, reselect
+
+        db = QtGui.qApp.db
+        query = db.query(
+            """SELECT COALESCE(v.code, osi.value) as orgStructureOid 
+               FROM OrgStructure_Identification osi
+                 INNER JOIN rbAccountingSystem rbas on osi.system_id = rbas.id
+                 LEFT JOIN `v1.2.643.5.1.13.13.99.2.114` v ON v.id = osi.value_spr 
+               WHERE osi.deleted = 0 
+                 AND osi.master_id = %d
+                 AND rbas.urn = 'urn:oid:1.2.643.5.1.13.13.99.2.114'
+               ORDER BY osi.id DESC LIMIT 1""" % org_structure_id)
+        if query.next():
+            org_structure_oid = forceString(query.value(0))
+            if not org_structure_oid:
+                reselect = True
+        else:
+            reselect = True
+
+        if reselect:
+            res = QtGui.QMessageBox.warning(self, 'Внимание!', 'Для указанного подразделения не найдена идентификация по справочнику 1.2.643.5.1.13.13.99.2.114!\nПеревыбрать подразделение или продолжить поиск без учёта подразделения?',
+                                            QtGui.QMessageBox.Ok | QtGui.QMessageBox.Cancel,
+                                            QtGui.QMessageBox.Cancel)
+            if res == QtGui.QMessageBox.Cancel:
+                reselect = False
+
+        return org_structure_oid, reselect
 
 
     def export_events(self, event_id_list=[]):
@@ -738,6 +815,12 @@ class CFpumpDialog(CDialogBase, Ui_FpumpDialog):
                 'limit': 100
             }
         else:
+            org_structure_oid, reselect = self.get_org_structure_oid(self.cmbFilterSEFDOrgStructure.value())
+            if reselect:
+                return
+            elif org_structure_oid:
+                search_filters['medicalOrganizationDepartmentCode'] = org_structure_oid
+
             doctor_card, reselect = self.get_person_frmr_code(self.cmbPerson.value())
             if reselect:
                 return

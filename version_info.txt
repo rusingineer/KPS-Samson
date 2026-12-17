@@ -30,12 +30,12 @@ VSVersionInfo(
         [
         StringStruct(u'CompanyName', 		u'ООО "СОЦ-Информ"'),
         StringStruct(u'FileDescription', 	u'АРМ САМСОН'),
-        StringStruct(u'FileVersion',		u'1.8.189.7.35715'),
+        StringStruct(u'FileVersion',		u'1.8.190.1.35943'),
         StringStruct(u'InternalName', 		u'samson'),
         StringStruct(u'LegalCopyright', 	u'Copyright © 2015-2026 ООО "СОЦ-Информ"'),
         #StringStruct(u'OriginalFilename', 	u'samson.exe'),
         StringStruct(u'ProductName', 		u'АИС "Конфигурация МИС КПС "САМСОН" (Краснодарский край)"'),
-        StringStruct(u'ProductVersion',		u'1.8.189.7.35715'),
+        StringStruct(u'ProductVersion',		u'1.8.190.1.35943'),
         ])
       ]), 
     VarFileInfo([VarStruct(u'Translation', [1049, 1200])])

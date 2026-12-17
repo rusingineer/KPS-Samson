@@ -355,6 +355,7 @@ urAccessReportLaboratory       = 'aReportLaboratory'       # имеет прав
 urAccessReportTrauma           = 'aReportTrauma'           # имеет право на доступ к "Анализ: Травматология"
 urAccessReportSanstorium       = 'aReportSanstorium'       # имеет право на доступ к "Анализ: Санаторий"
 urAccessReportsForRK           = 'aReportsForRK'           # имеет право на доступ к "Анализ: Отчеты для Республики Калмыкия"
+urUserTemplate                 = 'aAnalysisTemplateReports'# имеет право доступа к "Анализ: Отчеты по шаблонам
 
 # Настройки
 urAccessSetupDB                = 'setupDB'                # имеет доступ к настройкам БД
@@ -576,4 +577,5 @@ urCanSaveF043WithoutStom = 'canSaveF043WithoutStom'  # Имеет право с�
 urCanSignForOrganisation   = 'canSignForOrganisation'  # имеет право подписывать за организацию
 urCanIgnoreAttachFile      = 'canIgnoreAttachFile'     # Имеет право игнорировать требование прикрепления файла к Действию
 urCanUserRemoveDispanser   = 'canUserRemoveDispanser'  # Имеет право снятия пациента с ДН в МО
+urNoEditCryptography = 'noEditCryptography' #Настройка:Криптография: запрещено редактировать раздел Криптография
 

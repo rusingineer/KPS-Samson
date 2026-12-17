@@ -1116,6 +1116,8 @@ class CAccountCheckDialog(CDialogBase, Ui_AccountCheckDialog):
         self.setupUi(self)
         self.setWindowFlags(Qt.Window)
 
+        self.checkAccountIds = None
+
         if fromExportFLC:
             self.tabWidget.removeTab(0)
             self.setWindowFlags(self.windowFlags() | Qt.CustomizeWindowHint)
@@ -1440,6 +1442,7 @@ where EventType.code <> 'hospDir' and rbFinance.code = '2' and Contract.deleted 
                 if forceBool(record.value('doCheck')):
                     accountIds.append(forceRef(record.value('id')))
             table = QtGui.qApp.db.table('Account_Item').alias('ai')
+            self.checkAccountIds = list(accountIds)
             sql = self.getCheckQuery(table['master_id'].inlist(accountIds), accountIds)
         elif self.twAccounts.currentWidget() == self.tabPeriod:
             dateFrom = self.dePeriodFrom.date().toString('yyyy-MM-dd')
@@ -1463,6 +1466,8 @@ where EventType.code <> 'hospDir' and rbFinance.code = '2' and Contract.deleted 
                 cond.append(u"Event.contract_id = '{0}'".format(contractId))
             if doctor:
                 cond.append(u"Event.execPerson_id = '{0}'".format(doctor))
+
+            self.checkAccountIds = None
 
             sql = self.getCheckQuery(db.joinAnd(cond))
         self.modelAccountItemsCheck.loadFromSql(sql, lambda record: record.value('errorList') != '')
@@ -1521,7 +1526,7 @@ where EventType.code <> 'hospDir' and rbFinance.code = '2' and Contract.deleted 
 
     def accountItemSelectionChanged(self, current, previous):
         record = self.tblAccountItems.model().getRecordByRow(current.row())
-        errorCodes = forceString(record.value('errorList')).split()
+        errorCodes = forceString(record.value('errorList')).split() if record is not None else []
         errorDescriptions = [CAccountCheckDialog.CheckTypes[(code, 0)][0] if (code, 0) in CAccountCheckDialog.CheckTypes else CAccountCheckDialog.CheckTypes[(code, 1)][0] for code in errorCodes]
         self.textErrorDescription.setPlainText("\n".join(errorDescriptions))
 
@@ -1615,39 +1620,55 @@ where EventType.code <> 'hospDir' and rbFinance.code = '2' and Contract.deleted 
         tableAccountItem = db.table('Account_Item')
         rows = self.tblAccountItems.selectedRowList()
         rows.sort()
-        records = []
         eventIds = []
-        accountIds = []
-        for index, row in enumerate(rows):
-            records.append(self.tblAccountItems.model().getRecordByRow(row))
-            eventIds.append(forceRef(records[index].value('event_id')))
-            accountIds.extend(db.getDistinctIdList(tableAccountItem, tableAccountItem['master_id'].name(),
-                                                   tableAccountItem['event_id'].eq(eventIds[index])))
-        eventIds.reverse()
-        accountIds.reverse()
-        if eventIds and accountIds:
-            message = u'Вы действительно хотите удалить первичный документ из реестра?'
-            if QtGui.QMessageBox().question(self, u'Внимание!', message, QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
-                                            QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
-                QtGui.qApp.setWaitCursor()
-                try:
-                    db.transaction()
-                    try:
-                        for index, row in enumerate(reversed(rows)):
-                            itemList = db.getDistinctIdList(tableAccountItem, tableAccountItem['id'].name(),
-                                                            [tableAccountItem['master_id'].eq(accountIds[index]),
-                                                            tableAccountItem['event_id'].eq(eventIds[index])])
-                            clearPayStatus(accountIds[index], itemList)
-                            db.deleteRecordSimple(tableAccountItem, tableAccountItem['id'].inlist(itemList))
-                            updateAccount(accountIds[index])
-                            self.tblAccountItems.model().removeRow(row)
-                        db.commit()
-                    except:
-                        db.rollback()
-                        QtGui.qApp.logCurrentException()
-                        raise
-                finally:
-                    QtGui.qApp.restoreOverrideCursor()
+        for row in rows:
+            record = self.tblAccountItems.model().getRecordByRow(row)
+            if record is None:
+                continue
+            eventId = forceRef(record.value('event_id'))
+            if eventId not in eventIds:
+                eventIds.append(eventId)
+        if not eventIds or self.checkAccountIds is None:
+            return
+        message = u'Вы действительно хотите удалить первичный документ из реестра?'
+        if QtGui.QMessageBox().question(self, u'Внимание!', message, QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
+                                        QtGui.QMessageBox.No) != QtGui.QMessageBox.Yes:
+            return
+        QtGui.qApp.setWaitCursor()
+        deletedEvents = set()
+        try:
+            db.transaction()
+            try:
+                # удалять только из отмеченных реестров, не трогая другие счета (прошлые периоды!)
+                cond = [tableAccountItem['event_id'].inlist(eventIds),
+                        tableAccountItem['master_id'].inlist(self.checkAccountIds)]
+                recordList = db.getRecordList(tableAccountItem,
+                                              [tableAccountItem['id'],
+                                               tableAccountItem['event_id'],
+                                               tableAccountItem['master_id']],
+                                              cond)
+                itemsByAccount = {}
+                for record in recordList:
+                    accountId = forceRef(record.value('master_id'))
+                    itemsByAccount.setdefault(accountId, []).append(forceRef(record.value('id')))
+                    deletedEvents.add(forceRef(record.value('event_id')))
+                for accountId in itemsByAccount:
+                    itemList = itemsByAccount[accountId]
+                    clearPayStatus(accountId, itemList)
+                    db.deleteRecordSimple(tableAccountItem, tableAccountItem['id'].inlist(itemList))
+                    updateAccount(accountId)
+                db.commit()
+            except:
+                db.rollback()
+                QtGui.qApp.logCurrentException()
+                raise
+        finally:
+            QtGui.qApp.restoreOverrideCursor()
+
+        for row in reversed(rows):
+            record = self.tblAccountItems.model().getRecordByRow(row)
+            if record is not None and forceRef(record.value('event_id')) in deletedEvents:
+                self.tblAccountItems.model().removeRow(row)
 
     @pyqtSignature('')
     def on_actSurveillancePlanningClients_triggered(self):

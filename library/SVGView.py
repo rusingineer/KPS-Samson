@@ -548,7 +548,7 @@ class CSVGView(QtGui.QDialog, Ui_SVGViewDialog):
             if isinstance(supplement, unicode):
                 supplement = supplement.encode('utf-8')
             items.append((supplementFileName, supplement, templateId))
-        return QtGui.qApp.call(self, self.signAndAttachHandler, (items, snils, requireSignerPerson, silent))
+        return QtGui.qApp.call(self, self.signAndAttachHandler, (items, snils, requireSignerPerson, silent, personId))
 
 
     def getSupplementFileName(self, mainFileName, supplementName):

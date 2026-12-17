@@ -179,6 +179,7 @@ from preferences.PreferencesDialog                      import CPreferencesDialo
 
 from Accounting.AccountingDialog                        import CAccountingDialog
 from Accounting.CashBookDialog                          import CCashBookDialog
+from Accounting.MunicipalOrderPlan                      import CMunicipalOrderPlan
 from Accounting.FpumpDialog                             import CFpumpDialog
 
 from Blank.BlanksDialog                                 import CBlanksDialog
@@ -776,9 +777,10 @@ from Reports.SocStatus                                  import CSocStatus
 from Reports.SpendingToClients                          import CSpendingToClients
 from Reports.SvedVipis                                  import CSvedVipis
 from Reports.ReportForm7_2000                           import CReportForm7_2000
-from Reports.ReportPassportT1200                        import CReportPassportT1200
+from Reports.ReportPassportTitle                        import CReportPassportTitle
 from Reports.ReportPassportT1000                        import CReportPassportT1000
-from Reports.ReportPassportT1100                        import CReportPassportT1100
+from Reports.ReportPassportT2000                        import CReportPassportT2000
+from Reports.ReportPassportT3000                        import CReportPassportT3000
 from Reports.StationaryDeliveryChannels                 import CDeliveryChannelsReport
 from Reports.StationaryDiseasesAnalysis                 import CDiseasesAnalysisReport
 from Reports.StationaryF007DS                           import CStationaryF007DSClientList, CStationaryF007DSMoving
@@ -787,7 +789,7 @@ from Reports.StationaryF007_530                         import CStationaryF007_5
 from Reports.StationaryF014                             import CStationaryF14_4300_4301_4302, CStationaryAdultF142000, CStationaryAdultNoSeniorF142000, CStationaryChildrenF142000, CStationaryF142100, CStationaryF143000, CStationaryF144000, CStationaryF144001, CStationaryF144001A, CStationaryF144002, CStationaryF144100, CStationaryF144200, CStationaryF144201, CStationaryF144202, CStationaryF144400, CStationarySeniorF142000
 from Reports.StationaryF014_2021                        import CStationaryF0144000_2021, CStationaryF144001_2021, CStationaryF144001A_2021, CStationaryF144002_2021, CStationaryF144100_2021, CStationaryF144110_2021, CStationaryF144200_2021, CStationaryF144201_2021, CStationaryF14_4300_4301_4302_2021, CStationaryF144400_2021
 from Reports.StationaryF014_2022                        import CStationaryF144201_2022, CStationaryF014_2910_2022
-from Reports.StationaryF14KK                            import CStationaryF14KK2000Adult, CStationaryF14KK2000Senior, CStationaryF14KK2000Children, CStationaryF14KK4000, CStationaryF14KK4001, CStationaryF14KK4100
+from Reports.StationaryF14KK                            import CStationaryF14KK2000Adult, CStationaryF14KK2000Senior, CStationaryF14KK2000Children, CStationaryF14KK2910, CStationaryF14KK4000, CStationaryF14KK4001, CStationaryF14KK4100
 from Reports.StationaryF016_02                          import CStationaryF016_02
 from Reports.StationaryF016_02_530                      import CStationaryF016_02_530n
 from Reports.StationaryF016ForPeriod                    import CStationaryF016ForPeriod
@@ -846,7 +848,7 @@ from Reports.StatReportF131ByEmployer                   import CStatReportF131By
 from Reports.StatReportF131ByRaion                      import CStatReportF131ByRaion
 from Reports.StatReportF131Raion                        import CStatReportF131Raion
 from Reports.StatReportF4_D_For_Teenager                import CStatReportF4_D_For_Teenager
-from Reports.StatReportF57                              import CStatReportF57, CStatReportF57_1000, CStatReportF57_2000, CStatReportF57_3000, CStatReportF57_3500
+from Reports.StatReportF57                              import CStatReportF57, CStatReportF57_1000, CStatReportF57_2000, CStatReportF57_3000
 from Reports.StatReportF5_D_For_Teenager                import CStatReportF5_D_For_Teenager
 from Reports.StatReportF63                              import CStatReportF63
 from Reports.StatReportF065                             import CStatReportF065_1000, CStatReportF065_2000
@@ -1084,7 +1086,8 @@ from Users.Rights import (urAccessAccountInfo,
                           urEditLoginPasswordProfileUser, urAccessLethality, urAccessClientAttachFederalService,
                           urPersonSubstitution, urAccessEconomicAnalysis, urAccessCashBookOnlyJournal,
                           urStreetCorrect,
-                          urAccessFPUMP
+                          urAccessFPUMP,
+                          urUserTemplate
                           )
 from Users.Tables import demoUserName, tblUser, usrLogin, usrRetired, tblLogin
 from Users.tryKerberosAuth                              import tryKerberosAuth
@@ -1396,6 +1399,9 @@ class CS11mainApp(CBaseApp):
         database.registerDocumentTable('SuiteReagent')
         database.registerDocumentTable('TempInvalidDuplicate')
         database.registerDocumentTable('TempInvalid_Disability')
+
+        # tt3429
+        database.registerDocumentTable('MunicipalOrder')
 
     def isAdmin(self):
         return self.userHasRight(urAdmin)
@@ -2666,6 +2672,11 @@ class CS11mainApp(CBaseApp):
     def showingFormTempInvalid(self):
         # отображение вкладки "Трудоспособность" в форие ввода:
         return forceBool(self.preferences.appPrefs.get('showingFormTempInvalid', True))
+    
+    
+    def showingFormTempInvalidF001(self):
+        # отображение вкладки "Трудоспособность" в форме ввода 001:
+        return forceBool(self.preferences.appPrefs.get('showingFormTempInvalidF001', False))
 
 
     def showingClientCardVoluntaryPolicyNote(self):
@@ -3892,6 +3903,7 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
                                      )
         self.actContract.setEnabled(orgIdSet and (isAccountant or app.userHasRight(urAccessContract)))
         self.actCashBook.setEnabled(orgIdSet and (isAccountant or app.userHasAnyRight((urAccessCashBook, urAccessCashBookOnlyJournal))))
+        self.actMunicipalOrderPlan.setEnabled(self.actAccounting.isEnabled())
         self.actFPUMP.setEnabled(app.userHasRight(urAccessFPUMP))
 
         # Меню Обмен
@@ -3935,11 +3947,14 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
         self.actGenRep.setEnabled(app.userHasRight(urAccessGenRep) or orgStructAnalysisEnabled)
         self.mnuReportsByVisits.setEnabled(app.userHasRight(urAccessReportsByVisits) or personalAnalysisEnabled)
         if loggedIn:
-            self.mnuUserTemplate.setEnabled(True)
-            self.resultUserTemplate = CPrintAction(u'None', None, None, self)
-            self.resultUserTemplate._menu = self.mnuUserTemplate
-            self.resultUserTemplate.setContext("reportsList", True)
-            QObject.connect(self.resultUserTemplate, SIGNAL('printByTemplate(int)'), self.fillByTemplate)
+            if app.userHasRight(urUserTemplate):
+                self.mnuUserTemplate.setEnabled(True)
+                self.resultUserTemplate = CPrintAction(u'None', None, None, self)
+                self.resultUserTemplate._menu = self.mnuUserTemplate
+                self.resultUserTemplate.setContext("reportsList", True)
+                QObject.connect(self.resultUserTemplate, SIGNAL('printByTemplate(int)'), self.fillByTemplate)
+            else:
+                self.mnuUserTemplate.setEnabled(False)
         else:
             self.mnuUserTemplate.setEnabled(False)
         self.mnuReportsBuMorbidity.setEnabled(app.userHasRight(urAccessReportsBuMorbidity) or personalAnalysisEnabled)
@@ -6957,11 +6972,6 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
 
     @pyqtSignature('')
-    def on_actStatReport_F57_3500_triggered(self):
-        CStatReportF57_3500(self).exec_()
-
-
-    @pyqtSignature('')
     def on_actStatReportF63_triggered(self):
         CStatReportF63(self).exec_()
 
@@ -7481,6 +7491,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
 
     @pyqtSignature('')
+    def on_actStationaryF14KK2910_triggered(self):
+        CStationaryF14KK2910(self).exec_()
+
+
+    @pyqtSignature('')
     def on_actStationaryF14KK4000_triggered(self):
         CStationaryF14KK4000(self).exec_()
 
@@ -7690,18 +7705,23 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
 
     @pyqtSignature('')
+    def on_actReportPassportTitle_triggered(self):
+        CReportPassportTitle(self).exec_()
+
+
+    @pyqtSignature('')
     def on_actReportPassportT1000_triggered(self):
         CReportPassportT1000(self).exec_()
 
 
     @pyqtSignature('')
-    def on_actReportPassportT1100_triggered(self):
-        CReportPassportT1100(self).exec_()
+    def on_actReportPassportT2000_triggered(self):
+        CReportPassportT2000(self).exec_()
 
 
     @pyqtSignature('')
-    def on_actReportPassportT1200_triggered(self):
-        CReportPassportT1200(self).exec_()
+    def on_actReportPassportT3000_triggered(self):
+        CReportPassportT3000(self).exec_()
 
     @pyqtSignature('')
     def on_actHealthCenterForm68_triggered(self):
@@ -7794,6 +7814,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     @pyqtSignature('')
     def on_actContract_triggered(self):
         CContractsList(self).exec_()
+
+
+    @pyqtSignature('')
+    def on_actMunicipalOrderPlan_triggered(self):
+        CMunicipalOrderPlan(self).exec_()
 
 
     @pyqtSignature('')

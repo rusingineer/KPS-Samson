@@ -243,6 +243,7 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.setupAccountsMenu()
         self.setupAccountItemsMenu()
         self.setupBtnPrintMenu()
+        self.setupAccountItemsMOPMenu()
         self.setupUi(self)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
 
@@ -258,9 +259,19 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.cmbHistoryPayRefuseType.setTable('rbPayRefuseType', addNone=True)
         self.cmbHistoryPayRefuseType.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbAnalysisClientCodeType.setTable('rbAccountingSystem', True)
+
+        self.cmbMOPMedicalAidType.setShowFields(CRBComboBox.showCodeAndName)
+        self.cmbMOPMedicalAidType.setTable('rbMedicalAidType')
+        self.cmbMOPHospitalBedProfile.setShowFields(CRBComboBox.showCodeAndName)
+        self.cmbMOPHospitalBedProfile.setTable('rbHospitalBedProfile')
+        self.cmbMOPSpeciality.setShowFields(CRBComboBox.showCodeAndName)
+        self.cmbMOPSpeciality.setTable('rbSpeciality')
+        
         # self.cmbAnalysisService.setTable('rbService',  True)
         self.cmbAnalysisAccountType.setTable('rbAccountType', addNone=True, order='code')
         self.cmbAnalysisAccountType.setShowFields(CRBComboBox.showCodeAndName)
+        self.cmbMOPAccountType.setTable('rbAccountType', addNone=True, order='code')
+        self.cmbMOPAccountType.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbGroupId.addItems([u'Не задано', u'Койко-день', u'Посещение', u'День лечения', u'Вызов бригады СМП', u'Услуга'])
         self.cmbGroupId.setCurrentIndex(0)
 
@@ -296,6 +307,7 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.on_cmbAnalysisAccountItems_currentIndexChanged(0)
         self.resetHistoryPage()
         self.on_cmbHistoryAccountItems_currentIndexChanged(0)
+        self.resetMOPPage()
         self.payParams = {}
         self.historyFilter = {}
         self.currentAccountId = None
@@ -483,7 +495,10 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
                     ', '.join(str(orderAIId) for orderAIId in orderAIIdList))
         else:
             self.accountItemOrder = self.modelAccountItems.cols()[col].fields()[0]+order
-        self.updateAccountInfo()
+        if self.tabWorkType.currentWidget().objectName() != u'tabMunicipalOrderPlan':
+            self.updateAccountInfo()
+        else:
+            self.updateFilterAccountsEtc(order=self.accountItemOrder)
         self.accountItemOrder = None
 
 
@@ -671,6 +686,15 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.mnuAccountItems.addAction(self.actDeleteAccountItemsPersonalAccount)
         self.mnuAccountItems.addAction(self.actChangeEventExpose)
 
+    def setupAccountItemsMOPMenu(self):
+        self.addObject('mnuAccountItemsMOP', QtGui.QMenu(self))
+        self.addObject('actMOPSelectAll', QtGui.QAction(u'Выбрать все', self))
+        self.addObject('actMOPDeleteAccountItems', QtGui.QAction(u'Удалить', self))
+
+        self.mnuAccountItemsMOP.addAction(self.actMOPSelectAll)
+        self.mnuAccountItemsMOP.addSeparator()
+        self.mnuAccountItemsMOP.addAction(self.actMOPDeleteAccountItems)
+
     def setupAccountsEconomicAnalisysMenu(self):
         self.addObject('actAccountE1', QtGui.QAction(u'Э-1 Нагрузка на врача', self))
         self.addObject('actAccountE2', QtGui.QAction(u'Э-2 Выполненные объемы услуг в разрезе диагнозов', self))
@@ -790,6 +814,17 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.chkHistoryOnlyCurrentService.setChecked(False)
 
 
+    def resetMOPPage(self):
+        self.cmbMOPAccountingPeriodMonth.setCurrentIndex(0)
+        self.edtMOPAccountingPeriodYear.setMinimum(2000)
+        self.edtMOPAccountingPeriodYear.setMaximum(2100)
+        self.edtMOPAccountingPeriodYear.setValue(self.edtAnalysisBegDate.date().year())
+        self.cmbMOPPayer.setValue(None)
+        self.cmbMOPMedicalAidType.setValue(None)
+        self.cmbMOPSpeciality.setValue(None)
+        self.cmbMOPHospitalBedProfile.setValue(None)
+
+
     def getContractIdList(self, treeIndex):
         treeItem = treeIndex.internalPointer() if treeIndex.isValid() else None
         return treeItem.idList if treeItem else []
@@ -807,12 +842,15 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
             table            = db.table('Account')
             tableAccountItem = db.table('Account_Item')
             tableEvent       = db.table('Event')
-            tableRbService       = db.table('rbService')
+            tableRbService   = db.table('rbService')
             tableClient      = db.table('Client')
             tableClientIdentification = db.table('ClientIdentification')
             tableEx = table
 
             workIndex = self.tabWorkType.currentIndex()
+            #currentTabName = self.tabWorkType.currentWidget().objectName()
+            accountsSplitterWidget = self.splitter_2.widget(0)
+            accountsButtonsWidget = self.splitter_3.widget(1)
 
             if workIndex == 1 and self.chkAnalysisAccountId.isChecked():
                 self.selectionModelContracts.setCurrentIndex(self.modelContracts.index(0, 0),
@@ -823,11 +861,11 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
             cond = [table['deleted'].eq(0)]
             if contractIdList:
                 cond.append(table['contract_id'].inlist(contractIdList))
-                if workIndex == 0:
+                if workIndex == self.tabWorkType.indexOf(self.tabCalc):
                     enableBtnForm = True
                     begDate = QDate.currentDate()
                     addDateInRange(cond, table['createDatetime'], begDate, begDate)
-                elif workIndex == 1:
+                elif workIndex == self.tabWorkType.indexOf(self.tabAnalysis):
                     if self.chkAnalysisAccountId.isChecked():
                         cond.append(table['id'].eq(trim(self.edtAnalysisAccountId.text())))
                     else:
@@ -926,7 +964,7 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
                                 """.format(table['id'])
                             )
 
-                elif workIndex == 2:
+                elif workIndex == self.tabWorkType.indexOf(self.tabHstory):
                     begDate = self.edtHistoryBegDate.date()
                     endDate = self.edtHistoryEndDate.date()
                     addDateInRange(cond, table['date'], begDate, endDate)
@@ -940,17 +978,121 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
     #                tableAccountItem = db.table('Account_Item')
                     itemCond.append(tableAccountItem['master_id'].eq(table['id']))
                     cond.append(db.existsStmt(itemQueryTable, itemCond))
+                elif workIndex == self.tabWorkType.indexOf(self.tabMunicipalOrderPlan):
+                    period = QDate(self.edtMOPAccountingPeriodYear.value(), self.cmbMOPAccountingPeriodMonth.currentIndex() + 1, 1)
+                    begDate = QDate(period.year(), period.month(), 1)
+                    endDate = QDate(period.year(), period.month(), period.daysInMonth())
+                    addDateInRange(cond, table['date'], begDate, endDate)
+
+                    payerId = self.cmbMOPPayer.value()
+                    matId = self.cmbMOPMedicalAidType.value()
+                    specialityId = self.cmbMOPSpeciality.value() if self.cmbMOPSpeciality.isEnabled() else None
+                    hospitalBedProfileId = self.cmbMOPHospitalBedProfile.value() if self.cmbMOPHospitalBedProfile.isEnabled() else None
+                    accountTypeId = self.cmbMOPAccountType.value()
+                    tableEx = tableEx.leftJoin(tableAccountItem, db.joinAnd([tableAccountItem['master_id'].eq(tableEx['id']), tableAccountItem['deleted'].eq(0)]))
+                    tableEx = tableEx.leftJoin(tableEvent, db.joinAnd([tableEvent['id'].eq(tableAccountItem['event_id']), tableEvent['deleted'].eq(0)]))
+                    tableEx = tableEx.leftJoin(tableClient, db.joinAnd([tableClient['id'].eq(tableEvent['client_id']), tableClient['deleted'].eq(0)]))
+
+                    if payerId:
+                        cond.append(table['payer_id'].eq(payerId))
+                    if matId:
+                        tableEventType = db.table('EventType')
+                        tableEx = tableEx.leftJoin(tableEventType, db.joinAnd([tableEventType['id'].eq(tableEvent['eventType_id']), tableEventType['deleted'].eq(0)]))
+                        cond.append(tableEventType['medicalAidType_id'].eq(matId))
+                    if specialityId:
+                        tableVisit = db.table('Visit')
+                        tableAction = db.table('Action')
+                        tablePerson = db.table('Person')
+                        tableEx = tableEx.leftJoin(tableVisit, db.joinAnd([tableVisit['id'].eq(tableAccountItem['visit_id']), tableVisit['deleted'].eq(0)]))
+                        tableEx = tableEx.leftJoin(tableAction, db.joinAnd([tableAction['id'].eq(tableAccountItem['action_id']), tableAction['deleted'].eq(0)]))
+                        personCond = db.joinAnd([
+                            tablePerson['deleted'].eq(0),
+                            u'Person.`id` = COALESCE(Visit.person_id, Action.person_id, Event.execPerson_id)'
+                        ])
+                        tableEx = tableEx.leftJoin(tablePerson, personCond)
+                        cond.append(tablePerson['speciality_id'].eq(specialityId))
+                    if hospitalBedProfileId:
+                        tableEC = db.table('Event_CSG').alias('ec')
+                        tableHospAction = db.table('Action').alias('HospitalAction')
+                        tableAP = db.table('ActionProperty').alias('ap')
+                        tableAPT = db.table('ActionPropertyType').alias('apt')
+                        tableAPHB = db.table('ActionProperty_HospitalBed').alias('aphb')
+                        tableOSHB = db.table('OrgStructure_HospitalBed').alias('oshb')
+
+                        tableEx = tableEx.leftJoin(tableEC, tableEC['id'].eq(tableAccountItem['eventCSG_id']))
+                        hospActJoinCond = u"""HospitalAction.id = (SELECT
+                            A.id
+                        FROM Action A
+                        WHERE A.event_id = Event.id
+                          AND (SUBSTR(ec.CSGCode, 4) IN ('st02.001', 'st02.002', 'st02.003', 'st02.004') AND A.eventCSG_id = ec.id OR SUBSTR(ec.CSGCode, 4) NOT IN ('st02.001', 'st02.002', 'st02.003', 'st02.004') OR ec.id IS NULL)
+                          AND A.deleted = 0
+                          AND A.actionType_id IN (SELECT
+                              AT.id
+                            FROM ActionType AT
+                            WHERE AT.flatCode = 'moving'
+                            AND AT.deleted = 0)
+                          ORDER BY A.id DESC LIMIT 1)
+                        """
+                        tableEx = tableEx.leftJoin(tableHospAction, hospActJoinCond)
+                        tableEx = tableEx.leftJoin(tableAP, db.joinAnd([tableAP['action_id'].eq(tableHospAction['id']), tableAP['deleted'].eq(0)]))
+                        tableEx = tableEx.leftJoin(tableAPT, tableAPT['id'].eq(tableAP['type_id']))
+                        tableEx = tableEx.leftJoin(tableAPHB, tableAPHB['id'].eq(tableAP['id']))
+                        tableEx = tableEx.leftJoin(tableOSHB, tableOSHB['id'].eq(tableAPHB['value']))
+                        # condHospBed = u"""EXISTS(
+                        # SELECT NULL FROM Action a
+                        #   LEFT JOIN ActionType at ON a.actionType_id = at.id
+                        #   LEFT JOIN ActionProperty ap ON a.id = ap.action_id
+                        #   LEFT JOIN ActionPropertyType apt ON ap.type_id = apt.id
+                        #   LEFT JOIN ActionProperty_rbHospitalBedProfile aphbp ON ap.id = aphbp.id
+                        # WHERE a.event_id = ai.event_id
+                        #   AND at.flatCode = 'moving'
+                        #   AND apt.name = 'койка'
+                        #   AND aphbp.value = {0})
+                        # """.format(hospitalBedProfileId)
+                        cond.append(tableAPT['name'].eq(u"койка"))
+                        cond.append(tableOSHB['profile_id'].eq(hospitalBedProfileId))
+                    if accountTypeId:
+                        cond.append(table['type_id'].eq(accountTypeId))
+                        
                 if not order:
                     order = [table['date'].name(),
                              table['number'].name(),
                              table['id'].name()]
+                if workIndex == self.tabWorkType.indexOf(self.tabMunicipalOrderPlan):
+                    if isinstance(order, list):
+                        order.extend([
+                            tableClient['lastName'].name(),
+                            tableClient['firstName'].name(),
+                            tableClient['patrName'].name(),
+                            tableClient['birthDate'].name(),
+                            tableClient['sex'].name()
+                        ])
+                    accountIdList = []
+                else:
+                    accountIdList = db.getDistinctIdList(tableEx, idCol='Account.`id`', where=cond, order=order)
                 accountIdList = db.getDistinctIdList(tableEx, idCol='Account.`id`', where=cond, order=order)
             else:
                 accountIdList = []
-            self.tblAccounts.setIdList(accountIdList, currentAccountId)
-            self.updateAccountsPanel(accountIdList)
-            if QtGui.qApp.userHasRight(canRightForCreateAccounts):
-                self.btnForm.setEnabled(enableBtnForm)
+            if workIndex == self.tabWorkType.indexOf(self.tabMunicipalOrderPlan):
+                accountsSplitterWidget.hide()
+                self.groupAccount.hide()
+                self.widgetAccBtns.hide()
+                self.tabWidget_2.setTabEnabled(1, False)
+                accountItemIdList = db.getDistinctIdList(tableEx, idCol='Account_Item.`id`', where=cond, order=order)
+                self.modelAccountItems.setIdList(accountItemIdList)
+                self.updateMOPInfo(True)
+                self.tblAccountItems.setPopupMenu(self.mnuAccountItemsMOP)
+            else:
+                accountsSplitterWidget.show()
+                self.groupAccount.show()
+                self.widgetAccBtns.show()
+                self.tabWidget_2.setTabEnabled(1, True)
+                self.tblAccountItems.setPopupMenu(self.mnuAccountItems)
+
+                self.tblAccounts.setIdList(accountIdList, currentAccountId)
+                self.updateAccountsPanel(accountIdList)
+                if QtGui.qApp.userHasRight(canRightForCreateAccounts):
+                    self.btnForm.setEnabled(enableBtnForm)
 
 
     def updateAccountsPanel(self, idList):
@@ -1152,6 +1294,62 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
                 cond.append(db.joinOr([
                     db.joinAnd(condActionEq), db.joinAnd(condVisitEq), db.joinAnd(condEventEq)]))
         return queryTable, cond
+
+
+    def updateMOPInfo(self, changedFilters=False):
+        locale = QLocale()
+        checkedSum = 0.0
+
+        if changedFilters:
+            # обновляем сумму по планам + сумму фактическую, т.к. фильтры поменялись
+            planSum = 0.0
+            factSum = 0.0
+            db = QtGui.qApp.db
+            cond = []
+            table = db.table('MunicipalOrder')
+            cond.append(table['year'].eq(self.edtMOPAccountingPeriodYear.value()))
+            month = self.cmbMOPAccountingPeriodMonth.currentIndex() + 1
+
+            if month in (1, 2, 3):
+                cond.append(table['quarter'].eq(1))
+            elif month in (4, 5, 6):
+                cond.append(table['quarter'].eq(2))
+            elif month in (7, 8, 9):
+                cond.append(table['quarter'].eq(3))
+            else:
+                cond.append(table['quarter'].eq(4))
+
+            if month in (1, 4, 7, 10):
+                columnSum = u'firstMonthSum'
+            elif month in (2, 5, 8, 11):
+                columnSum = u'secondMonthSum'
+            else:
+                columnSum = u'thirdMonthSum'
+
+            if self.cmbMOPPayer.value():
+                cond.append(table['payer_id'].eq(self.cmbMOPPayer.value()))
+            if self.cmbMOPMedicalAidType.value():
+                cond.append(table['medicalAidType_id'].eq(self.cmbMOPMedicalAidType.value()))
+
+            if self.cmbMOPHospitalBedProfile.value() and self.cmbMOPHospitalBedProfile.isEnabled():
+                cond.append(table['hospitalBedProfile_id'].eq(self.cmbMOPHospitalBedProfile.value()))
+
+            if self.cmbMOPSpeciality.value() and self.cmbMOPSpeciality.isEnabled():
+                cond.append(table['speciality_id'].eq(self.cmbMOPSpeciality.value()))
+
+            planSum = forceDouble(db.getSum(table, sumCol=columnSum, where=cond))
+
+            for accountItemId in self.modelAccountItems.idList():
+                record = self.modelAccountItems.getRecordById(accountItemId)
+                if record:
+                    factSum += forceDouble(record.value('exposedSum'))
+            self.edtMOPPlan.setText(locale.toString(planSum, 'f', 2))
+            self.edtMOPFact.setText(locale.toString(factSum, 'f', 2))
+            self.edtMOPDifference.setText(locale.toString(planSum - factSum, 'f', 2))
+
+        for row in self.tblAccountItems.selectedRowList():
+            checkedSum += forceDouble(self.modelAccountItems.getRecordByRow(row).value('exposedSum'))
+        self.edtMOPChecked.setText(locale.toString(checkedSum, 'f', 2))
 
 
     def __appendDocCondition(self, cond, field, document):
@@ -1765,6 +1963,17 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
             self.updateFilterAccountsEtc(order=self.accountOrder)
 
 
+    @pyqtSignature('QAbstractButton*')
+    def on_bbxMOP_clicked(self, button):
+        buttonCode = self.bbxMOP.standardButton(button)
+###        self.prepareHistoryFilterParameters()
+        if buttonCode == QtGui.QDialogButtonBox.Apply:
+            self.updateFilterAccountsEtc(order=self.accountOrder)
+        elif buttonCode == QtGui.QDialogButtonBox.Reset:
+            self.resetMOPPage()
+            self.updateFilterAccountsEtc(order=self.accountOrder)
+
+
     def editCurrentAccount(self):
         isAccountant = QtGui.qApp.userHasAnyRight(accountantRightList)
         if isAccountant:
@@ -2338,6 +2547,12 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
         self.updateAccountItemInfo(currentAccountItemId)
 
 
+    @pyqtSignature('QItemSelection, QItemSelection')
+    def on_selectionModelAccountItems_selectionChanged(self, selected, deselected):
+        if self.tabWorkType.currentWidget().objectName() == u'tabMunicipalOrderPlan':
+            self.updateMOPInfo()
+
+
     @pyqtSignature('')
     def on_mnuAccountItems_aboutToShow(self):
         isWatchMode = (self.eventIdWatching or self.actionIdWatching or self.visitIdWatching)
@@ -2472,6 +2687,11 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
 
     @pyqtSignature('')
     def on_actSelectAll_triggered(self):
+        self.tblAccountItems.selectAll()
+
+
+    @pyqtSignature('')
+    def on_actMOPSelectAll_triggered(self):
         self.tblAccountItems.selectAll()
 
 
@@ -2640,6 +2860,10 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
                             raise
                 finally:
                     QtGui.qApp.restoreOverrideCursor()
+
+    @pyqtSignature('')
+    def on_actMOPDeleteAccountItems_triggered(self):
+        self.on_actDeleteAccountItems_triggered()
     
 
     @pyqtSignature('')
@@ -2679,6 +2903,21 @@ class CAccountingDialog(CDialogBase, Ui_AccountingDialog, CAccountBuilder):
                     self.updateFilterAccountsEtc(self.currentAccountId, order=self.accountOrder)
                 finally:
                     QtGui.qApp.restoreOverrideCursor()
+
+
+    @pyqtSignature('int')
+    def on_cmbMOPMedicalAidType_currentIndexChanged(self):
+        mtCode = forceStringEx(QtGui.qApp.db.translate('rbMedicalAidType', 'id', forceRef(self.cmbMOPMedicalAidType.value()), 'regionalCode'))
+        if mtCode in ['11', '12', '301', '302', '41', '42', '51', '52', '511', '522', '43', '401', '402']:
+            self.cmbMOPHospitalBedProfile.setEnabled(True)
+            self.lblMOPHospitalBedProfile.setEnabled(True)
+            self.cmbMOPSpeciality.setEnabled(False)
+            self.lblMOPSpeciality.setEnabled(False)
+        else:
+            self.cmbMOPHospitalBedProfile.setEnabled(False)
+            self.lblMOPHospitalBedProfile.setEnabled(False)
+            self.cmbMOPSpeciality.setEnabled(True)
+            self.lblMOPSpeciality.setEnabled(True)
 
 
     @pyqtSignature('')

@@ -20,21 +20,21 @@ from Events.Utils import getActionTypeIdListByFlatCode, CFinanceType
 from Orgs.Utils import getOrgStructureFullName
 from library.Utils import forceDate, forceInt, forceString, forceDateTime, forceBool, forceRef, isRetirementAge
 
-from Reports.Report import CReport
 from Reports.ReportBase import CReportBase, createTable
 from Reports.ReportView import CPageFormat
+from Reports.StatReport import CStatReport
 from Reports.Utils import dateRangeAsStr
 
 
 from Ui_StationaryF30KKSetup import Ui_StationaryF30KKSetupDialog
 
-MainRows3100 = [
+Rows3100 = [
     # отступ | наименование | № строки | профили коек
     (0, u'Всего', '1', ''),
     (1, u'в том числе:\nаллергологические для взрослых', '2', '07'),
     (1, u'аллергологические для детей', '3', '08'),
     (1, u'для беременных и рожениц', '4', '38;98'),
-    (1, u'для патологии беременности', '5', '39;1A'),
+    (1, u'патологии беременности', '5', '39;1A'),
     (1, u'гинекологические для взрослых', '6', '97>=18;40;1B;41'),
     (2, u'из них гинекологические для вспомогательных репродуктивных технологий', '6.1', '1B'),
     (1, u'гинекологические для детей', '7', '97<18;96'),
@@ -96,8 +96,8 @@ MainRows3100 = [
     (1, u'пульмонологические для детей', '41', '69'),
     (1, u'радиологические', '42', '59'),
     (1, u'реабилитационные для взрослых', '43', '1X;1Z;2B;2K'),
-    (2, u'из них:\nреабилитационные для больных с заболеваниями центральной нервной системы и органов чувств', '43.1', '1Z'),
-    (2, u'реабилитационные для больных с заболеваниями опорно-двигательного аппарата и периферической нервной системы', '43.2', '2B'),
+    (2, u'из них:\nреабилитационные для взрослых больных с заболеваниями центральной нервной системы и органов чувств', '43.1', '1Z'),
+    (2, u'реабилитационные для взрослых больных с заболеваниями опорно-двигательного аппарата и периферической нервной системы', '43.2', '2B'),
     (2, u'реабилитационные наркологические для взрослых', '43.3', '2K'),
     (2, u'реабилитационные соматические', '43.4', '1X'),
     (1, u'реабилитационные для детей', '44', '1Y;2A;2C'),
@@ -114,43 +114,44 @@ MainRows3100 = [
     (1, u'сестринского ухода', '48', '73'),
     (1, u'скорой медицинской помощи краткосрочного пребывания', '49', '1K;1L'),
     (1, u'скорой медицинской помощи суточного пребывания', '50', '1M;1N'),
-    (1, u'терапевтические', '51', '02'),
-    (1, u'токсикологические', '52', '72'),
-    (1, u'травматологические для взрослых', '53', '27'),
-    (1, u'травматологические для детей', '54', '28'),
-    (1, u'ортопедические для взрослых', '55', '30'),
-    (1, u'ортопедические для детей', '56', '31'),
-    (1, u'туберкулезные для взрослых', '57', '42'),
-    (1, u'туберкулезные для детей', '58', '45'),
-    (1, u'урологические для взрослых', '59', '32'),
-    (1, u'урологические для детей', '60', '33;1F'),
-    (2, u'из них уроандрологические для детей', '60.1', '1F'),
-    (1, u'хирургические для взрослых', '61', '19'),
-    (1, u'абдоминальной хирургии', '62', '87;88'),
-    (1, u'хирургические для детей', '63', '20'),
-    (1, u'нейрохирургические для взрослых', '64', '21'),
-    (1, u'нейрохирургические для детей', '65', '22'),
-    (1, u'торакальной хирургии для взрослых', '66', '23'),
-    (1, u'торакальной хирургии для детей', '67', '24'),
-    (1, u'кардиохирургические', '68', '25;78'),
-    (1, u'сосудистой хирургии', '69', '26'),
-    (1, u'хирургические гнойные для взрослых', '70', '66'),
-    (1, u'хирургические гнойные для детей ', '71', '67'),
-    (1, u'челюстно-лицевой хирургии для взрослых', '72', '84'),
-    (1, u'челюстно-лицевой хирургии для детей', '73', '85'),
-    (1, u'эндокринологические для взрослых', '74', '11'),
-    (1, u'эндокринологические для детей', '75', '12'),
-    (1, u'прочие койки для взрослых', '76', '2N;2O;80:79'),
-    (1, u'прочие койки для детей', '77', '35'),
-    (1, u'Кроме того, «движение» больных новорожденных', '78', None),
-    (1, u'Из общего числа (стр. 1) - платных коек', '79', 'cash'),
-    (1, u'Кроме того – дополнительно развернутые койки', '80', ''),
-    (2, u'их них (из стр. 80) койки для особых целей', '80.1', ''),
-    (1, u'Реанимационные (с учетом внутрибольничных переводов)', '81', '1I;1ICOVID;1IORIT'),
-    (2, u'реанимационные для новорожденных', '81.1', ''),
-    (2, u'интенсивной терапии', '81.2', ''),
-    (2, u'интенсивной терапии для новорожденных', '81.3', ''),
-    (1, u'Профиль неопределен', '82', 'NOPROFILE')
+    (1, u'стоматологические для детей', '51', ''),
+    (1, u'терапевтические', '52', '02'),
+    (1, u'токсикологические', '53', '72'),
+    (1, u'травматологические для взрослых', '54', '27'),
+    (1, u'травматологические для детей', '55', '28'),
+    (1, u'ортопедические для взрослых', '56', '30'),
+    (1, u'ортопедические для детей', '57', '31'),
+    (1, u'туберкулезные для взрослых', '58', '42'),
+    (1, u'туберкулезные для детей', '59', '45'),
+    (1, u'урологические для взрослых', '60', '32'),
+    (1, u'урологические для детей', '61', '33;1F'),
+    (2, u'из них уроандрологические для детей', '61.1', '1F'),
+    (1, u'хирургические для взрослых', '62', '19'),
+    (1, u'абдоминальной хирургии', '63', '87;88'),
+    (1, u'хирургические для детей', '64', '20'),
+    (1, u'нейрохирургические для взрослых', '65', '21'),
+    (1, u'нейрохирургические для детей', '66', '22'),
+    (1, u'торакальной хирургии для взрослых', '67', '23'),
+    (1, u'торакальной хирургии для детей', '68', '24'),
+    (1, u'кардиохирургические', '69', '25;78'),
+    (1, u'сосудистой хирургии', '70', '26'),
+    (1, u'хирургические гнойные для взрослых', '71', '66'),
+    (1, u'хирургические гнойные для детей ', '72', '67'),
+    (1, u'челюстно-лицевой хирургии для взрослых', '73', '84'),
+    (1, u'челюстно-лицевой хирургии для детей', '74', '85'),
+    (1, u'эндокринологические для взрослых', '75', '11'),
+    (1, u'эндокринологические для детей', '76', '12'),
+    (1, u'прочие койки для взрослых', '77', '2N;2O;78:79'),
+    (1, u'прочие койки для детей', '78', '35'),
+    (1, u'Кроме того, «движение» больных новорожденных', '79', None),
+    (1, u'Из общего числа (стр. 1) - платных коек', '80', 'cash'),
+    (1, u'Кроме того – дополнительно развернутые койки', '81', ''),
+    (2, u'их них (из стр. 80) койки для особых целей', '81.1', ''),
+    (1, u'Реанимационные (с учетом внутрибольничных переводов)', '82', '1I;1ICOVID;1IORIT'),
+    (2, u'реанимационные для новорожденных', '82.1', ''),
+    (2, u'интенсивной терапии', '82.2', ''),
+    (2, u'интенсивной терапии для новорожденных', '82.3', ''),
+    (1, u'Профиль неопределен', '83', 'NOPROFILE')
 ]
 
 
@@ -198,9 +199,9 @@ class CStationaryF30KKSetupDialog(QtGui.QDialog, Ui_StationaryF30KKSetupDialog):
                    )
 
 
-class CStationaryF30_KK(CReport):
+class CStationaryF30_KK(CStatReport):
     def __init__(self, parent):
-        CReport.__init__(self, parent)
+        CStatReport.__init__(self, parent)
         self.setTitle(u'Листок учета движения больных и коечного фонда стационара')
         self.pageFormat = CPageFormat(pageSize=CPageFormat.A4, orientation=CPageFormat.Landscape, leftMargin=1, topMargin=1, rightMargin=1,  bottomMargin=1)
         self.stationaryF30KKSetupDialog = None
@@ -273,20 +274,6 @@ class CStationaryF30_KK(CReport):
         table = createTable(cursor, columns, headerRowCount=len(description), border=0, cellPadding=2, cellSpacing=0)
         for i, row in enumerate(description):
             table.setText(i, 0, row)
-        cursor.movePosition(QtGui.QTextCursor.End)
-        cursor.insertBlock()
-
-
-    def getCaption(self, cursor, params, title):
-        cursor.movePosition(QtGui.QTextCursor.End)
-        cursor.insertBlock()
-        boldChars = QtGui.QTextCharFormat()
-        boldChars.setFontWeight(QtGui.QFont.Bold)
-        columns2 = [('100%', [], CReportBase.AlignCenter)]
-        table2 = createTable(cursor, columns2, headerRowCount=3, border=0, cellPadding=2, cellSpacing=0)
-        table2.setText(0, 0, u'''Раздел IV. ДЕЯТЕЛЬНОСТЬ МЕДИЦИНСКОЙ ОРГАНИЗАЦИИ ПО ОКАЗАНИЮ
-МЕДИЦИНСКОЙ ПОМОЩИ В СТАЦИОНАРНЫХ УСЛОВИЯХ''', charFormat=boldChars)
-        table2.setText(1, 0, title, charFormat=boldChars)
         cursor.movePosition(QtGui.QTextCursor.End)
         cursor.insertBlock()
 
@@ -899,11 +886,12 @@ class CStationaryF30Moving_KK(CStationaryF30_KK):
                 mapProfileInvoluteDays[(profile, ageCond)] = days
             return mapProfileInvoluteDays
 
-
-        mapMainRows = createMapCodeToRowIdx([row[3] for row in MainRows3100])
-        profileWithAgeList = [key[0] for key in mapMainRows.keys() if key[1]]
-        rowSize = 18
-        reportMainData = [[0] * rowSize for row in xrange(len(MainRows3100))]
+        rowSize3100_1 = 7
+        rowSize3100_2 = 11
+        rowSize3100 = rowSize3100_1 + rowSize3100_2
+        mapRows3100 = createMapCodeToRowIdx([row[3] for row in Rows3100])
+        profileWithAgeList = [key[0] for key in mapRows3100.keys() if key[1]]
+        reportData3100 = [[0] * rowSize3100 for _ in xrange(len(Rows3100))]
 
         endDate = params.get('endDate', QDate())
         begDate = params.get('begDate', QDate())
@@ -932,76 +920,6 @@ class CStationaryF30Moving_KK(CStationaryF30_KK):
         addressType = params.get('addressType', 0)
         eventExpose = params.get('eventExpose', False)
 
-        doc = QtGui.QTextDocument()
-        cursor = QtGui.QTextCursor(doc)
-        cursor.setCharFormat(CReportBase.ReportTitle)
-        cursor.insertBlock()
-        self.getCaption(cursor, params, u'1. Коечный фонд и его использование')
-        cursor.insertBlock()
-        self.dumpParams(cursor, params)
-        cursor.insertBlock()
-        cursor.insertBlock()
-        splitTitle(cursor, u'(3100)', u'Коды по ОКЕИ: койка - 911; койко-день - 9111; человек - 792')
-        cursor.setCharFormat(CReportBase.ReportBody)
-        cols = [('10%', [u'Профиль коек', u'', u'', u'', u'1'], CReportBase.AlignLeft),
-                ('2%', [u'№ строки', u'', u'', u'', u'2'], CReportBase.AlignCenter),
-                ('6%', [u'Число коек, фактически развернутых и свернутых на ремонт', u'на конец отчетного года', u'', u'', u'3'], CReportBase.AlignRight),
-                ('6%', [u'', u'из них: расположенных в сельской местности', u'', u'', u'4'], CReportBase.AlignRight),
-                ('6%', [u'', u'среднегодовых', u'', u'', u'5'], CReportBase.AlignRight),
-                ('6%', [u'В отчетном году', u'поступило больных - всего, чел.', u'', u'', u'6'], CReportBase.AlignRight),
-                ('6%', [u'', u'из них сельских жителей', u'', u'', u'7'], CReportBase.AlignRight),
-                ('6%', [u'', u'из общего числа поступивших (из гр.6)', u'0–17 лет (включительно)', u'', u'8'], CReportBase.AlignRight),
-                ('6%', [u'', u'', u'старше трудоспособного возраста', u'', u'9'], CReportBase.AlignRight),
-                ('6%', [u'', u'выписано пациентов, чел.', u'всего', u'', u'10'], CReportBase.AlignRight),
-                ('6%', [u'', u'', u'детей (0-17 лет)', u'', u'11'], CReportBase.AlignRight),
-                ('6%', [u'', u'', u'в том числе старше трудоспособного возраста', u'', u'12'], CReportBase.AlignRight),
-                ('6%', [u'', u'из них в дневные стационары (всех типов)', u'', u'', u'13'], CReportBase.AlignRight),
-                ('6%', [u'', u'умерло, чел.', u'всего', u'', u'14'], CReportBase.AlignRight),
-                ('6%', [u'', u'', u'детей (0-17 лет)', u'', u'15'], CReportBase.AlignRight),
-                ('6%', [u'', u'', u'в том числе старше трудоспособного возраста', u'', u'16'], CReportBase.AlignRight),
-                ('6%', [u'Проведено пациентами койко-дней', u'всего', u'', u'', u'17'], CReportBase.AlignRight),
-                ('6%', [u'', u'детей (0-17 лет)', u'', u'', u'18'], CReportBase.AlignRight),
-                ('6%', [u'', u'в том числе старше трудоспособного возраста', u'', u'', u'19'], CReportBase.AlignRight),
-                ('6%', [u'Койко-дни закрытия на ремонт', u'', u'', u'', u'20'], CReportBase.AlignRight)
-               ]
-        table = createTable(cursor, cols)
-        table.mergeCells(0, 0, 4, 1)
-        table.mergeCells(0, 1, 4, 1)
-        table.mergeCells(0, 2, 1, 3)
-        table.mergeCells(1, 2, 3, 1)
-        table.mergeCells(1, 3, 3, 1)#вставка
-        table.mergeCells(1, 4, 3, 1)#среднегод
-
-        # В отчетном году
-        table.mergeCells(0, 5, 1, 11)
-
-        table.mergeCells(1, 5, 3, 1)    #6 поступило больных - всего, чел.
-        table.mergeCells(1, 6, 3, 1)    #7 из них сельских жителей
-
-        table.mergeCells(1, 7, 1, 2)    #8 из общего числа поступивших (из гр.6)
-        table.mergeCells(2, 7, 2, 1)    #8 0–17 лет (включительно)
-        table.mergeCells(2, 8, 2, 1)    #9 старше трудоспособного возраста
-
-        table.mergeCells(1, 9, 1, 3)    #10 выписано пациентов, чел.
-        table.mergeCells(2, 9, 2, 1)    #10 всего
-        table.mergeCells(2, 10, 2, 1)   #11 детей (0-17 лет)
-        table.mergeCells(2, 11, 2, 1)   #12 в том числе старше трудоспособного возраста
-
-        table.mergeCells(1, 12, 3, 1)   #13 из них в дневные стационары (всех типов)
-
-        table.mergeCells(1, 13, 1, 3)   #14 умерло, чел.
-        table.mergeCells(2, 13, 2, 1)   #14 всего
-        table.mergeCells(2, 14, 2, 1)   #15 детей (0-17 лет)
-        table.mergeCells(2, 15, 2, 1)   #16 в том числе старше трудоспособного возраста
-
-        # Проведено койко-дней
-        table.mergeCells(0, 16, 1, 3)  # Проведено пациентами койко-дней
-        table.mergeCells(1, 16, 3, 1)  # 17 всего
-        table.mergeCells(1, 17, 3, 1)  # 18 детей (0-17 лет)
-        table.mergeCells(1, 18, 3, 1)  # 19 в том числе старше трудоспособного возраста
-
-        table.mergeCells(0, 19, 4, 1)  #20 Койко-дни закрытия на ремонт
-
         # вычисление столбца 3
         records = getPermamentHospitalBeds(begOrgStructureIdList, bedsSchedule, begDate, endDate, isPermanentBed)
         for record in records:
@@ -1014,22 +932,22 @@ class CStationaryF30Moving_KK(CStationaryF30_KK):
                 ageCond = '<18' if isChild else '>=18'
             if not profile:
                 profile = 'NOPROFILE'
-            rows = mapMainRows.get((profile, ageCond), [])[:]
+            rows = mapRows3100.get((profile, ageCond), [])[:]
             rows.append(0)
             for row in rows:
-                reportLine = reportMainData[row]
+                reportLine = reportData3100[row]
                 reportLine[0] += cnt
 
         # вычисление столбца 5
         mapProfileDays = averageDaysHospitalBed(begOrgStructureIdList, bedsSchedule, begDate, endDate, isPermanentBed)
         period = begDate.daysTo(endDate)
         for key in mapProfileDays.keys():
-            rows = mapMainRows.get(key, [])[:]
+            rows = mapRows3100.get(key, [])[:]
             daysMonths = mapProfileDays[key] / (period if period > 0 else 1)
             rows.append(0)
             for row in rows:
-                reportLine = reportMainData[row]
-                reportLine[1] += daysMonths
+                reportLine = reportData3100[row]
+                reportLine[2] += daysMonths
 
         # вычисление стобцов 6-9
         records = getReceived(begOrgStructureIdList, bedsSchedule, begDateTime, endDateTime, stacType, financeId, addressType, isPermanentBed, eventExpose)
@@ -1047,21 +965,20 @@ class CStationaryF30Moving_KK(CStationaryF30_KK):
                 ageCond = '<18' if isChild else '>=18'
             if not profile:
                 profile = 'NOPROFILE'
-            rows = mapMainRows.get((profile, ageCond), [])[:]
+            rows = mapRows3100.get((profile, ageCond), [])[:]
             if not profile == '1IORIT':
                 rows.append(0)
             if _financeId == CFinanceType.cash:
-                rows.extend(mapMainRows.get(('CASH', ''), [])[:])
+                rows.extend(mapRows3100.get(('CASH', ''), [])[:])
             for row in rows:
-                reportLine = reportMainData[row]
-                reportLine[2] += countAll
-                reportLine[3] += countVillager
-                reportLine[4] += countChild
-                reportLine[5] += countSenior
+                reportLine = reportData3100[row]
+                reportLine[3] += countAll
+                reportLine[4] += countVillager
+                reportLine[5] += countChild
+                reportLine[6] += countSenior
 
         # вычисление стобцов 10-14
         records = getLeaved(begOrgStructureIdList, bedsSchedule, begDateTime, endDateTime, stacType, financeId, isPermanentBed, eventExpose)
-        countTransfer3101 = 0
         for record in records:
             ageCond = ''
             profile = forceString(record.value('profile'))
@@ -1075,97 +992,134 @@ class CStationaryF30Moving_KK(CStationaryF30_KK):
             countDeath = forceInt(record.value('countDeath'))
             countDeathChild = forceInt(record.value('countDeathChild'))
             countDeathSenior = forceInt(record.value('countDeathSenior'))
-            countTransfer3101 += countOtherTransfer
             if profile in profileWithAgeList:
                 ageCond = '<18' if isChild else '>=18'
             if not profile:
                 profile = 'NOPROFILE'
-            rows = mapMainRows.get((profile, ageCond), [])[:]
+            rows = mapRows3100.get((profile, ageCond), [])[:]
             if not profile == '1IORIT':
                 rows.append(0)
             if _financeId == CFinanceType.cash:
-                rows.extend(mapMainRows.get(('CASH', ''), [])[:])
+                rows.extend(mapRows3100.get(('CASH', ''), [])[:])
             for row in rows:
-                reportLine = reportMainData[row]
-                reportLine[6] += countAll
-                reportLine[7] += countChild
-                reportLine[8] += countSenior
-                reportLine[9] += countTransfer
-                reportLine[10] += countDeath
-                reportLine[11] += countDeathChild
-                reportLine[12] += countDeathSenior
+                reportLine = reportData3100[row]
+                reportLine[7] += countAll
+                reportLine[8] += countChild
+                reportLine[9] += countSenior
+                reportLine[10] += countTransfer
+                reportLine[11] += countDeath
+                reportLine[12] += countDeathChild
+                reportLine[13] += countDeathSenior
 
         # вычисление столбцов 17-19
         mapProfileCountDays = countBedDays(begOrgStructureIdList, bedsSchedule, begDateTime, endDateTime, stacType, financeId, isPermanentBed, eventExpose)
         for key in mapProfileCountDays.keys():
             if key[0] in reanimProfiles:
                 continue
-            rows = mapMainRows.get(key, [])[:]
+            rows = mapRows3100.get(key, [])[:]
             days = mapProfileCountDays[key]
             if key[0] != 'CASH':
                 rows.append(0)
             for row in rows:
-                reportLine = reportMainData[row]
-                reportLine[13] += days[0]
-                reportLine[14] += days[2]
-                reportLine[15] += days[1]
+                reportLine = reportData3100[row]
+                reportLine[14] += days[0]
+                reportLine[15] += days[2]
+                reportLine[16] += days[1]
 
         mapProfileCountDays = countReanimBedDays(begOrgStructureIdList, bedsSchedule, begDateTime, endDateTime, stacType, financeId, isPermanentBed, eventExpose)
         for key in mapProfileCountDays.keys():
-            rows = mapMainRows.get(key, [])[:]
+            rows = mapRows3100.get(key, [])[:]
             days = mapProfileCountDays[key]
             for row in rows:
-                reportLine = reportMainData[row]
-                reportLine[13] += days[0]
-                reportLine[14] += days[2]
-                reportLine[15] += days[1]
+                reportLine = reportData3100[row]
+                reportLine[14] += days[0]
+                reportLine[15] += days[2]
+                reportLine[16] += days[1]
 
         # вычисление столбца 17
         mapProfileInvoluteDays = involuteBedDays(begOrgStructureIdList, bedsSchedule, begDateTime, endDateTime, isPermanentBed)
         for key in mapProfileInvoluteDays.keys():
-            rows = mapMainRows.get(key, [])[:]
+            rows = mapRows3100.get(key, [])[:]
             days = mapProfileInvoluteDays[key]
             rows.append(0)
             for row in rows:
-                reportLine = reportMainData[row]
-                reportLine[16] += days
+                reportLine = reportData3100[row]
+                reportLine[17] += days
 
-        t = QtGui.QTextBlockFormat()
-        for row, rowDescr in enumerate(MainRows3100):
-            i = table.addRow()
-            t.setLeftMargin(rowDescr[0] * 10)
-            table.setText(i, 0, rowDescr[1], blockFormat=t)
-            table.setText(i, 1, rowDescr[2])
-            if rowDescr[2] in ['78']:
-                continue
-            reportLine = reportMainData[row]
-            table.setText(i, 2, reportLine[0])
-            table.setText(i, 4, reportLine[1])
-            table.setText(i, 5, reportLine[2])
-            table.setText(i, 6, reportLine[3])
-            table.setText(i, 7, reportLine[4])
-            table.setText(i, 8, reportLine[5])
-            table.setText(i, 9, reportLine[6])
-            table.setText(i, 10, reportLine[7])
-            table.setText(i, 11, reportLine[8])
-            table.setText(i, 12, reportLine[9])
-            table.setText(i, 13, reportLine[10])
-            table.setText(i, 14, reportLine[11])
-            table.setText(i, 15, reportLine[12])
-            table.setText(i, 16, reportLine[13])
-            table.setText(i, 17, reportLine[14])
-            table.setText(i, 18, reportLine[15])
-            table.setText(i, 19, reportLine[16])
+        for row, rowDescr in enumerate(Rows3100):
+            reportLine = reportData3100[row]
+            reportLine[1] = ''
+            if rowDescr[2] == '79':
+                reportLine[:] = ['X', 'X', 'X', '', '', '', 'X', '', '', 'X', 'X', '', '', 'X', '', '', 'X', '']
 
+        reportData3100_1 = []
+        reportData3100_2 = []
+        for reportLine in reportData3100:
+            reportLine3100_1, reportLine3100_2 = reportLine[:rowSize3100_1], reportLine[rowSize3100_1:]
+            reportData3100_1.append(reportLine3100_1)
+            reportData3100_2.append(reportLine3100_2)
+
+        doc = QtGui.QTextDocument()
+        cursor = QtGui.QTextCursor(doc)
+
+        self.insertTitle(cursor, u'Раздел IV. Деятельность медицинской организации по оказанию медицинской помощи в стационарных условиях')
+        self.insertTitle(cursor, u'Коечный фонд и его использование')
+        cursor.insertBlock()
+        self.dumpParams(cursor, params)
+
+        self.createTable(cursor, u'(3100)', u'', (
+            (u'Профиль коек', '1', '20%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '10%', CReportBase.AlignCenter),
+            (u'Число коек, фактически развернутых и свернутых на ремонт, коек', (
+                (u'на конец отчетного года', '3'),
+                (u'из них расположенных в сельской местности', '4'),
+                (u'среднегодовых', '5'),                
+            )),
+            (u'В отчетном году', (
+                (u'поступило пациентов, всего, чел', '6'),
+                (u'из них сельских жителей', '7'),
+                (u'из общего числа поступивших (гр. 6)', (
+                    (u'детей 0-17 лет', '8'),
+                    (u'лиц старше трудоспособного возраста', '9'),
+                )),
+            )),
+        ), Rows3100, reportData3100_1, headerCols=[1, 2], marginCol=0)
         cursor.movePosition(QtGui.QTextCursor.End)
-        splitTitle(cursor, u'', u'Код по ОКЕИ: человек - 792')
-        cursor.setCharFormat(CReportBase.ReportBody)
-        cursor.insertText(u"Из общего числа пациентов, поступивших на платные койки - иностранные граждане - всего, чел 1 ________, из них дети 2 ________.")
         cursor.insertBlock()
+
+        self.createTable(cursor, u'(3100)', u'', (
+            (u'Профиль коек', '1', '20%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '10%', CReportBase.AlignCenter),
+            (u'В отчетном году', (
+                (u'выписано пациентов, чел', (
+                    (u'всего', '10'),
+                    (u'детей (0-17 лет)', '11'),
+                    (u'лиц старше трудоспособного возраста', '12'),
+                )),
+                (u'из них в дневные стационары (всех типов)', '13'),
+                (u'умерло, чел', (
+                    (u'всего', '14'),
+                    (u'детей (0-17 лет)', '15'),
+                    (u'лиц старше трудоспособного возраста', '16'),
+                )),
+                (u'Проведено пациентами койко-дней, койк. дн.', (
+                    (u'всего', '17'),
+                    (u'детей (0-17 лет)', '18'),
+                    (u'лиц старше трудоспособного возраста', '19'),
+                )),
+                (u'Койко-дни закрытия на ремонт, койк. дн.', '20'),
+            )),
+        ), Rows3100, reportData3100_2, headerCols=[1, 2], marginCol=0)
+        cursor.movePosition(QtGui.QTextCursor.End)
         cursor.insertBlock()
-        splitTitle(cursor, u'(3101)', u'Код по ОКЕИ: человек - 792')
-        cursor.setCharFormat(CReportBase.ReportBody)
-        cursor.insertText(u"Из числа выписанных (гр. 10, стр. 1 табл. 3100) переведено в другие стационары: {0}".format(countTransfer3101))
+
+        self.createSubTable(cursor, u'(3101)', u'',
+            u'Из общего числа пациентов, поступивших на платные койки - иностранные граждане - всего, чел (1) {}, '
+            u'из них дети (2) {}, '
+            u'из гр. 1 медицинские туристы (3) {}, '
+            u'из них дети (4) {}.',
+            [None]*4)
+
         return doc
 
 
@@ -1205,17 +1159,3 @@ def normalizeCode(code):
         code = code[:-4]
         postfix = '>=18'
     return code, postfix
-
-def splitTitle(cursor, t1, t2):
-    cursor.movePosition(QtGui.QTextCursor.End)
-    cursor.insertBlock()
-    html = u'''
-<table width="100%%">
-<tr>
-    <td align="left"><h5>%s</h5></td>
-    <td align="right"><h5>%s</h5></td>
-</tr>
-</table>
-    ''' % (t1,t2)
-    cursor.insertHtml(html)
-    cursor.insertBlock()

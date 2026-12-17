@@ -94,7 +94,8 @@ from Events.Utils import (
     getDeathDate,
     getEventPurposeId,
     updateNomenclatureDosageValue,
-    CFinanceType
+    CFinanceType, 
+    calculatorStopRiskOpenOrGetRsult
 )
 from library.TimeoutLogout         import CTimeoutLogout
 from Orgs.Orgs                       import selectOrganisation
@@ -186,12 +187,17 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
         self.addObject('actAPQMCancelReferral', QtGui.QAction(u'Аннулировать направление', self))
         self.addObject('actAPQMCreateClaimForRefusal', QtGui.QAction(u'Отменить запись на прием', self))
         self.addObject('actImportAvailableProfiles', QtGui.QAction(u'Обновить профили', self))
+
+        self.addObject('actGetResultFromStopRiskCalculator', QtGui.QAction(u'Загрузить результаты расчёта', self))
+        self.addObject('actOpenWebStopRiskCalculator', QtGui.QAction(u'Рассчитать онлайн', self))
         # self.addObject('actCreatingApplication', QtGui.QAction(u'Создать направление', self))
         # self.addObject('actViewingApplications', QtGui.QAction(u'Просмотреть список направлений', self))
         self.mnuAPQueueManagement.addAction(self.actAPQMSetAppointment)
         self.mnuAPQueueManagement.addAction(self.actAPQMCancelReferral)
         self.mnuAPQueueManagement.addAction(self.actAPQMCreateClaimForRefusal)
         self.mnuAPQueueManagement.addAction(self.actImportAvailableProfiles)
+        self.mnuAPQueueManagement.addAction(self.actGetResultFromStopRiskCalculator)
+        self.mnuAPQueueManagement.addAction(self.actOpenWebStopRiskCalculator)
         # self.mnuAPQueueManagement.addAction(self.actCreatingApplication)
         # self.mnuAPQueueManagement.addAction(self.actViewingApplications)
         # UO TT2906 -----
@@ -417,6 +423,42 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
     # UO TT2906 -----
 
 
+    @pyqtSignature('')
+    def on_actGetResultFromStopRiskCalculator_triggered(self):
+        missingParams = []
+        action = self.action
+        eventId = self.eventId
+        clientSex = self.clientSex
+        clientAge = self.clientAge
+
+        if eventId is None:
+            missingParams.append(u'номер события')
+        if clientSex in (None, 0):
+            missingParams.append(u'пол')
+        if clientAge is None:
+            missingParams.append(u'возраст')
+
+        if missingParams:
+            message = u'Для выполнения запроса отсутствуют:\n{0}'.format('\n'.join(missingParams))
+            QtGui.QMessageBox.critical(self,
+                                       u'Внимание!',
+                                       message,
+                                       QtGui.QMessageBox.Ok,
+                                       QtGui.QMessageBox.Ok)
+        else:
+            calculatorStopRiskOpenOrGetRsult(action, eventId, clientSex, clientAge)
+
+
+    @pyqtSignature('')
+    def on_actOpenWebStopRiskCalculator_triggered(self):
+        action = self.action
+        eventId = self.eventId
+        clientSex = self.clientSex
+        clientAge = self.clientAge
+
+        calculatorStopRiskOpenOrGetRsult(action, eventId, clientSex, clientAge, True)
+
+
     def setupActionPropertyPopupMenu(self):
         tbl = self.tblProps
         tbl.createPopupMenu([self.actPropertyEditorAmbCard])
@@ -520,7 +562,8 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
             else:
                 QtGui.qApp.resetAllCounterValueIdReservation()
             QtGui.qApp.unsetJTR(self)
-        QtGui.qApp.setCounterController(None)
+        if not counterController:
+            QtGui.qApp.setCounterController(None)
         QtGui.qApp.disconnectClipboard()
         return result
 
@@ -1661,8 +1704,9 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
         canEdit = not self.action.isLocked() if self.action else True
         canEditPlannedEndDate = canEdit and actionType.defaultPlannedEndDate != CActionType.dpedBegDatePlusAmount
         canEditIsExecutionPlan = not bool(self.action.getExecutionPlan() and self.action.executionPlanManager.hasItemsToDo())
-        self.edtPlannedEndDate.setEnabled(canEditPlannedEndDate and canEditIsExecutionPlan)
-        self.edtPlannedEndTime.setEnabled(canEditPlannedEndDate and canEditIsExecutionPlan)
+        isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+        self.edtPlannedEndDate.setEnabled(canEditPlannedEndDate and canEditIsExecutionPlan and not isUODirection)
+        self.edtPlannedEndTime.setEnabled(canEditPlannedEndDate and canEditIsExecutionPlan and not isUODirection)
         if not self.action.nomenclatureExpense:
             self.btnAPNomenclatureExpense.setVisible(False)
         self.on_edtDuration_valueChanged(forceInt(record.value('duration')))
@@ -1734,18 +1778,19 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
                 if forceInt(record.value('duration')) != value:
                     self.action.getRecord().setValue('duration', toVariant(value))
         if self.action and not self.action.getType().isDoesNotInvolveExecutionCourse:
+            actionType = self.action.getType()
             canEdit = not self.action.isLocked() if self.action else True
             canEditIsExecutionPlan = not bool(self.action.getExecutionPlan() and self.action.executionPlanManager.hasItemsToDo())
             self.edtDirectionDate.setEnabled(bool(not value > 0) and canEdit)
             self.edtDirectionTime.setEnabled(bool(not value > 0) and canEdit)
             self.cmbSetPerson.setEnabled(bool(not value > 0) and canEdit)
-            self.edtPlannedEndDate.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan)
-            self.edtPlannedEndTime.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan)
+            isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+            self.edtPlannedEndDate.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan and not isUODirection)
+            self.edtPlannedEndTime.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan and not isUODirection)
             self.edtBegDate.setEnabled(bool(not value > 0) and canEdit)
             self.edtBegTime.setEnabled(bool(not value > 0) and canEdit)
             self.edtEndDate.setEnabled(bool(not value > 0) and canEdit)
             self.edtEndTime.setEnabled(bool(not value > 0) and canEdit)
-            actionType = self.action.getType()
             if actionType.defaultPlannedEndDate == CActionType.dpedBegDatePlusDuration:
                 begDate = self.edtBegDate.date()
                 date = begDate.addDays(value-1) if begDate and value else QDate()
@@ -2171,8 +2216,9 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
         canEditPlannedEndDate = canEdit and actionType.defaultPlannedEndDate not in (CActionType.dpedBegDatePlusAmount,
                                                                                      CActionType.dpedBegDatePlusDuration)
         canEditIsExecutionPlan = not bool(self.action.getExecutionPlan() and self.action.executionPlanManager.hasItemsToDo())
-        self.edtPlannedEndDate.setEnabled(canEditPlannedEndDate and canEditIsExecutionPlan)
-        self.edtPlannedEndTime.setEnabled(canEditPlannedEndDate and bool(self.edtPlannedEndDate.date()) and canEditIsExecutionPlan)
+        isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+        self.edtPlannedEndDate.setEnabled(canEditPlannedEndDate and canEditIsExecutionPlan and not isUODirection)
+        self.edtPlannedEndTime.setEnabled(canEditPlannedEndDate and bool(self.edtPlannedEndDate.date()) and canEditIsExecutionPlan and not isUODirection)
 
         if self.edtDuration.value() > 0:
             self.btnPlanNextAction.setEnabled(True)
@@ -2252,6 +2298,17 @@ class CActionEditDialog(CItemEditorBaseDialog, Ui_ActionDialog):
             self.actAPQMCancelReferral.setVisible(True)
             self.actAPQMCreateClaimForRefusal.setVisible(True)
             self.actAPQMSetAppointment.setVisible(True)
+            self.actGetResultFromStopRiskCalculator.setVisible(False)
+            self.actOpenWebStopRiskCalculator.setVisible(False)
+        elif u'StopRisk'.lower() in actionType.flatCode.lower():
+            self.btnAPQueueManagement.setText(u'Калькулятор риска')
+            self.btnAPQueueManagement.setEnabled(True)
+            self.actImportAvailableProfiles.setVisible(False)
+            self.actAPQMCancelReferral.setVisible(False)
+            self.actAPQMCreateClaimForRefusal.setVisible(False)
+            self.actAPQMSetAppointment.setVisible(False)
+            self.actGetResultFromStopRiskCalculator.setVisible(True)
+            self.actOpenWebStopRiskCalculator.setVisible(True)
             # self.actCreatingApplication.setVisible(False)
             # self.actViewingApplications.setVisible(False)
         # elif u'tmkDirection'.lower() in actionType.flatCode.lower():

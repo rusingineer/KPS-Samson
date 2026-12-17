@@ -899,11 +899,9 @@ class CTempInvalidEditDialog(CItemEditorBaseDialog, Ui_TempInvalidEditDialog):
         record.setValue('begDate',  toVariant(self.modelPeriods.begDate()))
         record.setValue('endDate',  toVariant(self.modelPeriods.endDate()))
         record.setValue('duration', toVariant(fullLength))
-        date = self.modelPeriods.endDate()
-        if not date:
-            date = self.modelPeriods.begDate()
+        date = self.modelPeriods.begDate()
         diagnosisTypeId = 1 #diagnosisType = закл
-        diagnosis = getDiagnosisId2(date, self.modelPeriods.lastPerson(), self.clientId, diagnosisTypeId, unicode(self.edtDiagnosis.text()), u'', self.cmbDiseaseCharacter.value(), None, None)
+        diagnosis = getDiagnosisId2(date, self.modelPeriods.lastPerson(), self.clientId, diagnosisTypeId, unicode(self.edtDiagnosis.text()), u'', self.cmbDiseaseCharacter.value(), None, None, isTempInvalid = True)
         self.diagnosisId = diagnosis[0]
         record.setValue('diagnosis_id', toVariant(self.diagnosisId))
         state = self.getTempInvalidState()
@@ -3506,11 +3504,9 @@ class CTempInvalidCreateDialog(CTempInvalidEditDialog):
         record.setValue('endDate',  toVariant(self.modelPeriods.endDate()))
         record.setValue('duration', toVariant(fullLength))
         record.setValue('client_id', toVariant(self.cmbReceiver.value()))
-        date = self.modelPeriods.endDate()
-        if not date:
-            date = self.modelPeriods.begDate()
+        date = self.modelPeriods.begDate()
         diagnosisTypeId = 1 #diagnosisType = закл
-        diagnosis = getDiagnosisId2(date, self.modelPeriods.lastPerson(), self.clientId, diagnosisTypeId, unicode(self.edtDiagnosis.text()), u'', self.cmbDiseaseCharacter.value(), None, None)
+        diagnosis = getDiagnosisId2(date, self.modelPeriods.lastPerson(), self.clientId, diagnosisTypeId, unicode(self.edtDiagnosis.text()), u'', self.cmbDiseaseCharacter.value(), None, None, isTempInvalid = True)
         record.setValue('diagnosis_id', toVariant(diagnosis[0]))
         if self.prolonging or self.state == CTempInvalidState.extended:
             state = CTempInvalidState.extended

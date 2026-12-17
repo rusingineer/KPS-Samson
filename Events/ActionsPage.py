@@ -68,7 +68,8 @@ from Events.Utils                    import (CFinanceType,
                                              getEventCSGRequired,
                                              getEventTypeForm,
                                              getEventMedicalAidKindId,
-                                             getEventWeekProfileCode,)
+                                             getEventWeekProfileCode,
+                                             calculatorStopRiskOpenOrGetRsult,)
 from Events.LLO78Login               import CLLO78LoginDialog
 from Events.PrintActionsListDialog    import CPrintActionsListDialog
 from Events.Utils import CFinanceType, getDiagnosisId2, getChiefId, getEventAvailableOrders, checkAttachOnDate, \
@@ -134,6 +135,9 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
 
         self.addObject('actCreatingApplication', QtGui.QAction(u'Создать направление', self))
         self.addObject('actViewingApplications', QtGui.QAction(u'Просмотреть список направлений', self))
+
+        self.addObject('actGetResultFromStopRiskCalculator', QtGui.QAction(u'Загрузить результаты расчёта', self))
+        self.addObject('actOpenWebStopRiskCalculator', QtGui.QAction(u'Рассчитать онлайн', self))
         # self.addObject('actAPMoveToStage', QtGui.QAction(u'Отправить заявку в МО', self))
         # self.addObject('actAPEditProcess', QtGui.QAction(u'Редактировать заявку', self))
         # self.addObject('actAPMoveToStage_ForEnd', QtGui.QAction(u'Отменить заявку', self))
@@ -149,6 +153,8 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
         self.mnuAPQueueManagement.addAction(self.actImportAvailableProfiles)
         self.mnuAPQueueManagement.addAction(self.actCreatingApplication)
         self.mnuAPQueueManagement.addAction(self.actViewingApplications)
+        self.mnuAPQueueManagement.addAction(self.actGetResultFromStopRiskCalculator)
+        self.mnuAPQueueManagement.addAction(self.actOpenWebStopRiskCalculator)
         # self.mnuAPQueueManagement.addAction(self.actAPEditProcess)
         # self.mnuAPQueueManagement.addAction(self.actAPMoveToStage_ForEnd)
         # self.mnuAPQueueManagement.addAction(self.actAPMoveToStage_Dop_Export)
@@ -773,8 +779,23 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                     self.actCreatingApplication.setVisible(False)
                     self.actImportAvailableProfiles.setVisible(True)
                     self.actViewingApplications.setVisible(False)
+                    self.actGetResultFromStopRiskCalculator.setVisible(False)
+                    self.actOpenWebStopRiskCalculator.setVisible(False)
                 elif u'tmkDirect'.lower() in actionType.flatCode.lower():
                     self.ActionTMK_BTN_Visible(action, actionType)
+                elif u'StopRisk'.lower() in actionType.flatCode.lower():
+                    self.btnAPQueueManagement.setText(u'Калькулятор риска')
+                    self.btnAPQueueManagement.setEnabled(True)
+
+                    self.actAPQMCancelReferral.setVisible(False)
+                    self.actAPQMCreateClaimForRefusal.setVisible(False)
+                    self.actAPQMSetAppointment.setVisible(False)
+                    self.actImportAvailableProfiles.setVisible(False)
+                    self.actCreatingApplication.setVisible(False)
+                    self.actViewingApplications.setVisible(False)
+
+                    self.actGetResultFromStopRiskCalculator.setVisible(True)
+                    self.actOpenWebStopRiskCalculator.setVisible(True)
                 else:
                     self.btnAPQueueManagement.setEnabled(False)
 
@@ -811,8 +832,9 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
                 self.edtAPDirectionTime.setEnabled(canEdit and bool(self.edtAPDirectionDate.date()))
                 canEditPlannedEndDate = canEdit and bool(actionType.defaultPlannedEndDate not in (CActionType.dpedBegDatePlusAmount,
                                                                                              CActionType.dpedBegDatePlusDuration))
-                self.edtAPPlannedEndDate.setEnabled(canEditIsExposed and canEditPlannedEndDate and enableEdit and canEditIsExecutionPlan)
-                self.edtAPPlannedEndTime.setEnabled(canEditIsExposed and canEditPlannedEndDate and bool(self.edtAPPlannedEndDate.date()) and enableEdit and canEditIsExecutionPlan)
+                isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+                self.edtAPPlannedEndDate.setEnabled(canEditIsExposed and canEditPlannedEndDate and enableEdit and canEditIsExecutionPlan and not isUODirection)
+                self.edtAPPlannedEndTime.setEnabled(canEditIsExposed and canEditPlannedEndDate and bool(self.edtAPPlannedEndDate.date()) and enableEdit and canEditIsExecutionPlan and not isUODirection)
                 self.cmbAPSetPerson.setValue(QtGui.qApp.userId if actionType.defaultSetPersonInEvent == CActionType.dspUndefined and not forceRef(record.value('setPerson_id')) else forceRef(record.value('setPerson_id')))
                 self.edtAPBegTime.setEnabled(canEdit and bool(self.edtAPBegDate.date()) and actionType.editBegDate)
                 self.edtAPEndTime.setEnabled(canEdit and bool(self.edtAPEndDate.date()) and actionType.editEndDate)
@@ -920,7 +942,8 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
             finally:
                 for widget in editWidgets+mkbWidgets+protWidgets:
                     widget.blockSignals(False)
-                self.edtAPPlannedEndDate.setEnabled(canEditIsExposed and dentitionCanEdit and self.edtAPPlannedEndDate.isEnabled() and enableEdit and canEditIsExecutionPlan)
+                isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+                self.edtAPPlannedEndDate.setEnabled(canEditIsExposed and dentitionCanEdit and self.edtAPPlannedEndDate.isEnabled() and enableEdit and canEditIsExecutionPlan and not isUODirection)
                 self.edtAPDirectionDate.setEnabled(canEditIsExposed and dentitionCanEdit and self.edtAPDirectionDate.isEnabled() and enableEdit)
                 self.edtAPBegDate.setEnabled(canEditIsExposed and dentitionCanEdit and self.edtAPBegDate.isEnabled() and enableEdit and actionType.editBegDate)
                 self.edtAPEndDate.setEnabled(canEditIsExposed and dentitionCanEdit and self.edtAPEndDate.isEnabled() and enableEdit and actionType.editEndDate)
@@ -1034,6 +1057,8 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
         self.actAPQMCreateClaimForRefusal.setVisible(False)
         self.actAPQMSetAppointment.setVisible(False)
         self.actImportAvailableProfiles.setVisible(False)
+        self.actGetResultFromStopRiskCalculator.setVisible(False)
+        self.actOpenWebStopRiskCalculator.setVisible(False)
         self.btnAPQueueManagement.setEnabled(True)
         self.actViewingApplications.setVisible(True)
 
@@ -3889,8 +3914,11 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
             self.edtAPDirectionDate.setEnabled(bool(not value > 0) and canEdit)
             self.edtAPDirectionTime.setEnabled(bool(not value > 0) and canEdit)
             self.cmbAPSetPerson.setEnabled(bool(not value > 0) and canEdit)
-            self.edtAPPlannedEndDate.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan)
-            self.edtAPPlannedEndTime.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan)
+            actionTypeId = forceRef(record.value('actionType_id')) if record else None
+            actionType = CActionTypeCache.getById(actionTypeId) if actionTypeId else None
+            isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+            self.edtAPPlannedEndDate.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan and not isUODirection)
+            self.edtAPPlannedEndTime.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan and not isUODirection)
             self.edtAPBegDate.setEnabled(bool(not value > 0) and canEdit)
             self.edtAPBegTime.setEnabled(bool(not value > 0) and canEdit)
             self.edtAPEndDate.setEnabled(bool(not value > 0) and canEdit)
@@ -3947,8 +3975,11 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
         record, action = self.tblAPActions.model().items()[self.tblAPActions.currentIndex().row()]
         canEdit = not action.isLocked() if action else True
         canEditIsExecutionPlan = not bool(action.getExecutionPlan() and action.executionPlanManager.hasItemsToDo())
-        self.edtAPPlannedEndDate.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan)
-        self.edtAPPlannedEndTime.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan)
+        actionTypeId = forceRef(record.value('actionType_id')) if record else None
+        actionType = CActionTypeCache.getById(actionTypeId) if actionTypeId else None
+        isUODirection = actionType.flatCode in (u'consultationDirection', u'researchDirection')
+        self.edtAPPlannedEndDate.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan and not isUODirection)
+        self.edtAPPlannedEndTime.setEnabled(bool(not value > 0) and canEdit and canEditIsExecutionPlan and not isUODirection)
 
 
     @pyqtSignature('double')
@@ -5053,6 +5084,50 @@ class CActionsPage(QtGui.QWidget, CConstructHelperMixin, Ui_ActionsPageWidget):
 
     def on_arrowTypeChanged(self, value):
         self.frmWidgets.setVisible(value)
+
+
+    @pyqtSignature('')
+    def on_actGetResultFromStopRiskCalculator_triggered(self):
+        model = self.tblAPActions.model()
+        items = model.items()
+        row = self.tblAPActions.currentIndex().row()
+        if 0 <= row < len(items):
+            record, action = items[row]
+            missingParams = []
+            eventId = self.eventEditor.getEventId()
+            clientSex = self.eventEditor.clientSex
+            clientAge = self.eventEditor.clientAge
+
+            if eventId is None:
+                missingParams.append(u'номер события')
+            if clientSex in (None, 0):
+                missingParams.append(u'пол')
+            if clientAge is None:
+                missingParams.append(u'возраст')
+
+            if missingParams:
+                message = u'Для выполнения запроса отсутствуют:\n{0}'.format('\n'.join(missingParams))
+                QtGui.QMessageBox.critical(self,
+                                           u'Внимание!',
+                                           message,
+                                           QtGui.QMessageBox.Ok,
+                                           QtGui.QMessageBox.Ok)
+            else:
+                calculatorStopRiskOpenOrGetRsult(action, eventId, clientSex, clientAge)
+
+
+    @pyqtSignature('')
+    def on_actOpenWebStopRiskCalculator_triggered(self):
+        model = self.tblAPActions.model()
+        items = model.items()
+        row = self.tblAPActions.currentIndex().row()
+        if 0 <= row < len(items):
+            record, action = items[row]
+            eventId = self.eventEditor.getEventId()
+            clientSex = self.eventEditor.clientSex
+            clientAge = self.eventEditor.clientAge
+
+            calculatorStopRiskOpenOrGetRsult(action, eventId, clientSex, clientAge, True)
 
     def setVisibleBtnCloseWidgets(self, value):
         self.btnCloseWidgets.setVisible(value)

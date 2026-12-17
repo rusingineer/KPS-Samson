@@ -437,9 +437,9 @@ class CReportTableBase(object):
             return
         for i in xrange(startRow + self.headerRowCount(), endRow):
             rowIsZero = True
-            for j in xrange(startCol, endCol - startCol + 1):
+            for j in xrange(startCol, endCol):
                 text = self.getCellText(i, j)
-                if text and text != u'0' and text != u'0.0' and not text.isspace():
+                if text and text != u'0' and text != u'0.0' and text != u'0.00' and not text.isspace():
                     rowIsZero = False
                     break
             if rowIsZero:

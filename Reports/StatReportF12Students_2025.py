@@ -16,15 +16,16 @@ from PyQt4.QtCore import QDate
 
 from library.database   import addDateInRange
 from library.MapCode    import createMapCodeToRowIdx
-from library.Utils      import forceInt, forceString
-from Reports.Report     import CReport, normalizeMKB
+from library.Utils      import forceInt, forceString, forceRef
+from Reports.Report     import normalizeMKB
 from Reports.ReportBase import CReportBase, createTable
 from Reports.ReportPersonSickList import addAddressCond, addAttachCond
 from Reports.ReportAcuteInfections import getFilterAddress, CReportAcuteInfectionsSetupDialog
+from Reports.StatReport import CStatReport
 from Orgs.Utils         import getOrgStructureListDescendants, getOrgStructureAddressIdList
 
 
-MainRows = [
+Rows2200 = [
     ( u'Зарегистрировано заболеваний – всего', u'1.0', u'A00-T98'),
     ( u'в том числе: некоторые инфекционные и паразитарные болезни', u'2.0', u'A00-B99'),
     ( u'из них: кишечные инфекции', u'2.1', u'A00-A09'),
@@ -75,7 +76,7 @@ MainRows = [
     ( u'болезни мочеполовой системы', u'15.0', u'N00-N99'),
     ( u'из них: гломерулярные,  тубулоинтерстициальные болезни почек, другие болезни почки и мочеточника', u'15.1', u'N00-N07, N09-N15, N25-N28'),
     ( u'воспалительные болезни женских тазовых органов', u'15.2', u'N70-N73, N75-N76'),
-    ( u'из них сальпингит и оофорит', u'15.2.1', u'N70'),
+    ( u'из них: сальпингит и оофорит', u'15.2.1', u'N70'),
     ( u'расстройства менструаций', u'15.3', u'N91-N94'),
     ( u'травмы, отравления и некоторые другие последствия воздействия внешних причин', u'20.0', u'S00-T98'),
     ( u'COVID-19', u'21.0', u'U07.1, U07.2'),
@@ -85,6 +86,7 @@ MainRows = [
 def selectData(begDate, endDate, eventPurposeId, eventTypeIdList, orgStructureIdList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params):
     stmt = u"""
 SELECT
+    Diagnosis.client_id,
     Diagnosis.MKB AS MKB,
     age(Client.birthDate, %(ageDate)s) AS age,
     COUNT(*) AS sickCount
@@ -105,7 +107,7 @@ WHERE Diagnosis.diagnosisType_id NOT IN (SELECT RBDT.id FROM rbDiagnosisType AS 
             AND SST.regionalCode = (CASE WHEN age(Client.birthDate, %(ageDate)s) < 7 THEN 'с02' ELSE 'с25' END)
     )
 AND %(cond)s
-GROUP BY MKB, age
+GROUP BY Diagnosis.client_id, MKB, age
     """
     db = QtGui.qApp.db
     tableDiagnosis  = db.table('Diagnosis')
@@ -264,14 +266,14 @@ GROUP BY MKB, age
         })
 
 
-class CStatReportF12Students_2025(CReport):
+class CStatReportF12Students_2025(CStatReport):
     def __init__(self, parent):
-        CReport.__init__(self, parent)
+        CStatReport.__init__(self, parent)
         self.setTitle(u'Обучающиеся в образовательных организациях (3 года - 17 лет включительно): дошкольники и школьники')
 
 
     def getDefaultParams(self):
-        result = CReport.getDefaultParams(self)
+        result = CStatReport.getDefaultParams(self)
         result['ageFrom'] = 3
         result['ageTo']   = 17
         return result
@@ -346,7 +348,7 @@ class CStatReportF12Students_2025(CReport):
     
     
     def build(self, params):
-        mapMainRows = createMapCodeToRowIdx( [row[2] for row in MainRows] )
+        mapRows2200 = createMapCodeToRowIdx( [row[2] for row in Rows2200] )
         begDate = params.get('begDate', QDate())
         endDate = params.get('endDate', QDate())
         eventPurposeId = params.get('eventPurposeId', None)
@@ -365,15 +367,17 @@ class CStatReportF12Students_2025(CReport):
         detailMKB = params.get('detailMKB', False)
         reportLine = None
 
-        rowSize = 4
+        rowSize2200 = 4
         if detailMKB:
-            reportMainData = {}  # { MKB: [reportLine] }
+            reportData2200 = {}  # { MKB: [reportLine] }
         else:
-            reportMainData = [ [0]*rowSize for row in xrange(len(MainRows)) ]
+            reportData2200 = [ [0]*rowSize2200 for row in xrange(len(Rows2200)) ]
+        reportData2210 = [set(), set()]
         
         query = selectData(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
         while query.next():
             record = query.record()
+            clientId = forceRef(record.value('client_id'))
             MKB = normalizeMKB(forceString(record.value('MKB')))
             age = forceInt(record.value('age'))
             sickCount = forceInt(record.value('sickCount'))
@@ -387,21 +391,26 @@ class CStatReportF12Students_2025(CReport):
             elif 15 <= age <= 17:
                 cols.append(3)
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
+                reportLine = reportData2200.setdefault(MKB, [0]*rowSize2200)
                 for col in cols:
                     reportLine[col] += sickCount
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
+                for row in mapRows2200.get(MKB, []):
+                    reportLine = reportData2200[row]
                     for col in cols:
                         reportLine[col] += sickCount
+            if MKB == 'R63.5':
+                reportData2210[0].add(clientId)
+            if MKB == 'E88.8':
+                reportData2210[1].add(clientId)
         
         # now text
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
         cursor.setCharFormat(CReportBase.ReportTitle)
-        cursor.insertText(self.title())
+        cursor.insertText(u'Подраздел 3.2 Обучающиеся в образовательных организациях (3 года–17 лет включительно): дошкольники и школьники')
         cursor.insertBlock()
+        cursor.setCharFormat(CReportBase.ReportBody)
         chkFilterAttachType = params.get('chkFilterAttachType', False)
         dead = params.get('dead', False)
         chkFilterAttach = params.get('chkFilterAttach', False)
@@ -414,30 +423,21 @@ class CStatReportF12Students_2025(CReport):
         self.dumpParamsMultiSelect(cursor, params)
         self.dumpParamsIsDispanser(cursor, params)
         self.dumpParams(cursor, params)
-        cursor.insertBlock()
-        cursor.insertText(u'(2200)')
-        cursor.insertBlock()
 
-        tableColumns = [
-            ('40%', [u'Наименование классов и отдельных болезней', u'', u'1'], CReportBase.AlignLeft),
-            ('6%', [u'№ строк', u'', u'2'], CReportBase.AlignLeft),
-            ('10%', [u'Код по МКБ-10', u'', u'3'], CReportBase.AlignLeft),
-            ('11%', [u'Зарегистрировано заболеваний у дошкольников всего, ед', u'', u'4'], CReportBase.AlignRight),
-            ('11%', [u'Зарегистрировано заболеваний у школьников, ед', u'7-10 лет включительно', u'5'], CReportBase.AlignRight),
-            ('11%', [u'', u'11-14 лет включительно', u'6'], CReportBase.AlignRight),
-            ('11%', [u'', u'15-17 лет включительно', u'7'], CReportBase.AlignRight)
-            ]
-
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0, 0, 2, 1) # Наименование
-        table.mergeCells(0, 1, 2, 1) # № стр.
-        table.mergeCells(0, 2, 2, 1) # Код МКБ
-        table.mergeCells(0, 3, 2, 1) # Дошкольники
-        table.mergeCells(0, 4, 1, 3) # Школьники
-
+        table = self.createTable(cursor, '(2200)', u'', (
+            (u'Наименование классов и отдельных болезней', '1', '40%', CReportBase.AlignLeft),
+            (u'№ строк ', '2', '6%', CReportBase.AlignLeft),
+            (u'Код по МКБ-10', '3', '10%', CReportBase.AlignLeft),
+            (u'Зарегистрировано заболеваний у дошкольников всего, ед', '4'),
+            (u'Зарегистрировано заболеваний у школьников, ед', (
+                (u'7-10 лет включительно', '5'),
+                (u'11-14 лет включительно', '6'),
+                (u'15-17 лет включительно', '7'),
+            )),
+        ))
         if detailMKB:
-            for row, MKB in enumerate(sorted(reportMainData.keys())):
-                reportLine = reportMainData[MKB]
+            for row, MKB in enumerate(sorted(reportData2200.keys())):
+                reportLine = reportData2200[MKB]
                 if not MKB:
                     MKBDescr, MKB = u'', u'Не указано'
                 else:
@@ -448,18 +448,21 @@ class CStatReportF12Students_2025(CReport):
                 table.setText(i, 0, MKBDescr)
                 table.setText(i, 1, row+1)
                 table.setText(i, 2, MKB)
-                for col in xrange(rowSize):
+                for col in xrange(rowSize2200):
                     table.setText(i, 3+col, reportLine[col])
         else:
-            for row, rowDescr in enumerate(MainRows):
-                reportLine = reportMainData[row]
+            for row, rowDescr in enumerate(Rows2200):
+                reportLine = reportData2200[row]
                 i = table.addRow()
                 table.setText(i, 0, rowDescr[0])
                 table.setText(i, 1, rowDescr[1])
                 table.setText(i, 2, rowDescr[2])
-                for col in xrange(rowSize):
+                for col in xrange(rowSize2200):
                     table.setText(i, 3+col, reportLine[col])
         cursor.movePosition(QtGui.QTextCursor.End)
-        cursor.insertBlock()
+        
+        self.createSubTable(cursor, u'(2210)', u'',
+            u'Число физических лиц с анормальной прибавкой массы тела (R63.5) всего (1) {}, '
+            u'другие уточненные нарушения обмена веществ (E88.8) (2) {}',
+            reportData2210)
         return doc
-

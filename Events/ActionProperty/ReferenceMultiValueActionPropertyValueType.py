@@ -17,7 +17,7 @@ from PyQt4 import QtGui
 from PyQt4.QtCore import QVariant
 
 from library.MultivalueComboBox import CRBMultivalueComboBox, CMultivalueComboBox
-from library.PrintInfo import CRBInfo, CInfo
+from library.PrintInfo import CRBInfo, CInfo, CRBInfoWithIdentification
 from library.Utils import forceString, trim
 
 from ActionPropertyValueType import CActionPropertyValueType
@@ -98,10 +98,10 @@ class CReferenceMultiActionPropertyValueType(CActionPropertyValueType):
             CMultivalueComboBox.setValue(self, val)
 
 
-    class CRBInfoEx(CRBInfo):
+    class CRBInfoEx(CRBInfoWithIdentification):
         def __init__(self, context, tableName, _id):
-            CInfo.__init__(self, context)
-            self.id = _id
+            CRBInfoWithIdentification.__init__(self, context, _id)
+            # self.id = _id
             self.tableName = tableName
 
 

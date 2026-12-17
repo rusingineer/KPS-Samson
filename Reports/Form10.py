@@ -17,8 +17,7 @@ from PyQt4.QtCore import QDate, QTime, QDateTime
 
 from Orgs.Utils import getOrgStructureFullName
 from Reports.Form11 import CForm11SetupDialog
-from Reports.StationaryF30_KK import splitTitle
-from Reports.Utils import dateRangeAsStr
+from Reports.Utils import dateRangeAsStr, splitTitle
 from library.MapCodeWithExSubClass import createMapCodeToRowIdx, normalizeMKB
 from library.Utils import forceBool, forceInt, forceString
 

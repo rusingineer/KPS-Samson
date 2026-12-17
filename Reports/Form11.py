@@ -19,9 +19,8 @@ import re
 
 from Orgs.Utils import getOrgStructureFullName
 from Reports.StatReportEED import selectDataFromTypes
-from Reports.StationaryF30_KK import splitTitle
 from Reports.Ui_Form11Setup import Ui_Form11SetupDialog
-from Reports.Utils import dateRangeAsStr
+from Reports.Utils import dateRangeAsStr, splitTitle
 from library.Utils import forceInt, forceString, forceBool
 
 from Reports.Report import CReport

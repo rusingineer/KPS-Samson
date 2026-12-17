@@ -41,6 +41,7 @@ class CEconomicAnalisysSetupDialog(QDialog, Ui_EconomicAnalisysSetupDialogEx):
         self.setDetailVisible(False)
         self.setPrintAccNumberVisible(False)
         self.setHideNullVisible(False)
+        self.setShowOthersVisible(False)
         self.setEventRelegateOrgVisible(False)
         self.launchedFromAccountingDialog(parent)
         self.loadPrefs()
@@ -222,6 +223,9 @@ class CEconomicAnalisysSetupDialog(QDialog, Ui_EconomicAnalisysSetupDialogEx):
     def setHideNullVisible(self, value):
         self.chkHideNullStrOM.setVisible(value)
 
+    def setShowOthersVisible(self, value):
+        self.chkShowOtherData.setVisible(value)
+
     def setVisibilityForDateType(self, datetype):
         if datetype == 1:
             self.setDateEnabled(True)
@@ -330,6 +334,7 @@ class CEconomicAnalisysSetupDialog(QDialog, Ui_EconomicAnalisysSetupDialogEx):
         self.edtMKBTo.setText(params.get('MKBTo', 'Z99.99'))
 
         self.chkHideNullStrOM.setChecked(params.get('hideNull', False))
+        self.chkShowOtherData.setChecked(params.get('showOtherData', False))
         self.cmbEventRelegateOrg.setValue(params.get('eventRelegateOrgId', None))
         self.updateContractFilter()
 
@@ -448,6 +453,7 @@ class CEconomicAnalisysSetupDialog(QDialog, Ui_EconomicAnalisysSetupDialogEx):
             result['MKBTo'] = result['MKBTo'] if result['MKBTo'][-1] != '.' else result['MKBTo'][:-1]
 
         result['hideNull'] = self.chkHideNullStrOM.isChecked()
+        result['showOtherData'] = self.chkShowOtherData.isChecked()
         result['eventRelegateOrgId'] = self.cmbEventRelegateOrg.value()
         return result
 

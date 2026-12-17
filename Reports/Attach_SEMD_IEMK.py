@@ -1106,7 +1106,7 @@ class CActionFileAttachModel(CRecordListModel):
             u"concat_ws(' ', " + forceString(tableActionType['name']) + u", 'от', DATE_FORMAT(a.endDate, '%d.%m.%Y')) as title",
             tableEvent['id'].alias('eventId'),
             tableEventType['name'].alias('event_type_name'),
-            u"CASE WHEN ati.value != '291' THEN  pOrgStructure.orgStructure_id ELSE labPers.orgStructure_id END as structure_id",
+            u"CASE WHEN ati.value NOT IN ('291', '383', '384') THEN  pOrgStructure.orgStructure_id ELSE labPers.orgStructure_id END as structure_id",
             tableOrgStructure['name'].alias('structure'),
             u"concat_ws('|', " + forceString(tableActionType['code']) + u"," + forceString(tableActionType['name']) + u") AS action_type",
             u"concat_ws(' ', Client.`lastName`, Client.`firstName`, Client.`patrName`) AS fio_client",
@@ -1114,9 +1114,9 @@ class CActionFileAttachModel(CRecordListModel):
             u"concat_ws(' - ', DATE_FORMAT(Event.setDate, '%d.%m.%Y'), DATE_FORMAT(Event.execDate, '%d.%m.%Y')) AS period",
             u"""concat( labPers.code,'|', formatPersonName(labPers.id)) as setPerson""",
 
-            u"""CASE WHEN ati.value != '291' THEN  concat( pOrgStructure.code,'|', formatPersonName(pOrgStructure.id))
+            u"""CASE WHEN ati.value NOT IN ('291', '383', '384') THEN  concat( pOrgStructure.code,'|', formatPersonName(pOrgStructure.id))
             ELSE  concat( labPers.code,'|', formatPersonName(labPers.id))    END as person""",
-            u"""CASE WHEN ati.value != '291' THEN  os.name
+            u"""CASE WHEN ati.value NOT IN ('291', '383', '384') THEN  os.name
             ELSE  oslabPers.name END as orgStructureName""",
             u""" pSpeciality.name as pSpecialityName """,
             u""" pPost.name as  pPostName """
@@ -1283,7 +1283,7 @@ class CActionFileAttachModel(CRecordListModel):
             cond1.append(tableActionFileAttach['respSignatureBytes'].isNotNull())
 
         if orgStructureList:
-            appendCond(' CASE WHEN ati.value != "291" THEN  pOrgStructure.orgStructure_id in (' + (
+            appendCond(' CASE WHEN ati.value NOT IN ("291", "383", "384") THEN  pOrgStructure.orgStructure_id in (' + (
                     ','.join(map(str, orgStructureList))) + ') ELSE labPers.orgStructure_id in (' + (
                                    ','.join(map(str, orgStructureList))) + ') END ')
 
@@ -1294,13 +1294,13 @@ class CActionFileAttachModel(CRecordListModel):
         if personId and forceBool(personSNILS) == False:
             appendCond(u"""
                 CASE
-                    WHEN ati.value != '291' THEN a.person_id = {0}
+                    WHEN ati.value NOT IN ('291', '383', '384') THEN a.person_id = {0}
                         ELSE a.setPerson_id = {0}
                     END""".format(int(personId)))
         elif personId and forceBool(personSNILS):
             appendCond(u"""
                 CASE
-                    WHEN ati.value != '291' THEN pOrgStructure.SNILS = '{1}'
+                    WHEN ati.value NOT IN ('291', '383', '384') THEN pOrgStructure.SNILS = '{1}'
                                             ELSE labPers.SNILS = '{1}'
                     END""".format(int(personId), personSNILS))
 
@@ -1564,7 +1564,7 @@ class CReportPrintSummaryDocuments(CReport):
         if orgStructureId:
             orgStructureIdList = getOrgStructureDescendants(orgStructureId)
         if orgStructureIdList:
-            orgStructure = ' and CASE WHEN ati.value != "291" THEN  pOrgStructure.orgStructure_id in (' + (','.join(map(str, orgStructureIdList))) + ') ELSE labPers.orgStructure_id in (' + (','.join(map(str, orgStructureIdList))) + ') END '
+            orgStructure = ' and CASE WHEN ati.value NOT IN ("291", "383", "384") THEN  pOrgStructure.orgStructure_id in (' + (','.join(map(str, orgStructureIdList))) + ') ELSE labPers.orgStructure_id in (' + (','.join(map(str, orgStructureIdList))) + ') END '
         else:
             orgStructure = ''
 
@@ -1577,21 +1577,21 @@ class CReportPrintSummaryDocuments(CReport):
 SELECT
   COUNT(DISTINCT a.`id`) AS '1', # кол-во действий в которых может быть файл
   CASE
-      WHEN ati.value != '291' THEN  pOrgStructure.SNILS
+      WHEN ati.value NOT IN ('291', '383', '384') THEN  pOrgStructure.SNILS
       ELSE  labPers.SNILS
     END
   as person,
 CASE
-      WHEN ati.value != '291' THEN  pOrgStructure.id
+      WHEN ati.value NOT IN ('291', '383', '384') THEN  pOrgStructure.id
       ELSE  labPers.id
     END AS gg,
 CASE
-      WHEN ati.value != '291' THEN concat_ws(' ', pOrgStructure.`lastName`, pOrgStructure.`firstName`, pOrgStructure.`patrName`)
+      WHEN ati.value NOT IN ('291', '383', '384') THEN concat_ws(' ', pOrgStructure.`lastName`, pOrgStructure.`firstName`, pOrgStructure.`patrName`)
       ELSE concat_ws(' ', labPers.`lastName`, labPers.`firstName`, labPers.`patrName`)
     END AS gg2
   ,
   CASE
-      WHEN ati.value != '291' THEN  CASE
+      WHEN ati.value NOT IN ('291', '383', '384') THEN  CASE
     WHEN os.name IS NULL THEN 'Неизвестно'
     ELSE os.name
   end
@@ -1601,7 +1601,7 @@ CASE
   end
     END as orgStructure,
      CASE
-      WHEN ati.value != '291' THEN  CASE
+      WHEN ati.value NOT IN ('291', '383', '384') THEN  CASE
     WHEN os.name IS NULL THEN '0'
     ELSE os.id
   end

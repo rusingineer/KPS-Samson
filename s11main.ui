@@ -72,6 +72,7 @@
     <addaction name="actAccounting"/>
     <addaction name="actCashBook"/>
     <addaction name="actContract"/>
+    <addaction name="actMunicipalOrderPlan"/>
     <addaction name="separator"/>
     <addaction name="actFPUMP"/>
    </widget>
@@ -670,9 +671,10 @@
       <property name="title">
        <string>Паспорт участка</string>
       </property>
+      <addaction name="actReportPassportTitle"/>
       <addaction name="actReportPassportT1000"/>
-      <addaction name="actReportPassportT1100"/>
-      <addaction name="actReportPassportT1200"/>
+      <addaction name="actReportPassportT2000"/>
+      <addaction name="actReportPassportT3000"/>
      </widget>
      <addaction name="actAttachedContingent"/>
      <addaction name="actPopulationStructure"/>
@@ -1056,6 +1058,7 @@
         <addaction name="actStationaryF14KK2000Children"/>
        </widget>
        <addaction name="menu_2000"/>
+       <addaction name="actStationaryF14KK2910"/>
        <addaction name="actStationaryF14KK4000"/>
        <addaction name="actStationaryF14KK4001"/>
        <addaction name="actStationaryF14KK4100"/>
@@ -1390,7 +1393,6 @@
       <addaction name="actStatReport_F57_1000"/>
       <addaction name="actStatReport_F57_2000"/>
       <addaction name="actStatReport_F57_3000"/>
-      <addaction name="actStatReport_F57_3500"/>
       <addaction name="actStatReport_F57"/>
      </widget>
      <widget class="QMenu" name="menu_21">
@@ -4692,10 +4694,6 @@
     <string>3000-взрослые старше трудоспособного возраста</string>
    </property>
   </action>
-  <action name="actStatReportF57_3500">
-   <property name="text">
-    <string>3500-Случаи смерти от внешних причин</string>
-   </property>
   </action>
   <action name="actStatReportF57_2">
    <property name="text">
@@ -4715,11 +4713,6 @@
   <action name="actStatReport_F57_3000">
    <property name="text">
     <string>&amp;3000-взрослые старше трудоспособного возраста</string>
-   </property>
-  </action>
-  <action name="actStatReport_F57_3500">
-   <property name="text">
-    <string>35&amp;00-Случаи смерти от внешних причин</string>
    </property>
   </action>
   <action name="actStatReport_F57">
@@ -6391,14 +6384,24 @@
     <string>ТМК-Просмотр направлений</string>
    </property>
   </action>
+  <action name="actReportPassportTitle">
+   <property name="text">
+    <string>Титульный лист</string>
+   </property>
+  </action>
   <action name="actReportPassportT1000">
    <property name="text">
     <string>T1000</string>
    </property>
   </action>
-  <action name="actReportPassportT1200">
+  <action name="actReportPassportT2000">
    <property name="text">
-    <string>Т1200</string>
+    <string>Т2000</string>
+   </property>
+  </action>
+  <action name="actReportPassportT3000">
+   <property name="text">
+    <string>Т3000</string>
    </property>
   </action>
   <action name="actRBRiskFactor">
@@ -6439,11 +6442,6 @@
   <action name="actDiagnosisDispansNoVisit">
    <property name="text">
     <string>Отчет по не явившимся на диспансерный осмотр</string>
-   </property>
-  </action>
-  <action name="actReportPassportT1100">
-   <property name="text">
-    <string>Т1100</string>
    </property>
   </action>
   <action name="actDispObservationPriorityListReport">
@@ -6668,6 +6666,11 @@
     <string>Отчётная форма №68</string>
    </property>
   </action>
+  <action name="actStationaryF14KK2910">
+   <property name="text">
+    <string>(2910) Сведения о числе выбывших пациентов из стационара по возрасту пациента</string>
+   </property>
+  </action>
   <action name="actStationaryF14KK4000">
    <property name="text">
     <string>(4000) Хирургическая работа организации</string>
@@ -6681,6 +6684,11 @@
   <action name="actStationaryF14KK4100">
    <property name="text">
     <string>(4100)</string>
+   </property>
+  </action>
+  <action name="actMunicipalOrderPlan">
+   <property name="text">
+    <string>План МЗЗ</string>
    </property>
   </action>
   <action name="actForm030dco13">

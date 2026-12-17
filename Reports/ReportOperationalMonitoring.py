@@ -15,6 +15,7 @@ class CReportOperationalMonitoring(CReport):
     def __init__(self, parent):
         CReport.__init__(self, parent)
         self.setTitle(u'Оперативный мониторинг оказания медицинской помощи')
+        self.otherRecords = []
 
     @staticmethod
     def selectData(params):
@@ -53,11 +54,13 @@ class CReportOperationalMonitoring(CReport):
         result = CEconomicAnalisysSetupDialog(parent)
         result.setTitle(self.title())
         result.setHideNullVisible(True)
+        result.setShowOthersVisible(True)
         result.shrink()
         result.loadPrefs()
         return result
 
     def build(self, params):
+        self.otherRecords = []
         reportData = {}
         tableColumns = [
             ('5%',  [u'№ п.п.'], CReportBase.AlignCenter),
@@ -171,7 +174,7 @@ class CReportOperationalMonitoring(CReport):
             (91, u"Стоматология (обращения в связи с заболеваниями)", [u'обращение', u'посещение', u'УЕТ']),
             (92, u"Стоматология", [u'УЕТ']),
             (93, u"Патологоанатомическое вскрытие", [u'услуга']),
-            #(94, u"Прочее", [u''])
+            (94, u"Прочее", [u''])
         ]
 
         def processQuery(queryObj):
@@ -386,16 +389,20 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 lineData[0] += summa
                 lineData[1] += exposedSumma
 
+                self.otherRecords.append([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
+
                 # Стационар
                 if identifier == 'ap' and code_usl == 'A08.30.019':
                     lineData = reportData.setdefault(93, [0] * 5)
                     lineData[0] += summa
                     lineData[1] += exposedSumma
                     lineData[2] += amount
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                 elif VP in ['11', '12', '301', '302', '401', '402']:
                     lineData = reportData.setdefault(1, [0] * 5)
                     lineData[0] += summa
                     lineData[1] += exposedSumma
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if code_usl.startswith('G') or code_usl.startswith('V'):
                         if eventId not in stacEvents:
                             lineData[2] += amount
@@ -415,6 +422,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                     lineData = reportData.setdefault(3, [0] * 5)
                     lineData[0] += summa
                     lineData[1] += exposedSumma
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if code_usl.startswith('G'):
                         lineData[2] += amount
                         lineData[3] += kd
@@ -423,20 +431,23 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                         lineData = reportData.setdefault(4, [0] * 5)
                         lineData[0] += summa
                         lineData[1] += exposedSumma
+                        self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                         if code_usl.startswith('G'):
                             lineData[2] += amount
                             lineData[3] += kd
                 # Стационар дневного пребывания
-                elif VP in ['51', '52']:
+                elif VP in ['51', '511', '52', '522']:
                     lineData = reportData.setdefault(5, [0] * 5)
                     lineData[0] += summa
                     lineData[1] += exposedSumma
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if code_usl.startswith('G'):
                         lineData[2] += amount
                         lineData[3] += kd
                 # Диспансеризация пребывающих в стационарных учреждениях детей-сирот и детей, находящихся в трудной жизненной ситуации
                 elif VP in ['232']:
                     lineData = reportData.setdefault(6, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -447,6 +458,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 # Диспансеризация детей-сирот и детей, оставшихся без попечения родителей, в том числе усыновленных (удочеренных), принятых под опеку (попечительство), в приемную или патронажную семью
                 elif VP in ['252']:
                     lineData = reportData.setdefault(7, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -457,6 +469,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 # Диспансеризация определенных групп взрослого населения
                 elif VP in ['211']:
                     lineData = reportData.setdefault(8, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -467,6 +480,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 # Углубленная диспансеризация
                 elif VP in ['233']:
                     lineData = reportData.setdefault(9, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -477,6 +491,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 # Диспансеризация граждан репродуктивного возраста
                 elif VP in ['244']:
                     lineData = reportData.setdefault(10, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -487,6 +502,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 # Профилактические медицинские осмотры несовершеннолетних
                 elif VP in ['262']:
                     lineData = reportData.setdefault(11, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -497,6 +513,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                 # Профилактические медицинские осмотры взрослых
                 elif VP in ['261']:
                     lineData = reportData.setdefault(12, [0] * 5)
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     if summa:
                         lineData[0] += summa
                         lineData[1] += exposedSumma
@@ -506,6 +523,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                             lineData[2] += 1
                 # Неотложная помощь
                 elif VP in ['111', '112', '241', '242']:
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     lineData = reportData.setdefault(80, [0] * 5)
                     lineData[0] += summa
                     lineData[1] += exposedSumma
@@ -517,6 +535,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                     lineData[0] += summa
                     lineData[1] += exposedSumma
                     lineData[2] += amount
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     # магнитно-резонансная томография
                     if identifier == 'am':
                         lineData = reportData.setdefault(82, [0] * 5)
@@ -569,28 +588,33 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                         if isObr:
                             lineData = reportData.setdefault(79, [0] * 5)
                             lineData[2] += amount
+                            self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                         elif isPos:
                             lineData = reportData.setdefault(79, [0] * 5)
                             lineData[0] += summa
                             lineData[1] += exposedSumma
                             lineData[3] += amount
+                            self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     # Обращения в связи с заболеваниями
                     elif isObr:
                         lineData = reportData.setdefault(77, [0] * 5)
                         lineData[0] += summa
                         lineData[1] += exposedSumma
                         lineData[2] += amount
+                        self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     elif eventId in eventsWithObr:
                         if isPos:
                             lineData = reportData.setdefault(77, [0] * 5)
                             lineData[0] += summa
                             lineData[1] += exposedSumma
                             lineData[3] += amount
+                            self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     else:
                         # Посещение с профилактическими и иными целями
                         lineData = reportData.setdefault(13, [0] * 5)
                         lineData[0] += summa
                         lineData[1] += exposedSumma
+                        self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                         if isPos or code_usl in ['A26.30.157.001', 'A26.08.013.003', 'A26.08.013.004', 'B03.014.018', 'B03.032.002']:
                             lineData[2] += amount
                         # Диспансерное наблюдение
@@ -982,6 +1006,7 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
                     lineData[0] += summa
                     lineData[1] += exposedSumma
                     lineData[2] += uet
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
                     # Стоматология (обращения в связи с заболеваниями)
                     if isObr:
                         lineData = reportData.setdefault(91, [0] * 5)
@@ -1014,6 +1039,16 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
 
             lineData = reportData.setdefault(79, [0] * 5)
             lineData[4] += len(clientSet)
+            
+            # заполняем строчку "прочее"
+            lineData = reportData.setdefault(94, [0] * 5)
+            for VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId in self.otherRecords[:]:
+                if summa == 0:
+                    self.otherRecords.remove([VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId])
+                else:
+                    lineData[0] += summa
+                    lineData[1] += exposedSumma
+                    lineData[2] += amount
 
         query = self.selectData(params)
         processQuery(query)
@@ -1070,5 +1105,29 @@ WHERE `as`.code = 'AccTFOMS' AND et.deleted = 0 AND eti.value IN ('ak', 'am', 'a
         table.setText(row, 5, '{:.2f}'.format(reportLine[1]))
         if params.get('hideNull'):
             table.removeEmptyRows(0, 3)
+        if params.get('showOtherData') and self.otherRecords:
+            cursor.movePosition(QtGui.QTextCursor.End)
+            cursor.insertBlock()
+            cursor.insertBlock()
+            cursor.setCharFormat(CReportBase.ReportTitle)
+            cursor.insertText(u'Перечень услуг, попавших в графу "Прочее"')
+            cursor.setCharFormat(CReportBase.ReportBody)
+            tableOthersColumns = [
+                ('15%', [u'Код события'], CReportBase.AlignCenter),
+                ('15%', [u'Код пациента'], CReportBase.AlignCenter),
+                ('30%', [u'Код услуги'], CReportBase.AlignLeft),
+                ('10%', [u'МКБ'], CReportBase.AlignLeft),
+                ('10%', [u'Количество'], CReportBase.AlignRight),
+                ('15%', [u'Сумма, руб.'], CReportBase.AlignRight)
+            ]
+            tableOthers = createTable(cursor, tableOthersColumns)
+            for VP, eventId, code_usl, amount, kd, uet, summa, exposedSumma, isObr, mkb, isPos, eventTypeId, isFAP, clientId in self.otherRecords:
+                row = tableOthers.addRow()
+                tableOthers.setText(row, 0, eventId)
+                tableOthers.setText(row, 1, clientId)
+                tableOthers.setText(row, 2, code_usl)
+                tableOthers.setText(row, 3, mkb)
+                tableOthers.setText(row, 4, amount)
+                tableOthers.setText(row, 5, '{:.2f}'.format(summa))
 
         return doc

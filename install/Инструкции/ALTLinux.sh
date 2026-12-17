@@ -1,7 +1,7 @@
 #!/bin/bash
 ### для Альт ОС
 
-VERSION="Версия скрипта 7 от 22.07.2026г"
+VERSION="Версия скрипта 7 от 14.12.2026г"
 
 # Подходит для ОС:
 #	ALT SP Workstation 10.X
@@ -83,7 +83,7 @@ if ! grep "ALT" /etc/os-release > /dev/null ; then
 fi
 
 if [[ $EUID -ne 0 ]]; then
-    log "Запустите скрипт от root !"
+    log "Запустите скрипт с правами суперпользователя!"
     log "Введите: su -"
     exit 2
 fi
@@ -172,15 +172,17 @@ FTPFILE="client_lin.tar.gz" #[файл]
 FTP="$(which ftp)"
 
 log "Скачиваем client_lin.tar.gz с сервера БД по ФТП..."
-### Или скачиваем по ssh
-$FTP -n $FTPS <<END_SCRIPT
- quote USER $FTPU
- quote PASS $FTPP
- cd $FTPD
- binary
- get $FTPFILE
- quit
-END_SCRIPT
+curl --fail --show-error --ftp-pasv --user "$FTPU:$FTPP" --output "$FTPFILE" "ftp://$FTPS$FTPD/$FTPFILE"
+
+### Или скачиваем по ФТП
+#$FTP -n $FTPS <<END_SCRIPT
+# quote USER $FTPU
+# quote PASS $FTPP
+# cd $FTPD
+# binary
+# get $FTPFILE
+# quit
+#END_SCRIPT
 
 log "Переносим клиента"
 run 12 mv client_lin.tar.gz /opt/ 
@@ -189,7 +191,7 @@ log "Распаковываем клиента"
 run 13 tar xzf /opt/client_lin.tar.gz -C /opt 
 
 log "Выдаем все права каталогу с клиентом"
-chmod -R 777 /opt/client
+chmod -R 755 /opt/client
 user=$(logname)
 chown $user:$user -R /opt/client
 
@@ -210,7 +212,7 @@ provinceKLADR=2300000000000
 defaultKLADR=2300000000000
 EOF
 
-chmod 777 /home/$user/.config/samson-vista/S11App.ini
+chmod 755 /home/$user/.config/samson-vista/S11App.ini
 chown $user:$user -R /home/$user/.config
 
 log "Устанавливаем шрифты для печати штрихкода и другие"

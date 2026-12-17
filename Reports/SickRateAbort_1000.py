@@ -18,22 +18,23 @@ from PyQt4.QtCore import QDate
 from library.database   import addDateInRange
 from library.MapCode    import createMapCodeToRowIdx
 from library.Utils      import forceBool, forceInt, forceString
-from Reports.Report     import CReport, normalizeMKB
+from Reports.Report     import normalizeMKB
 from Reports.ReportBase import CReportBase, createTable
 from Reports.ReportAcuteInfections import CReportAcuteInfectionsSetupDialog
+from Reports.StatReport import CStatReport
 from Orgs.Utils         import getOrgStructureDescendants
 
 
-MainRows = [
-    ( u'Число прерываний беременности в срок до 12 недель, всего ', u'1', u'O02-O06'),
-    ( u'в том числе (из стр. 1): другие анормальные продукты зачатия', u'2', u'O02'),
-    ( u'самопроизвольный аборт', u'3', u'O03'),
-    ( u'медицинский аборт', u'4', u'O04'),
-    ( u'другие виды аборта', u'5', u'O05'),
-    ( u'аборт неуточненный', u'6', u'O06'),
-    ( u'Кроме того: внематочная беременность', u'7', u'O00'),
-    ( u'пузырный занос', u'8', u'O01'),
-    ( u'неудачная попытка аборта', u'9', u'O07')
+Rows1000 = [
+    (u'Число прерываний беременности в срок до 12 недель, всего', u'1', u'O02-O06'),
+    (u'в том числе (из стр. 1): другие анормальные продукты зачатия', u'2', u'O02'),
+    (u'самопроизвольный аборт', u'3', u'O03'),
+    (u'медицинский аборт', u'4', u'O04'),
+    (u'другие виды аборта (криминальный)', u'5', u'O05'),
+    (u'аборт неуточненный (внебольничный)', u'6', u'O06'),
+    (u'Кроме того: внематочная беременность', u'7', u'O00'),
+    (u'пузырный занос', u'8', u'O01'),
+    (u'неудачная попытка аборта', u'9', u'O07'),
 ]
 
 
@@ -181,9 +182,9 @@ def selectData(params):
     return db.query(stmt)
 
 
-class CSickRateAbort_1000(CReport):
+class CSickRateAbort_1000(CStatReport):
     def __init__(self, parent):
-        CReport.__init__(self, parent)
+        CStatReport.__init__(self, parent)
         self.setTitle(u'Раздел II. Прерывание беременности в срок до 12 недель')
 
 
@@ -197,10 +198,14 @@ class CSickRateAbort_1000(CReport):
 
 
     def build(self, params):
-        rowSize = 8
-        mapMainRows = createMapCodeToRowIdx( [row[2] for row in MainRows] )
-        reportMainData = [ [0]*rowSize for row in xrange(len(MainRows)) ]
-        reportLine1105 = [0]*5
+        rowSize1000 = 10
+        mapRows1000 = createMapCodeToRowIdx( [row[2] for row in Rows1000] )
+        reportData1000 = [ [0]*rowSize1000 for _ in xrange(len(Rows1000)) ]
+        for reportLine in reportData1000:
+            reportLine[7] = ''
+            reportLine[8] = ''
+            reportLine[9] = ''
+        reportData1105 = [0]*5
         accountAccomp = params.get('accountAccomp', False)
         query = selectData(params)
         while query.next():
@@ -210,107 +215,90 @@ class CSickRateAbort_1000(CReport):
             clientAge = forceInt(record.value('clientAge'))
             dopDiagnosisType = forceBool(record.value('dopDiagnosisType'))
             # т. 1000
-            for row in mapMainRows.get(MKBRec, []):
+            for row in mapRows1000.get(MKBRec, []):
                 if not dopDiagnosisType or accountAccomp:
-                    reportLine = reportMainData[row]
+                    reportLine = reportData1000[row]
                     reportLine[0] += sickCount  # Всего
                     if clientAge <= 14:
                         reportLine[1] += sickCount  # в том числе в возрасте (лет): 0 - 14
                     if clientAge >= 15 and clientAge <= 17:
                         reportLine[2] += sickCount  # 15 - 17
-                    if clientAge >= 18 and clientAge <= 44:
-                        reportLine[3] += sickCount  # 18 - 44
+                    if clientAge >= 18 and clientAge <= 34:
+                        reportLine[3] += sickCount  # 18 - 34
+                    if clientAge >= 35 and clientAge <= 44:
+                        reportLine[4] += sickCount  # 35 - 44
                     if clientAge >= 45 and clientAge <= 49:
-                        reportLine[4] += sickCount  # 45 - 49
+                        reportLine[5] += sickCount  # 45 - 49
                     if clientAge >= 50:
-                        reportLine[5] += sickCount  # 50 лет и старше
+                        reportLine[6] += sickCount  # 50 лет и старше
             # т. 1105
             if dopDiagnosisType and MKBRec[:3] == 'O08':
-                reportLine1105[0] += sickCount  # Осложнения, вызванные абортом (из стр. 1 гр. 4 табл. 1000): всего  1
+                reportData1105[0] += sickCount  # Осложнения, вызванные абортом (из стр. 1 гр. 4 табл. 1000): всего 1
                 if MKBRec == 'O08.0':
-                    reportLine1105[1] += sickCount  # из них инфекция половых путей и тазовых органов (О08.0)  2
+                    reportData1105[1] += sickCount  # из них инфекция половых путей и тазовых органов (О08.0) 2
                 elif MKBRec == 'O08.1':
-                    reportLine1105[2] += sickCount  # длительное или массивное кровотечение (О08.1)  3
+                    reportData1105[2] += sickCount  # длительное или массивное кровотечение (О08.1) 3
                 elif MKBRec == 'O08.2':
-                    reportLine1105[3] += sickCount  # эмболия (О08.2)  4
+                    reportData1105[3] += sickCount  # эмболия (О08.2) 4
                 elif MKBRec == 'O08.3':
-                    reportLine1105[4] += sickCount  # шок (О08.3)  5
+                    reportData1105[4] += sickCount  # шок (О08.3) 5
         # now text
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
-        cursor.setCharFormat(CReportBase.ReportTitle)
-        cursor.insertText(self.title())
-        cursor.insertBlock()
+
+        self.insertTitle(cursor, u'Раздел II. Прерывание беременности в срок до 12 недель, единица')
         if params.get('isFilterAddress', False):
             self.dumpParamsAdress(cursor, params)
         self.dumpParams(cursor, params)
-        cursor.insertBlock()
-        cursor.insertText(u'(1000)')
-        cursor.insertBlock()
-        tableColumns = [
-            ('25%', [u'Наименование',                  u'',                     u'1'], CReportBase.AlignLeft),
-            ('5%',  [u'№ строки',                      u'',                     u'2'], CReportBase.AlignLeft),
-            ('10%', [u'Код по МКБ-10',                 u'',                     u'3'], CReportBase.AlignLeft),
-            ('7.5%',[u'Всего',                         u'',                     u'4'], CReportBase.AlignRight),
-            ('7.5%',[u'в том числе в возрасте (лет):', u'0 - 14',               u'5'], CReportBase.AlignRight),
-            ('7.5%',[u'',                              u'15 - 17',              u'6'], CReportBase.AlignRight),
-            ('7.5%',[u'',                              u'18 - 44',              u'7'], CReportBase.AlignRight),
-            ('7.5%',[u'',                              u'45 - 49',              u'8'], CReportBase.AlignRight),
-            ('7.5%',[u'',                              u'50 лет и старше',      u'9'], CReportBase.AlignRight),
-            ('7.5%',[u'из гр. 4:',                     u'у первобеременных',    u'10'], CReportBase.AlignRight),
-            ('7.5%',[u'',                              u'у ВИЧ-инфицированных', u'11'], CReportBase.AlignRight)
-            ]
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0, 0, 3, 1) # Наименование
-        table.mergeCells(0, 1, 3, 1) # №
-        table.mergeCells(0, 2, 3, 1) # Код МКБ
-        table.mergeCells(0, 3, 3, 1) # Всего
-        table.mergeCells(0, 4, 1, 5) #
-        table.mergeCells(0, 9, 1, 2) #
 
-        for row, rowDescr in enumerate(MainRows):
-            reportLine = reportMainData[row]
-            i = table.addRow()
-            table.setText(i, 0, rowDescr[0])
-            table.setText(i, 1, rowDescr[1])
-            table.setText(i, 2, rowDescr[2])
-            for j, val in enumerate(reportLine):
-                if j in [6, 7]:
-                    val = u'-'
-                table.setText(i, j+3, val)
+        self.createTable(cursor, u'(1000)', u'', (
+            (u'Наименование', '1', '25%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '5%', CReportBase.AlignLeft),
+            (u'Код по МКБ-10', '3', '10%', CReportBase.AlignLeft),
+            (u'Всего', '4'),
+            (u'в том числе в возрасте (лет):', (
+                (u'0-14', u'5'),
+                (u'15-17', u'6'),
+                (u'18-34', u'7'),
+                (u'35-44', u'8'),
+                (u'45-49', u'9'),
+                (u'50 лет и старше', u'10'),
+            )),
+            (u'из гр. 4:', (
+                (u'у первобеременных', u'11'),
+                (u'у ВИЧ-инфицированных', u'12'),
+                (u'проведено медикоментозным методом', u'13'),
+            )),
+        ), Rows1000, reportData1000)
 
-        cursor.movePosition(QtGui.QTextCursor.End)
-        cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(u'(1100) Из стр. 4 гр. 4 табл. 1000 – медицинский аборт легальный: 1 __________, '\
-            u'из них у женщин, проконсультированных в Центрах медико-социальной поддержки беременных женщин, '\
-            u'оказавшихся в трудной жизненной ситуации, или в кабинетах медико-социальной помощи: 2 __________, '\
-            u'из числа легальных абортов проведено медикаментозным методом: 3 __________, '\
-            u'из числа легальных абортов проведено в возрастной группе: до 14 лет 4 __________, 15 – 17 лет 5 __________.'
-        )
-        cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(u'(1101) Из стр. 4 гр. 4 табл. 1000 – медицинский аборт, проведенный по медицинским показаниям: 1 __________, '\
-            u'из них медикаментозным методом  2 __________, из числа абортов по медицинским показаниям проведено в возрастной группе: '\
-            u'до 14 лет 3 __________, 15 - 17 лет 4 __________.'
-        )
-        cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(u'(1102) Из стр. 1 гр. 5 табл. 1000: из общего числа абортов, проведенных в возрастной группе до 14 лет: первобеременных 1 __________, ВИЧ-инфицированных 2 __________.')
-        cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(u'(1103) Из стр. 1 гр. 6 табл. 1000: из общего числа абортов, проведенных в возрастной группе 15 - 17 лет: первобеременных 1 __________, ВИЧ-инфицированных 2 __________.')
-        cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(u'(1104) Из стр. 9 гр. 4 табл. 1000: из числа неудачных попыток аборта (О07), проведено медикаментозным методом 1 __________.')
-        cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(u'(1105) Осложнения, вызванные абортом (из стр. 1 гр. 4 табл. 1000): всего 1 - %d, '\
-            u'из них: инфекция половых путей и тазовых органов (O08.0) 2 - %d, '\
-            u'длительное или массивное кровотечение (O08.1) 3 - %d, '\
-            u'эмболия (O08.2) 4 - %d, '\
-            u'шок (O08.3) 5 - %d.' % tuple(reportLine1105)
-        )
-        cursor.insertBlock()
-        cursor.movePosition(QtGui.QTextCursor.End)
+        self.createSubTable(cursor, u'(1100)', u'',
+            u'Из стр. 4 гр. 4 табл. 1000 – медицинский аборт легальный, ед: (1) {}, '
+            u'из них у женщин, проконсультированных в Центрах медико-социальной поддержки беременных женщин, оказавшихся в трудной жизненной ситуации, или в кабинетах медико-социальной помощи: (2) {}, '
+            u'из числа легальных абортов (из стр. 1) проведено в срок до 8 недель 6 дней: (3) {}, '
+            u'из числа легальных абортов проведено медикаментозным методом (4) {}, '
+            u'из числа легальных абортов проведено в возрастной группе: до 14 лет (5) {}, '
+            u'15-17 лет (6) {}. '
+            u'Из числа легальных абортов (из стр. 1) проведено у первобеременных (7) {}.',
+            [None]*7)
+        self.createSubTable(cursor, u'(1101)', u'',
+            u'Из стр. 4 гр. 4 табл. 1000 – медицинский аборт, проведенный по медицинским показаниям, ед: (1) {}, '
+            u'из них  медикаментозным методом (2) {}, '
+            u'из числа абортов по медицинским показаниям проведено в возрастной группе: до 14 лет (3) {}, '
+            u'15-17 лет (4) {}.',
+            [None]*4)
+        self.createSubTable(cursor, u'(1102)', u'',
+            u'Из стр. 1 гр. 5 табл. 1000: из общего числа абортов, проведенных в возрастной группе до 14 лет, ед: первобеременных (1) {}, '
+            u'ВИЧ-инфицированных (2) {}.',
+            [None]*2)
+        self.createSubTable(cursor, u'(1103)', u'',
+            u'Из стр. 1 гр. 6 табл. 1000: из общего числа абортов, проведенных в возрастной группе до 15-17 лет, ед: первобеременных (1) {}, '
+            u'ВИЧ-инфицированных (2) {}.',
+            [None]*2)
+        self.createSubTable(cursor, u'(1105)', u'',
+            u'Осложнения, вызванные абортом (из стр. 1 гр. 4 табл. 1000), ед: всего, (1) {}, '
+            u'из них инфекция половых путей и тазовых органов (О08.0) (2) {}, '
+            u'длительное или массивное кровотечение (О08.1) (3) {}, '
+            u'эмболия (О08.2) (4) {}, '
+            u'шок (О08.3) (5) {}.',
+            reportData1105)
         return doc

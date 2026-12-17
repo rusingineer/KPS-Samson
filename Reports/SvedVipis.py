@@ -81,7 +81,7 @@ WHERE APT.deleted=0 AND AP.deleted=0 AND APT.name LIKE 'Исход госпит�
 AND (APS.value LIKE '%%переведен%%' OR APS.value LIKE '%%выписан%%')
 )) AS cont,
 g.day as den,
-case when isClientVillager(e.client_id)=1 OR isClientVillager(e.client_id) IS null then 1 else 0 END  AS gor,
+CASE WHEN ca.resident = 1 THEN 1 ELSE 0 END AS gor,
 case when Insurer.area like "23%%" then 1 else 0 END AS kray,
 case when cd.documentType_id in (SELECT dt1.id FROM rbDocumentType dt1 WHERE dt1.regionalCode in ('14','3')) OR cd.id IS null
 then 1 else 0 END AS gos,
@@ -120,6 +120,7 @@ LEFT JOIN ClientDocument cd ON e.client_id=cd.client_id AND cd.deleted=0 AND
   LEFT JOIN rbDocumentType dt ON cli.documentType_id = dt.id
   LEFT JOIN rbDocumentTypeGroup dtg ON dt.group_id = dtg.id
   WHERE dtg.code='1')
+LEFT JOIN ClientAddress ca ON ca.id = getClientRegAddressId(e.client_id) AND ca.deleted = 0
 LEFT JOIN Contract ON e.contract_id = Contract.id
 LEFT JOIN rbHospitalBedProfile hbp ON oshb.profile_id = hbp.id
 LEFT JOIN (SELECT WorkDays(e.setDate, e.execDate, et.weekProfileCode, mat.regionalCode) AS day,

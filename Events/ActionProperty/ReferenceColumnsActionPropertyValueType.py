@@ -104,6 +104,10 @@ class CReferenceColumnsActionPropertyValueType(CActionPropertyValueType):
                         valueId = action[propName]
                         if valueId:
                             cond.append(fieldName + ' = ' + decorateString(forceString(valueId)))
+                    elif action._masterAction and propName in action._masterAction._actionType._propertiesByName:
+                        valueId = action._masterAction[propName]
+                        if valueId:
+                            cond.append(fieldName + ' = ' + decorateString(forceString(valueId)))
 
                 stmt = (u'EXISTS(SELECT NULL'
                         u' FROM {tableId}'

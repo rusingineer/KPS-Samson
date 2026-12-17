@@ -720,7 +720,6 @@ class CAttachFilesTable(QtGui.QTableView):
     def __signAsResp(model, row, fileItem):
         api = MSCApi(QtGui.qApp.getCsp())
         userCert = QtGui.qApp.getUserCert(api)
-        userSnils = userCert.snils()
         record = fileItem._record
         action = model.getAction() if hasattr(model, 'getAction') else None
         db = QtGui.qApp.db
@@ -736,27 +735,9 @@ class CAttachFilesTable(QtGui.QTableView):
             actionRecord = action.getRecord()
             personId = forceInt(actionRecord.value(personIdColName))
             
-        if personId:
-            snils = forceString(db.translate('Person', 'id', personId, 'SNILS'))
-            if not len(snils) > 0:
-                snils = 'empty'
-        else:
-            snils = 'empty'
-
-        if forceString(snils) != forceString(userSnils):
-            if requireSignerPerson == 1:
-                informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи назначившего!'
-                                    u'\nДокумент не подписан!')
-            else:
-                informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи исполнителя!'
-                                    u'\nДокумент не подписан!')
-            QtGui.QMessageBox.information(None,
-                                        u'Прикрепить и подписать',
-                                        informationText,
-                                        QtGui.QMessageBox.Ok,
-                                        QtGui.QMessageBox.Ok
-                                        )
+        if not checkSignerInfo(personId, requireSignerPerson):
             return
+        
         interface = model.interface
         fileBytes = interface.downloadBytes(fileItem)
         signatureBytes = userCert.createDetachedSignature(fileBytes)
@@ -840,4 +821,84 @@ class CAttachFilesTable(QtGui.QTableView):
             else:
                 QTimer.singleShot(0, lambda: QtGui.qApp.call(ofr, self.__signAsOrg, (model, row, fileItem)))
                 self.window().close()
+                
+                
+def checkSignerInfo(personId, requireSignerPerson=False):
+    
+    api = MSCApi(QtGui.qApp.getCsp())
+    userCert = QtGui.qApp.getUserCert(api)
+    userSnils = userCert.snils()
+    db = QtGui.qApp.db
+
+    if personId:
+        personRecord = db.getRecord('Person', ['lastName', 'firstName', 'patrName', 'SNILS'], personId)
+
+        personFio = u' '.join(
+            forceString(personRecord.value(field))
+            for field in ('lastName', 'firstName', 'patrName')
+            if forceString(personRecord.value(field))
+        )
+        snils = forceString(personRecord.value('SNILS'))
+        if not len(snils) > 0:
+            snils = 'empty'
+    else:
+        snils = 'empty'
+        personFio = u''
+    
+    if userCert:
+        userFio = userCert.surName() + ' ' + userCert.givenName()
+    else:
+        userFio = u''
+
+    if forceString(snils) != forceString(userSnils):
+        if requireSignerPerson == 1:
+            informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи назначившего!'
+                                u'\nДокумент не подписан!')
+        else:
+            informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи исполнителя!'
+                                u'\nДокумент не подписан!')
+        QtGui.QMessageBox.information(None,
+                                    u'Прикрепить и подписать',
+                                    informationText,
+                                    QtGui.QMessageBox.Ok,
+                                    QtGui.QMessageBox.Ok
+                                    )
+        return False
+    
+    if userFio and personFio and userFio.lower() != personFio.lower():
+        informationText = (u'Внимание!\nДанные медицинского работника в мис отличаются от данных в ЭЦП!'
+                            u'\nДокумент не подписан!')
+        QtGui.QMessageBox.information(None,
+                                    u'Прикрепить и подписать',
+                                    informationText,
+                                    QtGui.QMessageBox.Ok,
+                                    QtGui.QMessageBox.Ok
+                                    )
+        return False
+    
+    verificationEnabled = forceString(db.translate('rbExchangePreferences', 'code', 'Verification_RSFRMP', 'value'))
+    
+    if forceString(QtGui.qApp.getGlobalPreference('23:servicesURL')) and verificationEnabled.lower() == 'true' and userSnils:
+        userRecord = db.getRecordEx('PersonFRMRInfo', ['lastName', 'firstName', 'patronymic'], ['personSNILS = "{}"'.format(userSnils)], order='id DESC')
+        if userRecord:
+            userFio = u' '.join(
+                forceString(userRecord.value(field))
+                for field in ('lastName', 'firstName', 'patronymic')
+                if forceString(userRecord.value(field))
+            )
+        else:
+            userFio = u''
+    
+        if userFio and personFio and userFio.lower() != personFio.lower():
+            informationText = (u'Внимание!\nДанные медицинского работника в РС ФРМР отличаются от данных в ЭЦП!'
+                                u'\nДокумент не подписан!')
+            QtGui.QMessageBox.information(None,
+                                        u'Прикрепить и подписать',
+                                        informationText,
+                                        QtGui.QMessageBox.Ok,
+                                        QtGui.QMessageBox.Ok
+                                        )
+            return False
+    
+    return True
 

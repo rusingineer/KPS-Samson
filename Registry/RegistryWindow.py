@@ -2286,7 +2286,9 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
             cond = [tableClient['deleted'].eq(0)]
             if self.chkFilterExternalNotification.isChecked():
                 conditionEN = []
-                conditionEN.append('(last_sync_date BETWEEN {0} AND {1})'.format(filter['ENbegDate'], filter['ENendDate']))
+                enbegDate = filter.get('ENbegDate', QDate())
+                enendDate = filter.get('ENendDate', QDate())
+                conditionEN.append('(last_sync_date BETWEEN {0} AND {1})'.format(enbegDate, enendDate))
 
                 # Проверка пользователя на принадлежность к участковым врачам
                 if forceBool(QtGui.qApp.preferences.appPrefs.get('externalNotificationOnlyAttach', False)):
@@ -2715,7 +2717,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
                 if house:
                     cond.append(tableAddressHouse['number'].eq(house))
                 if chkCorpus:
-                    cond.append('''TRIM(AddressHouse.corpus) = TRIM('{0}')'''.format(corpus))
+                    cond.append(u'''TRIM(AddressHouse.corpus) = TRIM('{0}')'''.format(corpus))
                 if flat:
                     cond.append(tableAddress['flat'].eq(flat))
             #elif 'addressOrgStructure' in filter:

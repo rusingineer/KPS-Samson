@@ -106,6 +106,7 @@ class CDiseasesAnalysisReport(CReport):
             and Action.deleted = 0
             and %s
             and rbDiagnosisType.code = 1
+            and Diagnostic.deleted = 0
 
         group by OrgStructureId, dead, deliveryTime, moreThenDay
         having OrgStructureId %s

@@ -25,6 +25,8 @@ sevenChar = re.compile('^[A-Z][0-9][0-9](\.[0-9][0-9][0-9])?$')
 eightChar = re.compile('^[A-Z][0-9][0-9](\.[0-9][0-9][0-9][0-9])?$')
 nineChar = re.compile('^[A-Z][0-9][0-9](\.[0-9][0-9][0-9][0-9][0-9])?$')
 
+threeCharRangeBrackets = re.compile('\[([A-Z][0-9][0-9])-([A-Z][0-9][0-9])\]')
+threeCharRangeText = re.compile(u'([A-Z][0-9][0-9])-([A-Z][0-9][0-9]) с четв[её]ртыми? знак(ом|ами) ')
 
 def normalizeCode(prefix, code):
     code = code.strip().upper()
@@ -92,14 +94,22 @@ def addCode(rowIdx, code, mapCodesToRowIdx):
 
 def parseRowCodes(rowIdx, codes, mapCodesToRowIdx):
     diagRanges = codes.split(',')
-    for tempDiagRange in diagRanges:
-        tenpDiagLimits = tempDiagRange.split('-')
-        n = len(tenpDiagLimits)
-        if n == 1 and tenpDiagLimits[0]:
-            if 'x' in tenpDiagLimits[0]:
-                for i in range(10):
-                    diagRanges.append(tenpDiagLimits[0].replace('x', str(i)))
-                diagRanges.remove(tenpDiagLimits[0])
+    for diagRange in diagRanges[:]:
+        if '-' not in diagRange and 'x' in diagRange:
+            for i in range(10):
+                diagRanges.append(diagRange.replace('x', str(i)))
+            diagRanges.remove(diagRange)
+        match = threeCharRangeBrackets.search(diagRange)
+        if match:
+            start = match.start()
+            end = match.end()
+            lowPrefix = match.group(1)
+            highPrefix = match.group(2)
+            prefixList = prefixRangeToList(lowPrefix, highPrefix)
+            for prefix in prefixList:
+                newRange = diagRange[:start] + prefix + diagRange[end:]
+                diagRanges.append(newRange)
+            diagRanges.remove(diagRange)
     # print diagRanges
     prefix = ''
     for diagRange in diagRanges:
@@ -113,7 +123,7 @@ def parseRowCodes(rowIdx, codes, mapCodesToRowIdx):
             prefix, highCode = normalizeCode(prefix, diagLimits[1])
             addCodesRange(rowIdx, lowCode, highCode, mapCodesToRowIdx)
         else:
-            assert False, 'Wrong codes range "'+diagRange+'"';
+            assert False, 'Wrong codes range "'+diagRange+'"'
 
 
 def createMapCodeToRowIdx( codesList ):
@@ -121,6 +131,22 @@ def createMapCodeToRowIdx( codesList ):
     for rowIdx, code in enumerate(codesList):
         if u'(часть)' in code:
             code = code.replace(u'(часть)', '')
+        if threeCharRangeText.search(code):
+            code = threeCharRangeText.sub(r'[\1-\2]', code)
         if code:
             parseRowCodes(rowIdx, str(code), mapCodeToRowIdx)
     return mapCodeToRowIdx
+
+
+def prefixRangeToList(lowPrefix, highPrefix):
+    assert threeChar.match(lowPrefix), 'Wrong prefix "'+lowPrefix+'"'
+    assert threeChar.match(highPrefix), 'Wrong prefix "'+highPrefix+'"'
+    lowLetter = ord(lowPrefix[0])
+    highLetter = ord(highPrefix[0])
+    lowNumber = int(lowPrefix[1:])
+    highNumber = int(highPrefix[1:])
+    prefixList = []
+    for letter in xrange(lowLetter, highLetter+1):
+        for number in xrange(lowNumber, highNumber+1):
+            prefixList.append(chr(letter) + str(number).zfill(2))
+    return prefixList

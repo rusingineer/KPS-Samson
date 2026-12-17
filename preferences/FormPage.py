@@ -30,8 +30,10 @@ class CFormPage(Ui_FormPage, QtGui.QWidget):
 
     def setProps(self, props):
         self.chkTempInvalid.setChecked(forceBool(props.get('showingFormTempInvalid', True)))
+        self.chkTempInvalidF001.setChecked(forceBool(props.get('showingFormTempInvalidF001', True)))
 
 
     def getProps(self, props):
         props['showingFormTempInvalid'] = toVariant(self.chkTempInvalid.isChecked())
+        props['showingFormTempInvalidF001'] = toVariant(self.chkTempInvalidF001.isChecked())
 

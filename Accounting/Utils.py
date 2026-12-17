@@ -24,16 +24,16 @@ from library.crbcombobox import CRBComboBox
 from library.database         import CTableRecordCache
 from library.PreferencesMixin import CPreferencesMixin
 from library.Series           import CBaseSeries, CDoubleSeries, CSeriesHolder
-from library.TableModel       import ( CTableModel,
-                                       CCol,
-                                       CDateCol,
-                                       CDesignationCol,
-                                       CNumCol,
-                                       CRefBookCol,
-                                       CSumCol,
-                                       CTextCol,
-                                       CEnumCol
-                                     )
+from library.TableModel import (CTableModel,
+                                CCol,
+                                CDateCol,
+                                CDesignationCol,
+                                CNumCol,
+                                CRefBookCol,
+                                CSumCol,
+                                CTextCol,
+                                CEnumCol, CIntCol
+                                )
 from library.Utils            import ( calcAgeTuple,
                                        forceBool,
                                        forceDate,
@@ -81,6 +81,7 @@ __all__ = ( 'getNextAccountNumber',
             'CCoefficientTypeDescr',
             'CAccountsModel',
             'CAccountItemsModel',
+            'CMunicipalOrderModel',
             'CLocEventColumn',
             'CLocEventCodeColumn',
             'CLocClientColumn',
@@ -193,14 +194,18 @@ def updateDocsPayStatus(accountItem, payStatusMask, bits):
         setEventCsgPayStatus(eventCsgId, payStatusMask, bits)
 
 
-def clearPayStatus(accountId, accountItemIdList=[]):
+def clearPayStatus(accountId, accountItemIdList=None):
+    # accountItemIdList is None  - обновить статусы по всем позициям счёта (удаление счёта )
+    # accountItemIdList == []    - записи для удаления не найдены
+    if accountItemIdList is not None and not accountItemIdList:
+        return
     db = QtGui.qApp.db
     contractId = forceRef(db.translate('Account', 'id', accountId, 'contract_id'))
     financeId  = forceRef(db.translate('Contract', 'id', contractId,'finance_id'))
     payStatusMask = getPayStatusMask(financeId)
     table = db.table('Account_Item')
     cond = [ table['master_id'].eq(accountId) ]
-    if accountItemIdList:
+    if accountItemIdList is not None:
         cond.append(table['id'].inlist(accountItemIdList))
     cond = db.joinAnd(cond)
     stmt = u'''UPDATE Event, Account_Item
@@ -987,6 +992,28 @@ class CAccountItemsModel(CTableModel):
                 dataIdList.append(accountItemsId)
                 resIdList[code] = dataIdList
         return resIdList
+
+class CMunicipalOrderModel(CTableModel):
+    def __init__(self, parent):
+
+        self.firstAmountCol = CNumCol(u'Кол. пос. 1', ['firstMonthVisitAmount'], 110, 'r')
+        self.firstSumCul = CSumCol(u'Сумма 1', ['firstMonthSum'], 110, 'r')
+        self.secondAmountCol = CNumCol(u'Кол. пос. 2', ['secondMonthVisitAmount'], 110, 'r')
+        self.secondSumCul = CSumCol(u'Сумма 2', ['secondMonthSum'], 110, 'r')
+        self.thirdAmountCol = CNumCol(u'Кол. пос. 3', ['thirdMonthVisitAmount'], 110, 'r')
+        self.thirdSumCul = CSumCol(u'Сумма 3', ['thirdMonthSum'], 110, 'r')
+
+        CTableModel.__init__(self, parent,  [
+            CDesignationCol(u'Плательщик', ['payer_id'], ('Organisation', 'CONCAT(infisCode, \' | \', shortName)'), 380),
+            CRefBookCol(u'Вид помощи', ['medicalAidType_id'], 'rbMedicalAidType', 250),
+            CRefBookCol(u'Профиль койки', ['hospitalBedProfile_id'], 'rbHospitalBedProfile', 200),
+            CRefBookCol(u'Специальность', ['speciality_id'], 'rbSpeciality', 250),
+            self.firstAmountCol, self.firstSumCul, self.secondAmountCol, self.secondSumCul, self.thirdAmountCol, self.thirdSumCul,
+            ], 'MunicipalOrder')
+        self.parentWidget = parent
+
+    # def deleteRecord(self, table, itemId):
+    #     QtGui.qApp.db.deleteRecord(table, table[self.idFieldName].eq(itemId))
 
 
 class CLocEventColumn(CCol):

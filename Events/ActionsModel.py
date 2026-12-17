@@ -92,6 +92,7 @@ class CActionsModel(QAbstractTableModel):
         self.cachedFreeJobTicket = []
         self.cachedFreeJobTicketActionProperty = []
         self.actionIdForMarkDeleted = []
+        self._externalIcon = None
 
 
     def setReadOnly(self, value):
@@ -291,6 +292,19 @@ class CActionsModel(QAbstractTableModel):
                                 rec = query.record()
                                 outName = outName + ', ' + forceString(rec.value('name'))
                     return QVariant(outName)
+            
+            if role == Qt.DecorationRole:
+                patterns = ['ariadna','alfalabgroup','alisa','odii','odli','soc001', 'hl7_ris']
+                record = self._items[row][0]
+                actionTypeId = forceRef(record.value('actionType_id'))
+                if actionTypeId:
+                    actionType = CActionTypeCache.getById(actionTypeId)
+                    flatCode = actionType.flatCode.lower()
+                    actionStatus = forceRef(record.value('status'))
+                    if actionStatus == CActionStatus.finished and any(p in flatCode for p in patterns):
+                        return self.displayExternalIcon()
+                return QVariant()
+            
             if role == Qt.StatusTipRole or role == Qt.ToolTipRole:
                 record, action = self._items[row]
                 specifiedName = forceString(record.value('specifiedName'))
@@ -325,6 +339,22 @@ class CActionsModel(QAbstractTableModel):
                 if action and action.getType().isRequiredCoordination and record.isNull('coordDate'):
                     return QVariant(QtGui.QColor(255, 0, 0))
         return QVariant()
+
+
+    def displayExternalIcon(self):
+        if self._externalIcon is None:
+            pm = QtGui.QPixmap(16, 16)
+            pm.fill(QtCore.Qt.transparent)
+            painter = QtGui.QPainter(pm)
+            painter.setRenderHint(QtGui.QPainter.Antialiasing)
+            pen = QtGui.QPen(QtGui.QColor(0, 160, 0))
+            pen.setWidth(2)
+            painter.setPen(pen)
+            painter.drawLine(4, 9, 7, 12)
+            painter.drawLine(7, 12, 12, 5)
+            painter.end()
+            self._externalIcon = QtGui.QIcon(pm)
+        return self._externalIcon
 
 
     def setData(self, index, value, role=Qt.EditRole, presetAction=None):  # presetAction - это ошибка!
@@ -1222,8 +1252,9 @@ class CGroupActionsProxyModel(QtGui.QProxyModel, ActionTypeServiceMixin):
                         record, action = item 
                         if group.firstItem.id == action.getMasterId() or (not group.firstItem.id and id(group.firstItem) == action.getMasterId()):
                             group.addItem(modelRow, item)
+                            action.setMasterAction(group.firstItem.action)
                             added = True
-                    if not group.expanded and len(group.items)>1:
+                    if not group.expanded and len(group.items)>1 and group.firstItem.action.getType().flatCode != 'reanimation_card':
                         group.setExpanded(not group.expanded)
                         self._resetData()
                     if added:
@@ -1456,6 +1487,7 @@ class CGroupActionsProxyModel(QtGui.QProxyModel, ActionTypeServiceMixin):
         if group:
             if isinstance(group, CRelationsProxyModelGroup) and not newAction.getMasterId():
                 newAction.setMasterId(id(group.firstItem))
+                newAction.setMasterAction(group.firstItem.action)
             group.addItem(modelRow, newItem)
         else:
             for group in self._groups.groupsIterator:

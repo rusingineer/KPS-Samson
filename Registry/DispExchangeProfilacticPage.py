@@ -162,32 +162,29 @@ class CDispExchangeProfilacticPage(QWidget, Ui_DispExchangeProfilacticPage, CCon
                 PlanExport.id as planExport_id,
                 PlanExportU.id as planExportU_id
             from Client
-                left join ClientSocStatus as CSS on CSS.id = (
-                    select max(CSS.id)
-                    from ClientSocStatus as CSS
-                        left join rbSocStatusClass as SSC on SSC.id = CSS.socStatusClass_id
-                        left join rbSocStatusType as SST on SST.id = CSS.socStatusType_id
-                    where CSS.client_id = Client.id
-                        and CSS.deleted = 0
-                        and CSS.begDate >= '%(startOfThisYear)s'
-                        and CSS.begDate < '%(startOfNextYear)s'
-                        and SSC.code = 'profilac'
-                        and SST.code in ('disp', 'disp_2', 'disp_1', 'prof')
-                )
+                INNER JOIN (
+                    SELECT 
+                        CSS.client_id,
+                        MAX(CASE WHEN SST.code IN ('disp', 'disp_2', 'disp_1', 'prof') THEN CSS.id END) AS maxCSSId,
+                        MAX(CASE WHEN SST.code IN ('disp_cov1', 'disp_cov2') THEN CSS.id END) AS maxCSSUID
+                    FROM ClientSocStatus AS CSS
+                    INNER JOIN rbSocStatusClass AS SSC ON SSC.id = CSS.socStatusClass_id
+                    INNER JOIN rbSocStatusType AS SST ON SST.id = CSS.socStatusType_id
+                    WHERE CSS.deleted = 0
+                    AND CSS.begDate >= '%(startOfThisYear)s' AND CSS.begDate < '%(startOfNextYear)s'
+                    AND SSC.code = 'profilac'
+                    AND SST.code IN ('disp', 'disp_2', 'disp_1', 'prof', 'disp_cov1', 'disp_cov2')
+                    GROUP BY CSS.client_id
+                ) AS TargetClients ON TargetClients.client_id = Client.id
+            
+                LEFT JOIN ClientSocStatus AS CSS ON CSS.id = TargetClients.maxCSSId
                 left join rbSocStatusType as SST on SST.id = CSS.socStatusType_id
-                left join ClientSocStatus as CSSU on CSSU.id = (
-                    select max(CSS.id)
-                    from ClientSocStatus as CSS
-                        left join rbSocStatusClass as SSC on SSC.id = CSS.socStatusClass_id
-                        left join rbSocStatusType as SST on SST.id = CSS.socStatusType_id
-                    where CSS.client_id = Client.id
-                        and CSS.deleted = 0
-                        and CSS.begDate >= '%(startOfThisYear)s'
-                        and CSS.begDate < '%(startOfNextYear)s'
-                        and SSC.code = 'profilac'
-                        and SST.code in ('disp_cov1', 'disp_cov2')
-                )
+                left join disp_PlanExport as PlanExport on PlanExport.exportKind = 'ClientSocStatus' and PlanExport.row_id = CSS.id
+                
+                LEFT JOIN ClientSocStatus AS CSSU ON CSSU.id = TargetClients.maxCSSUID
                 left join rbSocStatusType as SSTU on SSTU.id = CSSU.socStatusType_id
+                left join disp_PlanExport as PlanExportU on PlanExportU.exportKind = 'ClientSocStatus' and PlanExportU.row_id = CSSU.id
+                
                 left join ClientAttach as Attach on Attach.id = (
                     select max(Attach.id)
                     from ClientAttach as Attach
@@ -198,15 +195,17 @@ class CDispExchangeProfilacticPage(QWidget, Ui_DispExchangeProfilacticPage, CCon
                         and o.areaType > 0
                         and Attach.attachType_id in (%(attachTypeIds)s)
                 )
-                LEFT JOIN (
-                    SELECT soc_attachments.client_id,  OrgStructure.id orgStructure_id 
-                    FROM soc_attachments
-                    INNER JOIN OrgStructure ON OrgStructure.id = 
-                            (SELECT id FROM OrgStructure org WHERE org.deleted=0 
-                            AND getOMSCode(org.id)=soc_attachments.attach_mo 
-                            AND org.infisInternalCode=soc_attachments.attach_area  AND org.areaType > 0 limit 1)
-                    WHERE soc_attachments.serviceMethod = 0
-                ) SocAttach ON Client.id = SocAttach.client_id
+                LEFT JOIN OrgStructure AS SocAttachOrgStructure ON SocAttachOrgStructure.id = (
+                    SELECT org.id 
+                    FROM soc_attachments sa
+                    INNER JOIN OrgStructure org ON org.deleted = 0 
+                                            AND GETOMSCODE(org.id) = sa.attach_mo 
+                                            AND org.infisInternalCode = sa.attach_area 
+                                            AND org.areaType > 0
+                    WHERE sa.client_id = Client.id
+                    AND sa.serviceMethod = 0
+                    LIMIT 1
+                )
                 LEFT JOIN ClientWork ON ClientWork.client_id = Client.id AND ClientWork.id = (
                     SELECT
                     MAX(CW.id)
@@ -254,10 +253,7 @@ class CDispExchangeProfilacticPage(QWidget, Ui_DispExchangeProfilacticPage, CCon
                     and cl.code = '9'
                   limit 1
                 )
-                left join disp_PlanExport as PlanExport on PlanExport.exportKind = 'ClientSocStatus' and PlanExport.row_id = CSS.id
-                left join disp_PlanExport as PlanExportU on PlanExportU.exportKind = 'ClientSocStatus' and PlanExportU.row_id = CSSU.id
                 left join OrgStructure as AttachOrgStructure on AttachOrgStructure.id = Attach.orgStructure_id
-                left join OrgStructure as SocAttachOrgStructure on SocAttachOrgStructure.id = SocAttach.orgStructure_id
                 left join Event as EventStage1 on EventStage1.id = (
                     select e.id
                     from Event as e

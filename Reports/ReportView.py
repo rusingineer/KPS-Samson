@@ -1318,6 +1318,7 @@ class CReportViewDialog(QtGui.QDialog, Ui_ReportViewDialog):
     
     
     def signAndAttach(self, templateId = None, snils=None, requireSignerPerson=0, silent=False):
+        personId = None
         if self.currentAction:
             templateId = self.templateId
             db = QtGui.qApp.db
@@ -1372,7 +1373,7 @@ class CReportViewDialog(QtGui.QDialog, Ui_ReportViewDialog):
             if isinstance(supplement, unicode):
                 supplement = supplement.encode('utf-8')
             items.append((supplementFileName, supplement, templateId))
-        return QtGui.qApp.call(self, self.signAndAttachHandler, (items, snils, requireSignerPerson, silent))
+        return QtGui.qApp.call(self, self.signAndAttachHandler, (items, snils, requireSignerPerson, silent, personId))
 
     
     def getSignAndAttachResult(self):

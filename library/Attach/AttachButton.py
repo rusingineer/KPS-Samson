@@ -27,7 +27,7 @@ from library.MSCAPI        import MSCApi
 from library.MSCAPI.certErrors import ECertNotFound
 
 from Users.Rights              import urCanAttachFile, urCanSignForOrganisation
-from library.Utils import forceString
+from library.Utils import forceInt, forceString, forceBool
 
 
 class CAttachButton(QtGui.QPushButton):
@@ -164,9 +164,14 @@ class CAttachButton(QtGui.QPushButton):
             self.modelFiles.uploadFiles([unicode(fn) for fn in ofr])
 
     def getSignAndAttachHandler(self):
-        def handler(items, execSnils=None, requireSignerPerson = 0, silent = False):
+        def handler(items, execSnils=None, requireSignerPerson = 0, silent = False, execPersonId=None):
             userSignatures = []
             orgSignatures = []
+            userFio = u''
+            execFio = u''
+            rsfrFio = u''
+            db = QtGui.qApp.db
+            
             api = None
             try:
                 api = MSCApi(QtGui.qApp.getCsp())
@@ -175,7 +180,95 @@ class CAttachButton(QtGui.QPushButton):
                 userCert = None
             if userCert and execSnils is not None and execSnils != 'empty':
                 userSnils = userCert.snils()
-                if forceString(execSnils) == forceString(userSnils):
+                userFio = userCert.surName() + ' ' + userCert.givenName()
+
+                if execPersonId:
+                    execRecord = db.getRecord(
+                        'Person',
+                        ['lastName', 'firstName', 'patrName'],
+                        execPersonId
+                    )
+                    execFio = u' '.join(
+                        forceString(execRecord.value(field))
+                        for field in ('lastName', 'firstName', 'patrName')
+                        if forceString(execRecord.value(field))
+                    )
+    
+                verificationEnabled = forceString(db.translate('rbExchangePreferences', 'code', 'Verification_RSFRMP', 'value'))
+                
+                if forceString(QtGui.qApp.getGlobalPreference('23:servicesURL')) and verificationEnabled.lower() == 'true' and userSnils:
+                    rsfrRecord = db.getRecordEx('PersonFRMRInfo', ['lastName', 'firstName', 'patronymic'], ['personSNILS = "{}"'.format(userSnils)], order='id DESC')
+
+                    if rsfrRecord:
+                        rsfrFio = u' '.join(
+                            forceString(rsfrRecord.value(field))
+                            for field in ('lastName', 'firstName', 'patronymic')
+                            if forceString(rsfrRecord.value(field))
+                        )
+                    else:
+                        rsfrFio = u''
+                    
+                if forceInt(execSnils) != forceInt(userSnils):
+                    userSignatures = [None] * len(items)
+
+                    if requireSignerPerson == 1:
+                        informationText = (
+                            u'Внимание!\n'
+                            u'Подпись в настройках не соответствует подписи назначившего!'
+                            u'\nДокумент не подписан!'
+                        )
+                    else:
+                        informationText = (
+                            u'Внимание!\n'
+                            u'Подпись в настройках не соответствует подписи исполнителя!'
+                            u'\nДокумент не подписан!'
+                        )
+
+                    if not silent:
+                        QtGui.QMessageBox.information(
+                            self,
+                            u'Прикрепить и подписать',
+                            informationText,
+                            QtGui.QMessageBox.Ok,
+                            QtGui.QMessageBox.Ok
+                        )
+
+                elif userFio and execFio and userFio.lower() != execFio.lower():
+                    userSignatures = [None] * len(items)
+
+                    informationText = (
+                        u'Внимание!\n'
+                        u'Данные медицинского работника в мис отличаются от данных в ЭЦП!'
+                        u'\nДокумент не подписан!'
+                    )
+
+                    if not silent:
+                        QtGui.QMessageBox.information(
+                            self,
+                            u'Прикрепить и подписать',
+                            informationText,
+                            QtGui.QMessageBox.Ok,
+                            QtGui.QMessageBox.Ok
+                        )
+                    
+                elif rsfrFio and execFio and rsfrFio.lower() != execFio.lower():
+                    userSignatures = [None] * len(items)
+                    
+                    informationText = (
+                        u'Внимание!\n'
+                        u'Данные медицинского работника в РС ФРМР отличаются от данных в ЭЦП!'
+                        u'\nДокумент не подписан!')
+
+                    if not silent:
+                        QtGui.QMessageBox.information(
+                            self,
+                            u'Прикрепить и подписать',
+                            informationText,
+                            QtGui.QMessageBox.Ok,
+                            QtGui.QMessageBox.Ok
+                        )
+
+                else:
                     try:
                         with userCert.provider() as master:  # для исключения массового запроса пароля
                             assert master  # silence pyflakes
@@ -186,21 +279,7 @@ class CAttachButton(QtGui.QPushButton):
                                 # userSignatures.append(userCert.createDetachedSignature(fileBytes))
                     except:
                         userSignatures = [None] * len(items)
-                else:
-                    userSignatures = [None] * len(items)
-                    if requireSignerPerson == 1:
-                        informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи назначившего!'
-                                           u'\nДокумент не подписан!')
-                    else:
-                        informationText = (u'Внимание!\nПодпись в настройках не соответствует подписи исполнителя!'
-                                           u'\nДокумент не подписан!')
-                    if not silent:
-                        QtGui.QMessageBox.information(self,
-                                                    u'Прикрепить и подписать',
-                                                    informationText,
-                                                    QtGui.QMessageBox.Ok,
-                                                    QtGui.QMessageBox.Ok
-                                                    )
+
             elif userCert and (execSnils is None or execSnils == 'empty'):
                 try:
                     with userCert.provider() as master:  # для исключения массового запроса пароля

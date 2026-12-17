@@ -95,6 +95,7 @@ class CDeliveryChannelsReport(CReport):
                         and AP.deleted=0
                         and Act.event_id = getLastEventId(Event.id)
                         and ActionPropertyType.name = 'Отделение'
+                        LIMIT 1
 
                 ) as 'OrgStructureId',
                 Event.`order` as 'EventOrder'
@@ -184,6 +185,7 @@ class CDeliveryChannelsReport(CReport):
                         and ActionPropertyType.deleted=0
                         and Act.event_id = getLastEventId(Event.id)
                         and ActionPropertyType.name = 'Отделение'
+                        LIMIT 1
 
                 ) as 'OrgStructureId',
                 Event.`order` as 'EventOrder'

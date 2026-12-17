@@ -40,7 +40,10 @@ from Events.EventEditDialog     import CEventEditDialog
 from Events.EventInfo import CDiagnosticInfo, CCharacterInfo, CTraumaTypeInfo, CPersonInfo, CDiagnosticResultInfo, \
     CToxicSubstancesInfo, CDagnosisTypeInfo
 from Events.MKBInfo             import CMKBInfo, CMorphologyMKBInfo
-from Events.Utils                import CTableSummaryActionsMenuMixin, getAvailableCharacterIdByMKB, getDiagnosisId2, getEventAvailableOrders, getEventFinanceId, getEventIncludeTooth, getEventIsTakenTissue, getEventLimitActionTypes, getEventSetPerson, getEventShowTime, getExternalIdDateCond, getEventIsPrimary, getEventCode, checkDiagnosis, getEventTypeForm
+from Events.Utils                import CTableSummaryActionsMenuMixin, getAvailableCharacterIdByMKB, getDiagnosisId2, \
+    getEventAvailableOrders, getEventFinanceId, getEventIncludeTooth, getEventIsTakenTissue, getEventLimitActionTypes, \
+    getEventSetPerson, getEventShowTime, getExternalIdDateCond, getEventIsPrimary, getEventCode, checkDiagnosis, \
+    getEventTypeForm, CEventTypeDescription
 from F001.PreF001Dialog         import CPreF001Dialog, CPreF001DagnosticAndActionPresets
 from Orgs.Utils                 import getOrgStructureActionTypeIdSet
 from Registry.Utils             import CClientInfo
@@ -90,6 +93,16 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         self.needToSelectPreviousActions = False
 
         self.setupUi(self)
+
+        self.tabTempInvalidAndAegrotat.setCurrentIndex(1 if QtGui.qApp.tempInvalidDoctype() == '2' else 0)
+        self.grpTempInvalid.setEventEditor(self)
+        self.grpTempInvalid.setType(0, '1')
+        self.grpAegrotat.setEventEditor(self)
+        self.grpAegrotat.setType(0, '2')
+        self.grpDisability.setEventEditor(self)
+        self.grpDisability.setType(1)
+        self.grpVitalRestriction.setEventEditor(self)
+        self.grpVitalRestriction.setType(2)
 
         self.buttonBox.addButton(self.btnPrintLabel, QtGui.QDialogButtonBox.ActionRole)
         self.buttonBox.addButton(self.btnPrint, QtGui.QDialogButtonBox.ActionRole)
@@ -353,6 +366,20 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         return self.plannedActionTypes
 
 
+    def widgetsVisible(self):
+        if hasattr(self, 'tabTempInvalidEtc'):
+            if not (QtGui.qApp.showingFormTempInvalid() or QtGui.qApp.showingFormTempInvalidF001()):
+                index = self.tabWidget.indexOf(self.tabTempInvalidEtc)
+                if index >= 0:
+                    self.tabWidget.removeTab(index)
+        if hasattr(self, 'tabRehabDiagnosis'):
+            descr = CEventTypeDescription.get(self.eventTypeId)
+            if descr.isRehabDiagnosisAllowed:
+                self.tabRehabDiagnosis.setPrognosisAllowed(descr.isRehabDiagnosisPrognosisAllowed)
+            else:
+                self.tabWidget.removeTab(self.tabWidget.indexOf(self.tabRehabDiagnosis))
+
+
     def resetSettings(self):
         self.tabActions.modelAPActions._items = []
         self.tabActions.modelAPActions.reset()
@@ -501,7 +528,10 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
                     self.edtFindByCode.setFocus()
                     self.edtFindByCode.keyPressEvent(event)
             if key == Qt.Key_F9:
-                CItemEditorBaseDialog.keyPressEvent(self, event)
+                if hasattr(self, 'tabTempInvalidEtc') and self.tabWidget.currentWidget() == self.tabTempInvalidEtc:
+                    self.on_btnAPActionsAdd_triggered()
+                else:
+                    CItemEditorBaseDialog.keyPressEvent(self, event)
             elif key in (Qt.Key_Enter, Qt.Key_Return):
                 if modifier == Qt.ControlModifier:
                     if bool(self.itemId()):
@@ -611,6 +641,10 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
             for MKB, dispanserId, healthGroupId, visitTypeId in presetDiagnostics:
                 self.cmbMKB.setText(MKB)
         self.prepareActions(contractId, presetActions, disabledActions, movingActionTypeId, valueProperties, diagnos, financeId, protocolQuoteId, actionByNewEvent, plannedEndDate)
+        self.grpTempInvalid.pickupTempInvalid()
+        self.grpAegrotat.pickupTempInvalid()
+        self.grpDisability.pickupTempInvalid()
+        self.grpVitalRestriction.pickupTempInvalid()
         self.setIsDirty(False)
         self.tabNotes.setEventEditor(self)
         return self.checkEventCreationRestriction() and self.checkDeposit()
@@ -884,6 +918,10 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
             self.setTissueWidgetsEditable(False)
             self.modelActionTypes.setTissueTypeId(self.cmbTissueType.value())
         self.loadDiagnostics(self.itemId())
+        self.grpTempInvalid.pickupTempInvalid()
+        self.grpAegrotat.pickupTempInvalid()
+        self.grpDisability.pickupTempInvalid()
+        self.grpVitalRestriction.pickupTempInvalid()
         # установка значения self.cmbResult должна быть после loadDiagnostics,
         # так как иначе установка self.cmbDiagnosticResult затирает self.cmbResult
         setRBComboBoxValue(self.cmbResult,      record, 'result_id')
@@ -1074,6 +1112,7 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         self.tabCash.save(eventId)
         self.tabNotes.saveAttachedFiles(eventId)
         self.saveTrailerActions(eventId)
+        self.saveTempInvalid()
 
 
     def saveTrailerActions(self, eventId):
@@ -2112,6 +2151,10 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         self.addActions(actionListToNewEvent)
         if lenActions != len(self.modelActionsSummary.items()):
             self.setIsDirty(True)
+    
+    
+    def getTempInvalidInfo(self, context):
+        return self.grpTempInvalid.getTempInvalidInfo(context)
 
         
     @pyqtSignature('')

@@ -12,15 +12,14 @@
 #############################################################################
 
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QDateTime, QSize, QModelIndex, QVariant, SIGNAL, pyqtSignature, QEvent, QTimer, QDate
+from PyQt4.QtCore import Qt, QDateTime, QSize, QModelIndex, QVariant, SIGNAL, pyqtSignature, QEvent, QTimer
 
 from Orgs.PersonComboBox import CPersonComboBox
 from library.InDocTable import CInDocTableModel, CRecordListModel, CDateInDocTableCol, CInDocTableCol
 from library.TableModel import CTableModel, CTextCol, CDateCol
 from library.TableView  import CTableView
 from library.database import decorateString, CTableRecordCache, checkViewURN
-from library.Utils import trim, forceRef, forceStringEx, forceBool, forceString, forceInt, toVariant, getPref, setPref, \
-    forceDate
+from library.Utils      import trim, forceRef, forceStringEx, forceBool, forceString, forceInt, toVariant, getPref, setPref
 from library.crbcombobox import CRBComboBox
 from library.Ui_IdentificationComboBoxExPopup import Ui_IdentificationComboBoxExPopup
 
@@ -856,20 +855,6 @@ class CPersonFRMRInfoComboBoxExPopup(CSprComboBoxExPopup):
 
 
 class CPersonFRMRInfoTableModel(CSprTableModel):
-    class CPositionTypeCol(CTextCol):
-        def format(self, values):
-            typeId = forceString(values[0])
-            if typeId == '1':
-                return u'Основная'
-            elif typeId == '2':
-                return u'Совмещение'
-            elif typeId == '3':
-                return u'Совместительство внутреннее'
-            elif typeId == '4':
-                return u'Совместительство внешнее'
-            else:
-                return u'Неизвестный тип'
-
     def __init__(self, parent, tableName):
         cols = [
             CTextCol(u"Код", ['code'], 30),
@@ -877,8 +862,6 @@ class CPersonFRMRInfoTableModel(CSprTableModel):
             CTextCol(u"ФИО врача", ['name'], 30),
             CTextCol(u"Подразделение", ['nrPmuDepartName'], 30),
             CTextCol(u"Должность", ['postName'], 30),
-            self.CPositionTypeCol(u"Тип занятия должности", ['positionTypeId'], 30),
-            CTextCol(u"Ставка", ['rate'], 30),
             CDateCol(u"Действителен с", ['begDate'], 30),
             CDateCol(u"Действителен по", ['endDate'], 30)
         ]
@@ -887,8 +870,7 @@ class CPersonFRMRInfoTableModel(CSprTableModel):
         self._specialValues = []
         self._fieldNames = [
             u"vPersonFRMRInfo.id",u"vPersonFRMRInfo.code", u"vPersonFRMRInfo.name", u"vPersonFRMRInfo.personSNILS",
-            u"vPersonFRMRInfo.nrPmuDepartName", u"vPersonFRMRInfo.postName", u"vPersonFRMRInfo.positionTypeId",
-            u"vPersonFRMRInfo.rate", u"vPersonFRMRInfo.begDate", u"vPersonFRMRInfo.endDate"
+            u"vPersonFRMRInfo.nrPmuDepartName", u"vPersonFRMRInfo.postName", u"vPersonFRMRInfo.begDate", u"vPersonFRMRInfo.endDate"
         ]
         self.setTable(tableName)
         self._tableName = tableName
@@ -902,20 +884,4 @@ class CPersonFRMRInfoTableModel(CSprTableModel):
         fio = forceString(QtGui.qApp.db.translate(self._tableName, 'id', id, 'name'))
         return code + u" | " + fio
 
-    def data(self, index, role=Qt.DisplayRole):
-        if not index.isValid():
-            return QVariant()
-        column = index.column()
-        row    = index.row()
-        (col, values) = self.getRecordValues(8, row)
-        personFRMREndDate = forceDate(values[0])
-        personFRMRHasEndDate = True if forceString(values[0]) else False
-        if role == Qt.BackgroundColorRole:
-            if personFRMRHasEndDate and personFRMREndDate <= QDate.currentDate():
-                return toVariant(QtGui.QColor('tomato'))
-        elif role == Qt.ToolTipRole:
-            if personFRMRHasEndDate and personFRMREndDate <= QDate.currentDate():
-                return u"Данная запись в ФРМР является неактуальной"
-            else:
-                return u""
-        return CSprTableModel.data(self, index, role)
+

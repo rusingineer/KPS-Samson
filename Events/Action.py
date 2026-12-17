@@ -655,6 +655,7 @@ class CAction(object):
         self._actionType = actionType
         self._record = None
         self._masterId = None
+        self._masterAction = None
         self._propertiesById = {}
         self._propertiesByName = {}
         self._propertiesByShortName = {}
@@ -1545,6 +1546,12 @@ class CAction(object):
     def setMasterId(self, masterId):
         self._masterId = masterId
 
+
+    def setMasterAction(self, masterAction):
+        self._masterAction = masterAction
+
+    def getMasterAction(self):
+        return self._masterAction
 
     def getRecord(self):
         return self._record

@@ -73,13 +73,36 @@ class CAttach_IEMK_EGISZ(CReport):
         result.cmbActionTypeClass.setVisible(False)
         result.cmbActionType.setVisible(False)
         result.setTitle(self.title())
-        for i in xrange(result.gridLayout.count()):
-            spacer = result.gridLayout.itemAt(i)
-            if isinstance(spacer, QtGui.QSpacerItem):
-                itemposition = result.gridLayout.getItemPosition(i)
-                if itemposition != (43, 0, 1, 10):
-                    result.gridLayout.removeItem(spacer)
-        result.resize(400, 10)
+
+        # Настраиваем минимальные размеры для меток (только QLabel)
+        labels = [
+            result.lblBegDate, result.lblEndDate, result.lblOrgStructure,
+            result.lblPerson, result.lblSetPerson, result.lblClientId,
+            result.lblEventStatus
+        ]
+
+        for label in labels:
+            if label:
+                label.setMinimumWidth(180)
+                label.setWordWrap(True)
+
+        # Настраиваем ширину combobox
+        if result.cmbEventStatus:
+            result.cmbEventStatus.setMinimumWidth(250)
+
+        # Настройки размеров окна
+        result.setMinimumWidth(900)
+        result.setMinimumHeight(400)
+
+        # Убираем ограничения по максимальным размерам
+        result.setMaximumWidth(16777215)
+        result.setMaximumHeight(16777215)
+
+        # Устанавливаем разумный начальный размер
+        result.resize(1000, 500)
+
+        # Делаем окно растягиваемым
+        result.setSizePolicy(QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Expanding)
         return result
 
     def selectDatatmp(self):

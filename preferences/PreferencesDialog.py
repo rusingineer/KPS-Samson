@@ -19,11 +19,11 @@
 from PyQt4 import QtGui
 from PyQt4.QtCore import Qt, pyqtSignature
 
-from Users.Rights          import (
-                                    urAdmin,
-                                    urAccessSetupGlobalPreferencesEdit,
-                                    urAccessSetupGlobalPreferencesWatching,
-                                  )
+from Users.Rights import (
+    urAdmin,
+    urAccessSetupGlobalPreferencesEdit,
+    urAccessSetupGlobalPreferencesWatching,
+    urNoEditCryptography)
 
 from PreferencesDialogBase import CPreferencesDialogBase
 
@@ -129,6 +129,8 @@ class CPreferencesDialog(CPreferencesDialogBase):
                                           ]
                                          ):
             self.enablePage(self.globalsPage, False)
+        if QtGui.qApp.userHasAnyRight([urNoEditCryptography]):
+            self.enablePage(self.cryptoPage, False)
 
 
     @pyqtSignature('QString')

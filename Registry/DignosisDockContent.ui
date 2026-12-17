@@ -87,7 +87,11 @@
              </widget>
             </item>
             <item>
-             <widget class="CTableView" name="tblChronical"/>
+             <widget class="CTableView" name="tblChronical">
+              <property name="sortingEnabled">
+               <bool>true</bool>
+              </property>
+             </widget>
             </item>
            </layout>
           </widget>
@@ -113,7 +117,11 @@
              </widget>
             </item>
             <item>
-             <widget class="CTableView" name="tblAcute"/>
+             <widget class="CTableView" name="tblAcute">
+              <property name="sortingEnabled">
+               <bool>true</bool>
+              </property>
+             </widget>
             </item>
            </layout>
           </widget>
@@ -169,7 +177,11 @@
              </widget>
             </item>
             <item>
-             <widget class="CTableView" name="tblChronicalPreliminary"/>
+             <widget class="CTableView" name="tblChronicalPreliminary">
+              <property name="sortingEnabled">
+               <bool>true</bool>
+              </property>
+             </widget>
             </item>
            </layout>
           </widget>
@@ -195,7 +207,11 @@
              </widget>
             </item>
             <item>
-             <widget class="CTableView" name="tblAcutePreliminary"/>
+             <widget class="CTableView" name="tblAcutePreliminary">
+              <property name="sortingEnabled">
+               <bool>true</bool>
+              </property>
+             </widget>
             </item>
            </layout>
           </widget>
@@ -235,7 +251,11 @@
          <widget class="CRBComboBox" name="cmbFactorFilterMKB"/>
         </item>
         <item row="4" column="0">
-         <widget class="CTableView" name="tblFactor"/>
+         <widget class="CTableView" name="tblFactor">
+          <property name="sortingEnabled">
+           <bool>true</bool>
+          </property>
+         </widget>
         </item>
        </layout>
       </widget>
@@ -296,7 +316,11 @@
              </widget>
             </item>
             <item row="4" column="0" colspan="2">
-             <widget class="CTableView" name="tblAllergyBox"/>
+             <widget class="CTableView" name="tblAllergyBox">
+              <property name="sortingEnabled">
+               <bool>true</bool>
+              </property>
+             </widget>
             </item>
             <item row="0" column="1">
              <widget class="QLabel" name="lblBloodTypeBox">
@@ -329,7 +353,11 @@
              </widget>
             </item>
             <item>
-             <widget class="CTableView" name="tblIntoleranceMedicamentBox"/>
+             <widget class="CTableView" name="tblIntoleranceMedicamentBox">
+              <property name="sortingEnabled">
+               <bool>true</bool>
+              </property>
+             </widget>
             </item>
            </layout>
           </widget>
@@ -369,7 +397,11 @@
             <number>2</number>
            </property>
            <item row="0" column="0">
-            <widget class="CTableView" name="tblTempInvalid"/>
+            <widget class="CTableView" name="tblTempInvalid">
+             <property name="sortingEnabled">
+              <bool>true</bool>
+             </property>
+            </widget>
            </item>
           </layout>
          </widget>
@@ -385,7 +417,11 @@
             <number>2</number>
            </property>
            <item row="0" column="0">
-            <widget class="CTableView" name="tblDisability"/>
+            <widget class="CTableView" name="tblDisability">
+             <property name="sortingEnabled">
+              <bool>true</bool>
+             </property>
+            </widget>
            </item>
           </layout>
          </widget>
@@ -401,7 +437,11 @@
             <number>2</number>
            </property>
            <item row="0" column="0">
-            <widget class="CTableView" name="tblVitalRestriction"/>
+            <widget class="CTableView" name="tblVitalRestriction">
+             <property name="sortingEnabled">
+              <bool>true</bool>
+             </property>
+            </widget>
            </item>
           </layout>
          </widget>

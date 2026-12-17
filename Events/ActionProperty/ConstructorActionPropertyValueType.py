@@ -184,8 +184,8 @@ class CConstructorActionPropertyValueType(CActionPropertyValueType):
             self.previousBranchMainId = currentBranchMainId
             if not keepPosition and setFromNewBranch and trim(self.textEdit.toPlainText()) != '':
                 cursor.insertText('\n')
-            pos = cursor.position
             text = removeUsedPrefix(cursor, text)
+            text = text.replace(r'\n','\n')
             pos = cursor.position()
             cursor.insertText(text)
             placeholder = re.search(PLACEHOLDER, text)

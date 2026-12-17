@@ -596,6 +596,7 @@ class CContractEditor(CItemEditorBaseDialog, Ui_ContractEditorDialog):
         CItemEditorBaseDialog.__init__(self, parent, 'Contract')
         self.addObject('modelSpecification', CSpecificationModel(self))
         self.addModels('Tariffs', CTariffModel(self))
+        self.addObject('selectionModelTariffs', CVisibleRowsSelectionModel(self.modelTariffs, self))
         self.addObject('modelTariffExpense', CTariffExpenseModel(self))
         self.addObject('modelTariffAttach',  CTariffAttachModel(self))
         self.addObject('modelContingent',    CContingentModel(self))
@@ -623,6 +624,7 @@ class CContractEditor(CItemEditorBaseDialog, Ui_ContractEditorDialog):
 
         self.tblSpecification.setModel(self.modelSpecification)
         self.setModels(self.tblTariffs, self.modelTariffs, self.selectionModelTariffs)
+        self.selectionModelTariffs.setTableView(self.tblTariffs)
         self.tblTariffExpense.setModel(self.modelTariffExpense)
         self.tblTariffAttach.setModel(self.modelTariffAttach)
 
@@ -631,6 +633,18 @@ class CContractEditor(CItemEditorBaseDialog, Ui_ContractEditorDialog):
         self.connect(self.modelTariffAttach,
                                SIGNAL('dataChanged(const QModelIndex&, const QModelIndex&)'),
                                self.attachchanged)
+        
+        self._updatingTariffSelection = False
+        self.connect(self.selectionModelTariffs,
+                     SIGNAL('selectionChanged(const QItemSelection&, const QItemSelection&)'),
+                     self.deselectHiddenTariffRows)
+        self.connect(self.modelTariffs,
+                     SIGNAL('rowsRemoved(const QModelIndex&, int, int)'),
+                     self.updateTariffStatus)
+        self.connect(self.modelTariffs,
+                     SIGNAL('rowsInserted(const QModelIndex&, int, int)'),
+                     self.updateTariffStatus)
+        
         self.tblContingent.setModel(self.modelContingent)
         self.tblAttributes.setModel(self.modelAttributes)
         self.tblTariffCoefficients.setModel(self.modelTariffCoefficients)
@@ -844,8 +858,7 @@ class CContractEditor(CItemEditorBaseDialog, Ui_ContractEditorDialog):
         self.tblTariffs.setCurrentRow(0)
         self.tblContingent.setCurrentRow(0)
         self.edtFilterDate.setDate(self.edtBegDate.date())
-        model = self.tblTariffs.model()
-        self.lblTariffStatus.setText (u'Кол-во записей: %s' % model.rowCount())
+        self.modelTariffs.applyFilter(self, params=self.getTariffFilterParams())
 
     def getRecord(self):
         record = CItemEditorBaseDialog.getRecord(self)
@@ -1437,6 +1450,42 @@ class CContractEditor(CItemEditorBaseDialog, Ui_ContractEditorDialog):
         params['master_id'] = self.itemId()
         return params
 
+    
+    def deselectHiddenTariffRows(self, selected, deselected):
+        if self._updatingTariffSelection or selected.isEmpty():
+            return
+        lastCol = self.modelTariffs.columnCount() - 1
+        if lastCol < 0:
+            return
+        hiddenSelection = QtGui.QItemSelection()
+        for selRange in selected:
+            if not selRange.isValid():
+                continue
+            blockStart = None
+            for row in xrange(selRange.top(), selRange.bottom() + 1):
+                if self.tblTariffs.isRowHidden(row):
+                    if blockStart is None:
+                        blockStart = row
+                else:
+                    if blockStart is not None:
+                        hiddenSelection.select(self.modelTariffs.index(blockStart, 0),
+                                               self.modelTariffs.index(row - 1, lastCol))
+                        blockStart = None
+            if blockStart is not None:
+                hiddenSelection.select(self.modelTariffs.index(blockStart, 0),
+                                       self.modelTariffs.index(selRange.bottom(), lastCol))
+        if not hiddenSelection.isEmpty():
+            self._updatingTariffSelection = True
+            try:
+                self.selectionModelTariffs.select(hiddenSelection, QtGui.QItemSelectionModel.Deselect)
+            finally:
+                self._updatingTariffSelection = False
+
+
+    def updateTariffStatus(self, parent=None, first=None, last=None):
+        count = sum(1 for row in xrange(len(self.modelTariffs.items())) if not self.tblTariffs.isRowHidden(row))
+        self.lblTariffStatus.setText(u'Кол-во записей: %s' % count)
+
 
     @pyqtSignature('int')
     def on_cmbEventType_currentIndexChanged(self, index):
@@ -1593,6 +1642,31 @@ class CTariffModel(CInDocTableModel):
                 count = count + 1
             if first_matched_row == -1 and match:
                 first_matched_row = row
+                
+        selectionModel = parent.tblTariffs.selectionModel()
+        if selectionModel and selectionModel.hasSelection():
+            lastCol = self.columnCount() - 1
+            if lastCol >= 0:
+                hiddenSelection = QtGui.QItemSelection()
+                for selRange in selectionModel.selection():
+                    if not selRange.isValid():
+                        continue
+                    blockStart = None
+                    for row in xrange(selRange.top(), selRange.bottom() + 1):
+                        if parent.tblTariffs.isRowHidden(row):
+                            if blockStart is None:
+                                blockStart = row
+                        else:
+                            if blockStart is not None:
+                                hiddenSelection.select(self.index(blockStart, 0),
+                                                       self.index(row - 1, lastCol))
+                                blockStart = None
+                    if blockStart is not None:
+                        hiddenSelection.select(self.index(blockStart, 0),
+                                               self.index(selRange.bottom(), lastCol))
+                if not hiddenSelection.isEmpty():
+                    selectionModel.select(hiddenSelection, QtGui.QItemSelectionModel.Deselect)
+                    
         parent.tblTariffs.setCurrentRow(first_matched_row)
         parent.lblTariffStatus.setText(u'Кол-во записей: %s' % count)
         
@@ -1809,7 +1883,7 @@ class CTariffModel(CInDocTableModel):
 
 
     def removeRows(self, row, count, parentIndex = QModelIndex()):
-        toRemove = self.items()[row:row+count-1]
+        toRemove = self.items()[row:row+count]
         result = CInDocTableModel.removeRows(self, row, count, parentIndex)
         if result:
             for item in toRemove:
@@ -3020,4 +3094,48 @@ class CTariffCoefficientsModel(CInDocTableModel):
                 val = round(forceDouble(record.value('value')), digits)
                 record.setValue('value', toVariant(val))
             self.emitAllChanged()
+
+
+class CVisibleRowsSelectionModel(QtGui.QItemSelectionModel):
+    def __init__(self, model, parent=None):
+        QtGui.QItemSelectionModel.__init__(self, model, parent)
+        self._tableView = None
+
+    def setTableView(self, tableView):
+        self._tableView = tableView
+
+    def select(self, selection, command):
+        if self._tableView is not None:
+            selectFlags = QtGui.QItemSelectionModel.Select | QtGui.QItemSelectionModel.Toggle
+            if isinstance(selection, QModelIndex):
+                if selection.isValid() and self._tableView.isRowHidden(selection.row()):
+                    command = QtGui.QItemSelectionModel.SelectionFlags(int(command) & ~int(selectFlags))
+                    if not command:
+                        return
+            elif command & selectFlags:
+                filtered = QtGui.QItemSelection()
+                model = self.model()
+                for selRange in selection:
+                    if not selRange.isValid():
+                        continue
+                    top = selRange.top()
+                    bottom = selRange.bottom()
+                    left = selRange.left()
+                    right = selRange.right()
+                    parent = selRange.parent()
+                    blockStart = None
+                    for row in xrange(top, bottom + 1):
+                        if not self._tableView.isRowHidden(row):
+                            if blockStart is None:
+                                blockStart = row
+                        else:
+                            if blockStart is not None:
+                                filtered.select(model.index(blockStart, left, parent),
+                                                model.index(row - 1, right, parent))
+                                blockStart = None
+                    if blockStart is not None:
+                        filtered.select(model.index(blockStart, left, parent),
+                                        model.index(bottom, right, parent))
+                selection = filtered
+        QtGui.QItemSelectionModel.select(self, selection, command)
 

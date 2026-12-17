@@ -19,8 +19,9 @@ import re
 import json
 import math
 
+import requests
 from PyQt4 import QtGui, QtSql
-from PyQt4.QtCore import Qt, SIGNAL, QDate, QObject, QVariant, QTime, QDateTime, pyqtSignature
+from PyQt4.QtCore import Qt, SIGNAL, QDate, QObject, QVariant, QTime, QDateTime, pyqtSignature, QUrl
 from Events.ActionRelations.Groups import CRelationsProxyModelGroup
 from Events.ExecutionPlan.Groups import CExecutionPlanProxyModelGroup
 
@@ -1589,7 +1590,7 @@ def countUsageDiagnosis(diagnosisId, excludeDiagnosticId, countTempInvalid):
     if diagnosisId:
         db = QtGui.qApp.db
         table = db.table('Diagnostic')
-        cond = [table['diagnosis_id'].eq(diagnosisId)]
+        cond = [table['diagnosis_id'].eq(diagnosisId), table['deleted'].eq(0)]
         if excludeDiagnosticId:
             cond.append(table['id'].ne(excludeDiagnosticId))
         record = db.getRecordEx(table, 'COUNT(id)', cond)
@@ -1606,6 +1607,8 @@ def countUsageDiagnosis(diagnosisId, excludeDiagnosticId, countTempInvalid):
             for tableName in ('TempInvalid', 'TempInvalid_Period'):
                 table = db.table(tableName)
                 cond = [table['diagnosis_id'].eq(diagnosisId)]
+                if table.hasField('deleted'):
+                    cond.append(table['deleted'].eq(0))
                 record = db.getRecordEx(table, 'COUNT(id)', cond)
                 if record:
                     result += forceInt(record.value(0))
@@ -1753,7 +1756,8 @@ def getDiagnosisId2(
             TNMS=None,
             morphologyMKB=None,
             dispanserBegDate=None,
-            exSubclassMKB=None
+            exSubclassMKB=None,
+            isTempInvalid=False,
             ):
     db = QtGui.qApp.db
     rbDispanserCache = CRBModelDataCache.getData('rbDispanser', True, '')
@@ -1814,7 +1818,8 @@ def getDiagnosisId2(
                             # прошлогодние данные не меняем.
                             result = createDiagnosisRecord(clientId, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, setDate, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
                 else:
-                    result = modifyDiagnosisRecord(record, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, setDate, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
+                    if not isTempInvalid:
+                        result = modifyDiagnosisRecord(record, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, setDate, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
             else:
                 result = createDiagnosisRecord(clientId, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, setDate, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
         else: # это острое заболевание
@@ -1850,21 +1855,24 @@ def getDiagnosisId2(
                     if oldCharacterCode == '3':
                         # раньше было хроническим, обновляем в документе на обострение
                         characterId = db.translate('rbDiseaseCharacter', 'code', '4', 'id') # меняем в документе на обострение
-                        updateDiagnosisRecord(record, date, date, MKBEx, dispanserId, traumaTypeId, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
+                        if not isTempInvalid:
+                            updateDiagnosisRecord(record, date, date, MKBEx, dispanserId, traumaTypeId, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
                     else:
                         oldSetDate = forceDate(record.value('setDate'))
                         oldEndDate = forceDate(record.value('endDate'))
                         if oldSetDate.addDays(-duration)>date or date>oldEndDate.addDays(duration):
                             result = createDiagnosisRecord(clientId, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, date, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
                 else:
-                    result = modifyDiagnosisRecord(record, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, setDate, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
+                    if not isTempInvalid:
+                        result = modifyDiagnosisRecord(record, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, setDate, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
             else:
                 result = createDiagnosisRecord(clientId, diagnosisTypeCode, characterCode, MKB, MKBEx, dispanserId, traumaTypeId, date, date, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
         if result is None:
             if diagnosisTypeCode == '2':
                 diagnosisTypeId = db.translate('rbDiagnosisType', 'code', diagnosisTypeCode, 'id')
                 record.setValue('diagnosisType_id', diagnosisTypeId)
-            updateDiagnosisRecord(record, setDate, date, MKBEx, dispanserId, traumaTypeId, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
+            if not isTempInvalid:
+                updateDiagnosisRecord(record, setDate, date, MKBEx, dispanserId, traumaTypeId, personId, morphologyMKB, TNMS, dispanserBegDate, dispanserUpdateDate, exSubclassMKB=exSubclassMKB)
             result = forceRef(record.value('id'))
     if suggestedDiagnosisId and suggestedDiagnosisId != result:
         if countUsageDiagnosis(suggestedDiagnosisId, ownerId, True) == 0:
@@ -3120,6 +3128,291 @@ def getPrevEventIdByEventTypeId(prevEventTypeId, clientId):
             tableEvent['eventType_id'].eq(prevEventTypeId),
             tableEvent['client_id'].eq(clientId)]
     return forceRef(db.getMax(tableEvent, tableEvent['id'].name(), cond))
+
+
+def calculatorStopRiskOpenOrGetRsult(action, eventId, clientSex, clientAge, openInBrowser=False):
+    db = QtGui.qApp.db
+    if openInBrowser:
+        calculatorUrl = forceString(db.translate('rbExchangePreferences', 'code', 'stopRisk_calculator_web_url', 'value'))
+    else:
+        calculatorUrl = forceString(db.translate('rbExchangePreferences', 'code', 'stopRisk_calculator_get_result_url', 'value'))
+
+    if not calculatorUrl:
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'В настройках для внешних систем отсутствует ссылка на калькулятор StopRisk',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+        return
+
+    tablePI = db.table('Person_Identification')
+    tableRBAS = db.table('rbAccountingSystem')
+    table = tablePI.innerJoin(tableRBAS, db.joinAnd([tablePI['system_id'].eq(tableRBAS['id']), tableRBAS['code'].eq('stopRisk')]))
+    userFromIdentRecord = db.getRecordEx(table, [tablePI['value']], [tablePI['master_id'].eq(QtGui.qApp.userId), tablePI['deleted'].eq(0)])
+    userFromIdent = forceString(userFromIdentRecord.value('value')) if userFromIdentRecord else None
+    calculatorUser = userFromIdent or forceString(db.translate('rbExchangePreferences', 'code', 'stopRisk_calculator_user', 'value'))
+
+    if not calculatorUser and not openInBrowser:
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'В настройках для внешних систем отсутствует логин для калькулятора StopRisk',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+        return
+
+    calculatorData = dict()
+
+    notFilledParams = []
+
+    if calculatorUser:
+        calculatorData[u'doc'] = str(calculatorUser)
+
+    if not openInBrowser:
+        calculatorData[u'mode'] = u"create"
+        calculatorData[u'name'] = u""
+
+    if eventId:
+        calculatorData[u'case_num'] = str(eventId)
+    if clientSex in (1, 2):
+        calculatorData[u'sex_code'] = {'id': clientSex}
+    if clientAge[3]:
+        calculatorData[u'age'] = clientAge[3]
+
+    prop = action.getPropertyByShortName(u'operation_type')
+    if prop and prop.getValue():
+        calculatorData[u'operation_type'] = {'id': int(prop.getValue()[0])}
+    else:
+        notFilledParams.append(u'Вид оперативного вмешательства')
+    prop = action.getPropertyByShortName(u'operation_risk')
+    if prop and prop.getValue():
+        calculatorData[u'operation_risk'] = {'id': int(prop.getValue()[0])}
+    else:
+        notFilledParams.append(u'Операционный риск')
+    prop = action.getPropertyByShortName(u'hsn')
+    if prop:
+        calculatorData[u'hsn'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'ХСН')
+    prop = action.getPropertyByShortName(u'rhythm_heart')
+    if prop:
+        calculatorData[u'rhythm_heart'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Нарушения ритма сердца')
+    prop = action.getPropertyByShortName(u'alco')
+    if prop:
+        calculatorData[u'alco'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Зависимость от алкоголя')
+    prop = action.getPropertyByShortName(u'hbp')
+    if prop:
+        calculatorData[u'hbp'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'ХБП')
+    prop = action.getPropertyByShortName(u'part_dep')
+    if prop:
+        calculatorData[u'part_dep'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Частично зависим')
+    prop = action.getPropertyByShortName(u'fully_dep')
+    if prop:
+        calculatorData[u'fully_dep'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Полностью зависим')
+    prop = action.getPropertyByShortName(u'onco')
+    if prop:
+        calculatorData[u'onco'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Онкологическое заболевание')
+    prop = action.getPropertyByShortName(u'diabetes')
+    if prop:
+        calculatorData[u'diabetes'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Сахарный диабет')
+    prop = action.getPropertyByShortName(u'dis_onco')
+    if prop:
+        calculatorData[u'dis_onco'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Диссеминированное онкозаболевание')
+    prop = action.getPropertyByShortName(u'bronchod')
+    if prop:
+        calculatorData[u'bronchod'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Бронходилятаторы')
+
+    prop = action.getPropertyByShortName(u'asa')
+    if prop and prop.getValue():
+        calculatorData[u'asa'] = {'id': int(prop.getValue()[0])}
+    else:
+        notFilledParams.append(u'ASA, класс')
+
+    prop = action.getPropertyByShortName(u'sh_test')
+    if prop and prop.getValue():
+        calculatorData[u'sh_test'] = prop.getValue()
+    else:
+        calculatorData[u'sh_test'] = 0
+    prop = action.getPropertyByShortName(u'hemoglobin')
+    if prop and prop.getValue():
+        calculatorData[u'hemoglobin'] = prop.getValue()
+    else:
+        calculatorData[u'hemoglobin'] = 0
+
+    prop = action.getPropertyByShortName(u'high_blood_pressure')
+    if prop:
+        calculatorData[u'high_blood_pressure'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Гипертоническая болезнь')
+    prop = action.getPropertyByShortName(u'hdn')
+    if prop:
+        calculatorData[u'hdn'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'ХДН')
+    prop = action.getPropertyByShortName(u'anticoag')
+    if prop:
+        calculatorData[u'anticoag'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Антикоагулянты/антиагреганты')
+    prop = action.getPropertyByShortName(u'ibs')
+    if prop:
+        calculatorData[u'ibs'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'ИБС')
+
+    prop = action.getPropertyByShortName(u'hematocrit')
+    if prop and prop.getValue():
+        calculatorData[u'hematocrit'] = prop.getValue()
+    else:
+        calculatorData[u'hematocrit'] = 0
+
+    prop = action.getPropertyByShortName(u'b_block')
+    if prop:
+        calculatorData[u'b_block'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'В-блокаторы')
+    prop = action.getPropertyByShortName(u'aldos_ant')
+    if prop:
+        calculatorData[u'aldos_ant'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Антагонисты альдостерона')
+
+    prop = action.getPropertyByShortName(u'smoking_years')
+    if prop and prop.getValue():
+        calculatorData[u'smoking_years'] = prop.getValue()
+    else:
+        calculatorData[u'smoking_years'] = 0
+
+    prop = action.getPropertyByShortName(u'anti_block')
+    if prop:
+        calculatorData[u'anti_block'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Блокаторы рецепторов к антиотензину ')
+    prop = action.getPropertyByShortName(u'irond')
+    if prop:
+        calculatorData[u'irond'] = {'id': 1 if prop.getValue() else 2}
+    else:
+        notFilledParams.append(u'Препараты железа')
+
+    if notFilledParams and not openInBrowser:
+        message = u'Отсутствуют или не заполнены поля:\n{0}'.format(u'\n'.join(notFilledParams))
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   message,
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+        return
+
+    if openInBrowser:
+        paramUrl = u''
+        for key, item in calculatorData.iteritems():
+            value = item['id'] if isinstance(item, dict) else item
+            if paramUrl:
+                paramUrl += u'&' + str(key) + u'=' + str(value)
+            else:
+                paramUrl = str(key) + u'=' + str(value)
+
+        return calculatorStopRiskOpenInBrowser(calculatorUrl + u'?' + paramUrl)
+    else:
+        return calculatorStopRiskGetResult(calculatorUrl, json.dumps(calculatorData), action)
+
+
+def calculatorStopRiskOpenInBrowser(url):
+    if not QtGui.QDesktopServices.openUrl(QUrl(url)):
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'Невозможно открыть браузер',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+
+
+def calculatorStopRiskGetResult(url, jsonBody, action):
+    try:
+        request = requests.post(url=url, data=jsonBody, headers={'Content-Type': 'application/json'}, verify=False)
+    except requests.exceptions.RequestException as e:
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'Ошибка при выполнении запроса к StopRisk!',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+    result = u''
+    isParametersMissing = False
+
+    if request.status_code == 200:
+        try:
+            content = json.loads(request.content)
+            if content and content['tests']:
+                for item in content['tests']:
+                    if not result and item['result'] == u'Необходимо внести данные по всем параметрам':
+                        isParametersMissing = True
+                        break
+                    if item and item['data']['short_name'] and item['result']:
+                        result += item['data']['short_name']
+                        result += u'\n\t' + item['result'] + u'\n'
+        except ValueError:
+            QtGui.QMessageBox.critical(None,
+                                       u'Внимание!',
+                                       u'Сервис stopRisk вернул некорректный ответ!',
+                                       QtGui.QMessageBox.Ok,
+                                       QtGui.QMessageBox.Ok)
+            return
+    elif request.status_code == 400:
+        content = request.content
+        if content:
+            if isinstance(content, str):
+                content = content.decode('utf-8', errors='replace')
+            elif not isinstance(content, unicode):
+                content = unicode(content)
+            params = {'hemoglobin': u'Гемоглобин, г/л', 'sh_test': u'Длительность произвольного порогового апноэ после глубокого вдоха, секунд'}
+            for param in params.keys():
+                if param in content:
+                    content = content.replace(param, params[param])
+            QtGui.QMessageBox.critical(None,
+                                       u'Внимание!',
+                                       u'Ошибка при выполнении запроса к StopRisk!\n%s' % content,
+                                       QtGui.QMessageBox.Ok,
+                                       QtGui.QMessageBox.Ok)
+            return
+    else:
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'Ошибка при выполнении запроса к StopRisk!',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+        return
+
+    if isParametersMissing:
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'Ошибка при получении результата! (Переданы не все параметры)',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+    elif not result:
+        QtGui.QMessageBox.critical(None,
+                                   u'Внимание!',
+                                   u'Ошибка при получении результата!',
+                                   QtGui.QMessageBox.Ok,
+                                   QtGui.QMessageBox.Ok)
+    else:
+        action.getPropertyByShortName('result').setValue(result)
+        action.setChanged(True)
 
 
 # ##############################################################

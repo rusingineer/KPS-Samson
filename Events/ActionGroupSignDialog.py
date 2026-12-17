@@ -569,6 +569,7 @@ class CActionGroupSignPage2(QtGui.QWizardPage):
         attachButton = self.wizard().attachButton
         actionInfo = self.wizard().actionInfoMap.setdefault(actionId, CActionInfo(CInfoContext(), actionId))
         action = actionInfo._action
+        self.reportView.setCurrentAction(result.currentAction, result.propertiesData)
 
         db = QtGui.qApp.db
         requireSignerPerson = forceInt(db.translate('rbPrintTemplate', 'id', templateId, 'requireSignerPerson'))

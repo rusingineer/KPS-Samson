@@ -186,6 +186,7 @@ from RelatedEventListDialog       import CRelatedEventListDialog
 from PlanOperatingDayPage         import CPlanOperatingDayPage
 from ThermalSheet.TemperatureListEditor import CTemperatureListEditorDialog
 from ThermalSheet.TemperatureListGroupEditor import CTemperatureListGroupEditorDialog
+from ReanimationCard.ReanimationCardEditor import CReanimationCardEditorDialog
 from Stock.GroupClientInvoice import CGroupClientInvoice
 from Ui_HospitalBeds              import Ui_HospitalBedsDialog
 
@@ -362,6 +363,7 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
         self.addModels('Reanimation', CReanimationModel(self))
         self.addObject('btnPrint', getPrintButton(self, ''))
         self.addObject('btnTemperatureList', QtGui.QPushButton(u'Температурный лист', self))
+        self.addObject('btnReanimationCard', QtGui.QPushButton(u'Карта реанимации', self))
         self.addObject('btnFeed', QtGui.QPushButton(u'Питание', self))
         self.addObject('btnPlanOperatingDay', QtGui.QPushButton(u'План операционного дня', self))  #The plan for the operating day
         self.addObject('btnFerzlNils', QtGui.QPushButton(u'Поиск НИЛ в ФЕРЗЛ', self))  #The plan for the operating day
@@ -450,7 +452,9 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
         self.buttonBox.addButton(self.btnPlanOperatingDay, QtGui.QDialogButtonBox.ActionRole)
         self.buttonBox.addButton(self.btnFeed, QtGui.QDialogButtonBox.ActionRole)
         self.buttonBox.addButton(self.btnTemperatureList, QtGui.QDialogButtonBox.ActionRole)
+        self.buttonBox.addButton(self.btnReanimationCard, QtGui.QDialogButtonBox.ActionRole)
         self.buttonBox.addButton(self.btnPrint, QtGui.QDialogButtonBox.ActionRole)
+        self.btnReanimationCard.clicked.connect(self.on_btnReanimationCardEditor_clicked)
         self.setTabOrder(self.btnDocumentLocationList, self.buttonBoxFilter.button(QtGui.QDialogButtonBox.Apply))
         self.setTabOrder(self.buttonBoxFilter.button(QtGui.QDialogButtonBox.Apply), self.buttonBoxFilter.button(QtGui.QDialogButtonBox.Reset))
         #self.btnTemperatureList.setShortcut(Qt.Key_F2)
@@ -4776,6 +4780,31 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
                 setDateRecord = db.getRecordEx(tableEvent, [tableEvent['setDate']], [tableEvent['id'].eq(eventId), tableEvent['deleted'].eq(0)])
                 setDate = forceDateTime(setDateRecord.value('setDate')) if setDateRecord else None
                 dialog = CTemperatureListEditorDialog(self, clientId, eventId, actionTypeIdList, clientSex, clientAge, setDate)
+                try:
+                    if dialog.exec_():
+                        if dialog.action:
+                            dialog.action.save()
+                finally:
+                    dialog.deleteLater()
+
+
+    @pyqtSignature('')
+    def on_btnReanimationCardEditor_clicked(self):
+        index = self.tblPresence.currentIndex()
+        if index.isValid():
+            row = index.row()
+            eventId = self.modelPresence.getEventId(row) if row >= 0 else None
+            clientId = self.modelPresence.getClientId(row)
+            actionTypeIdList = getActionTypeIdListByFlatCode(u'reanimationList%')
+
+            if eventId and actionTypeIdList and clientId:
+                db = QtGui.qApp.db
+                tableClient = db.table('Client')
+                tableEvent = db.table('Event')
+                clientRecord = db.getRecordEx(tableClient, [tableClient['sex'], tableClient['birthDate']], [tableClient['id'].eq(clientId), tableClient['deleted'].eq(0)])
+                clientSex = forceInt(clientRecord.value('sex'))
+                clientAge = calcAge(forceDate(clientRecord.value('birthDate')), QDate.currentDate())
+                dialog = CReanimationCardEditorDialog(self, clientId, eventId, actionTypeIdList, clientSex, clientAge)
                 try:
                     if dialog.exec_():
                         if dialog.action:

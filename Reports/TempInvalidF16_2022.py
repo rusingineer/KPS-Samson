@@ -74,12 +74,14 @@ SELECT
    DATEDIFF(TempInvalid.endDate, TempInvalid.caseBegDate)+1 AS duration,
    Diagnosis.MKB,
    rbTempInvalidReason.code AS reasonCode,
-   rbTempInvalidReason.grouping AS reasonGroup
+   rbTempInvalidReason.grouping AS reasonGroup,
+   rbTempInvalidExtraReason.code AS extraReasonCode
    FROM TempInvalid
    LEFT JOIN TempInvalid AS NextTempInvalid ON TempInvalid.id = NextTempInvalid.prev_id
    LEFT JOIN Diagnosis ON Diagnosis.id = TempInvalid.diagnosis_id
    LEFT JOIN Person    ON Person.id = TempInvalid.person_id
    LEFT JOIN rbTempInvalidReason ON rbTempInvalidReason.id = TempInvalid.tempInvalidReason_id
+   LEFT JOIN rbTempInvalidExtraReason AS rbTempInvalidExtraReason ON rbTempInvalidExtraReason.id = TempInvalid.tempInvalidExtraReason_id
    LEFT JOIN Client    ON Client.id = TempInvalid.client_id
 WHERE
    NextTempInvalid.id IS NULL AND
@@ -176,6 +178,7 @@ class CTempInvalidF16_2022(CTempInvalidF16):
         for record in recordList:
             reasonGroup = forceInt(record.value('reasonGroup'))
             reasonCode = forceString(record.value('reasonCode'))
+            extraReasonCode = forceString(record.value('extraReasonCode'))
             duration = forceInt(record.value('duration'))
             if reasonGroup == 1: # уход
                 sex = forceInt(record.value('tsex'))
@@ -190,16 +193,18 @@ class CTempInvalidF16_2022(CTempInvalidF16):
 
             rows = []
             MKB = normalizeMKB(forceString(record.value('MKB')))
-            if reasonGroup == 0: # заболевание
+            
+            if reasonCode == u'05' and extraReasonCode == u'020':
+                # Отпуск по беременности и родам (после) + при дополнительном отпуске по беременности и родам = считаются осложнением
+                rows = [22, 26, totalRowIndex]
+            elif reasonGroup == 0: # заболевание
                 rows.extend(mapMainRows.get(MKB, []))
                 if rows:
                     rows.append(totalRowIndex)
             elif reasonGroup == 1: # уход
-                if reasonCode in (u'09', u'12', u'13', u'15'): # уход за больным
+                if reasonCode in (u'09', u'12', u'13', u'14', u'15'): # уход за больным
                     rows = [careRowIndex, totalRowIndex]
                 elif reasonCode == u'03': # карантин
-                    rows = [quarantineRowIndex, totalRowIndex]
-                elif reasonCode == u'14': # поствакцинальное осложнение
                     rows = [quarantineRowIndex, totalRowIndex]
                 elif reasonCode == u'08': # санкурлечение
                     rows = [sanatoriumRowIndex, totalRowIndex]

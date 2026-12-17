@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file '/home/natkuch/s11/preferences/FormPage.ui'
+# Form implementation generated from reading ui file 'D:\samson\preferences\FormPage.ui'
 #
-# Created by: PyQt4 UI code generator 4.12.1
+# Created by: PyQt4 UI code generator 4.11.4
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -41,9 +41,12 @@ class Ui_FormPage(object):
         self.chkTempInvalid.setChecked(True)
         self.chkTempInvalid.setObjectName(_fromUtf8("chkTempInvalid"))
         self.gridLayout_3.addWidget(self.chkTempInvalid, 0, 0, 1, 1)
+        self.chkTempInvalidF001 = QtGui.QCheckBox(self.grpTabWidgets)
+        self.chkTempInvalidF001.setObjectName(_fromUtf8("chkTempInvalidF001"))
+        self.gridLayout_3.addWidget(self.chkTempInvalidF001, 1, 0, 1, 1)
         self.gridLayout.addWidget(self.grpTabWidgets, 12, 0, 1, 1)
         spacerItem = QtGui.QSpacerItem(20, 40, QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Expanding)
-        self.gridLayout.addItem(spacerItem, 13, 0, 1, 1)
+        self.gridLayout.addItem(spacerItem, 14, 0, 1, 1)
 
         self.retranslateUi(FormPage)
         QtCore.QMetaObject.connectSlotsByName(FormPage)
@@ -52,14 +55,5 @@ class Ui_FormPage(object):
         FormPage.setWindowTitle(_translate("FormPage", "Формы ввода", None))
         self.grpTabWidgets.setTitle(_translate("FormPage", "Визуализация: Вкладки", None))
         self.chkTempInvalid.setText(_translate("FormPage", "Вкладка Трудоспособность", None))
-
-
-if __name__ == "__main__":
-    import sys
-    app = QtGui.QApplication(sys.argv)
-    FormPage = QtGui.QWidget()
-    ui = Ui_FormPage()
-    ui.setupUi(FormPage)
-    FormPage.show()
-    sys.exit(app.exec_())
+        self.chkTempInvalidF001.setText(_translate("FormPage", "Вкладка Трудоспособность в 001 форме ввода", None))
 

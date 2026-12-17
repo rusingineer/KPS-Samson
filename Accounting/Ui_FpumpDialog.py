@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'E:\projects\Samson\UP_s11\client\Accounting\FpumpDialog.ui'
+# Form implementation generated from reading ui file 'D:\Project\Samson\UP_s11\client_fpump\Accounting\FpumpDialog.ui'
 #
-# Created by: PyQt4 UI code generator 4.11.4
+# Created: Fri Dec 11 13:51:06 2026
+#      by: PyQt4 UI code generator 4.11.3
 #
 # WARNING! All changes made in this file will be lost!
 
@@ -42,8 +43,8 @@ class Ui_FpumpDialog(object):
         self.gbEventFilters.setMaximumSize(QtCore.QSize(350, 16777215))
         self.gbEventFilters.setObjectName(_fromUtf8("gbEventFilters"))
         self.verticalLayout_2 = QtGui.QVBoxLayout(self.gbEventFilters)
-        self.verticalLayout_2.setMargin(4)
         self.verticalLayout_2.setSpacing(4)
+        self.verticalLayout_2.setMargin(4)
         self.verticalLayout_2.setObjectName(_fromUtf8("verticalLayout_2"))
         self.verticalLayout_11 = QtGui.QVBoxLayout()
         self.verticalLayout_11.setObjectName(_fromUtf8("verticalLayout_11"))
@@ -169,8 +170,8 @@ class Ui_FpumpDialog(object):
         self.groupBox.setMaximumSize(QtCore.QSize(350, 16777215))
         self.groupBox.setObjectName(_fromUtf8("groupBox"))
         self.verticalLayout_3 = QtGui.QVBoxLayout(self.groupBox)
-        self.verticalLayout_3.setMargin(4)
         self.verticalLayout_3.setSpacing(4)
+        self.verticalLayout_3.setMargin(4)
         self.verticalLayout_3.setObjectName(_fromUtf8("verticalLayout_3"))
         self.btnExportEvents = QtGui.QPushButton(self.groupBox)
         self.btnExportEvents.setObjectName(_fromUtf8("btnExportEvents"))
@@ -209,8 +210,8 @@ class Ui_FpumpDialog(object):
         self.grbFilterSEFD.setMaximumSize(QtCore.QSize(400, 16777215))
         self.grbFilterSEFD.setObjectName(_fromUtf8("grbFilterSEFD"))
         self.verticalLayout_10 = QtGui.QVBoxLayout(self.grbFilterSEFD)
-        self.verticalLayout_10.setMargin(4)
         self.verticalLayout_10.setSpacing(4)
+        self.verticalLayout_10.setMargin(4)
         self.verticalLayout_10.setObjectName(_fromUtf8("verticalLayout_10"))
         self.horizontalLayout_10 = QtGui.QHBoxLayout()
         self.horizontalLayout_10.setObjectName(_fromUtf8("horizontalLayout_10"))
@@ -222,6 +223,17 @@ class Ui_FpumpDialog(object):
         self.edtSEFDIdentificator.setObjectName(_fromUtf8("edtSEFDIdentificator"))
         self.horizontalLayout_10.addWidget(self.edtSEFDIdentificator)
         self.verticalLayout_10.addLayout(self.horizontalLayout_10)
+        self.horizontalLayout_16 = QtGui.QHBoxLayout()
+        self.horizontalLayout_16.setObjectName(_fromUtf8("horizontalLayout_16"))
+        self.lblSEFDOrgStructure = QtGui.QLabel(self.grbFilterSEFD)
+        self.lblSEFDOrgStructure.setMaximumSize(QtCore.QSize(95, 16777215))
+        self.lblSEFDOrgStructure.setObjectName(_fromUtf8("lblSEFDOrgStructure"))
+        self.horizontalLayout_16.addWidget(self.lblSEFDOrgStructure)
+        self.cmbFilterSEFDOrgStructure = COrgStructureComboBox(self.grbFilterSEFD)
+        self.cmbFilterSEFDOrgStructure.setEnabled(True)
+        self.cmbFilterSEFDOrgStructure.setObjectName(_fromUtf8("cmbFilterSEFDOrgStructure"))
+        self.horizontalLayout_16.addWidget(self.cmbFilterSEFDOrgStructure)
+        self.verticalLayout_10.addLayout(self.horizontalLayout_16)
         self.horizontalLayout_12 = QtGui.QHBoxLayout()
         self.horizontalLayout_12.setObjectName(_fromUtf8("horizontalLayout_12"))
         self.lblDoctor = QtGui.QLabel(self.grbFilterSEFD)
@@ -352,8 +364,8 @@ class Ui_FpumpDialog(object):
         self.gbActionsSEFD = QtGui.QGroupBox(self.tabSEFD)
         self.gbActionsSEFD.setObjectName(_fromUtf8("gbActionsSEFD"))
         self.verticalLayout_8 = QtGui.QVBoxLayout(self.gbActionsSEFD)
-        self.verticalLayout_8.setMargin(4)
         self.verticalLayout_8.setSpacing(4)
+        self.verticalLayout_8.setMargin(4)
         self.verticalLayout_8.setObjectName(_fromUtf8("verticalLayout_8"))
         self.btnSEFDSearch = QtGui.QPushButton(self.gbActionsSEFD)
         self.btnSEFDSearch.setObjectName(_fromUtf8("btnSEFDSearch"))
@@ -411,8 +423,8 @@ class Ui_FpumpDialog(object):
         self.grbFilterAccounts.setAlignment(QtCore.Qt.AlignBottom|QtCore.Qt.AlignLeading|QtCore.Qt.AlignLeft)
         self.grbFilterAccounts.setObjectName(_fromUtf8("grbFilterAccounts"))
         self.verticalLayout = QtGui.QVBoxLayout(self.grbFilterAccounts)
-        self.verticalLayout.setMargin(4)
         self.verticalLayout.setSpacing(4)
+        self.verticalLayout.setMargin(4)
         self.verticalLayout.setObjectName(_fromUtf8("verticalLayout"))
         self.horizontalLayout = QtGui.QHBoxLayout()
         self.horizontalLayout.setObjectName(_fromUtf8("horizontalLayout"))
@@ -536,6 +548,7 @@ class Ui_FpumpDialog(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabEvents), _translate("FpumpDialog", "Случаи", None))
         self.grbFilterSEFD.setTitle(_translate("FpumpDialog", "Фильтры", None))
         self.lblSEFDIdentificator.setText(_translate("FpumpDialog", "Идентификатор СЭФД", None))
+        self.lblSEFDOrgStructure.setText(_translate("FpumpDialog", "Подразделение", None))
         self.lblDoctor.setText(_translate("FpumpDialog", "Врач", None))
         self.lblPeriod.setText(_translate("FpumpDialog", "Случаи", None))
         self.lblSEFDDateFrom.setText(_translate("FpumpDialog", "с", None))
@@ -602,12 +615,12 @@ class Ui_FpumpDialog(object):
         self.tabWidget.setTabText(self.tabWidget.indexOf(self.tabAccounts), _translate("FpumpDialog", "Счета", None))
 
 from Orgs.OrgComboBox import COrgIsPayerFPUMPComboBox
-from Orgs.OrgStructComboBoxes import COrgStructureComboBox
-from Orgs.PersonComboBoxEx import CPersonComboBoxEx
 from RefBooks.Service.RBServiceComboBox import CRBServiceComboBox
-from library.DateEdit import CDateEdit
+from Orgs.PersonComboBoxEx import CPersonComboBoxEx
 from library.DialogButtonBox import CApplyResetDialogButtonBox
+from Orgs.OrgStructComboBoxes import COrgStructureComboBox
 from library.ICDCodeEdit import CICDCodeEdit
+from library.TableView import CTableView
 from library.ICDMulti import CMultiICDCodeEditEx
 from library.MultivalueComboBox import CRBMultivalueComboBox
-from library.TableView import CTableView
+from library.DateEdit import CDateEdit

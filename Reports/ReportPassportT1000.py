@@ -14,10 +14,64 @@
 
 from PyQt4              import QtGui
 from PyQt4.QtCore       import Qt, QDate
-from library.Utils      import forceInt, forceString
+from library.Utils      import forceInt, forceString, isRetirementAge
 from library.database   import decorateString
 from Reports.Report     import CReport
 from Reports.ReportBase import CReportBase, createTable
+
+
+ReportPassportT1000Rows = [
+    (u'1.', u'Взрослое население (18 лет и старше), всего:', {'adults'}),
+    (u'2.', u'мужчины', {'adults', 'male'}),
+    (u'3.', u'женщины', {'adults', 'female'}),
+    (u'', u'из них:', {'empty', 'X'}),
+    (u'4.', u'трудоспособного возраста, всего:', {'able'}),
+    (u'5.', u'мужчины', {'able', 'male'}),
+    (u'6.', u'женщины', {'able', 'female'}),
+    (u'7.', u'старше трудоспособного возраста, всего:', {'seniors'}),
+    (u'8.', u'мужчины', {'seniors', 'male'}),
+    (u'9.', u'женщины', {'seniors', 'female'}),
+    (u'', u'Относятся к группам риска по:', {'empty', 'X'}),
+    (u'10.', u'пагубному потреблению алкоголя, всего:', {'alcohol'}),
+    (u'11.', u'мужчины', {'alcohol', 'male'}),
+    (u'12.', u'женщины', {'alcohol', 'female'}),
+    (u'13.', u'потреблению табака и никотин содержащей продукции (включая использование устройств для нагревания табака и электронных систем доставки никотина), всего:', {'smoking'}),
+    (u'14.', u'мужчины', {'smoking', 'male'}),
+    (u'15.', u'женщины', {'smoking', 'female'}),
+    (u'16.', u'потреблению наркотических средств и психотропных веществ без назначения врача, всего:', {'drugs'}),
+    (u'17.', u'мужчины', {'drugs', 'male'}),
+    (u'18.', u'женщины', {'drugs', 'female'}),
+    (u'', u'Число лиц, имеющих заболевания:', {'empty', 'X'}),
+    (u'19.', u'туберкулез, всего:', {'tuberculosis'}),
+    (u'20.', u'мужчины', {'tuberculosis', 'male'}),
+    (u'21.', u'женщины', {'tuberculosis', 'female'}),
+    (u'22.', u'злокачественное новообразование, всего:', {'neoplasm'}),
+    (u'23.', u'мужчины', {'neoplasm', 'male'}),
+    (u'24.', u'женщины', {'neoplasm', 'female'}),
+    (u'25.', u'сахарный диабет, всего:', {'diabetes'}),
+    (u'26.', u'мужчины', {'diabetes', 'male'}),
+    (u'27.', u'женщины', {'diabetes', 'female'}),
+    (u'28.', u'болезни системы кровообращения, всего:', {'circulatoryDiseases'}),
+    (u'29.', u'мужчины', {'circulatoryDiseases', 'male'}),
+    (u'30.', u'женщины', {'circulatoryDiseases', 'female'}),
+    (u'', u'из них:', {'empty', 'X'}),
+    (u'31.', u'острое нарушение мозгового кровообращения, всего:', {'cerebrovascularDiseases'}),
+    (u'32.', u'мужчины', {'cerebrovascularDiseases', 'male'}),
+    (u'33.', u'женщины', {'cerebrovascularDiseases', 'female'}),
+    (u'34.', u'инфаркт миокарда, хронические ишемические болезни сердца, всего:', {'ischemicHeartDiseases'}),
+    (u'35.', u'мужчины', {'ischemicHeartDiseases', 'male'}),
+    (u'36.', u'женщины', {'ischemicHeartDiseases', 'female'}),
+    (u'', u'из них:', {'empty', 'X'}),
+    (u'37.', u'выполнено аортокоронарное шунтирование, ангиопластика коронарных артерий со стентированием, катетерная абляция, всего:', {'empty'}),
+    (u'38.', u'мужчины', {'empty'}),
+    (u'39.', u'женщины', {'empty'}),
+    (u'40.', u'болезни костно-мышечной системы и соединительной ткани, всего:', {'musculoskeletalDiseases'}),
+    (u'41.', u'мужчины', {'musculoskeletalDiseases', 'male'}),
+    (u'42.', u'женщины', {'musculoskeletalDiseases', 'female'}),
+    (u'43.', u'психические расстройства и расстройства поведения, всего:', {'mentalDisorders'}),
+    (u'44.', u'мужчины', {'mentalDisorders', 'male'}),
+    (u'45.', u'женщины', {'mentalDisorders', 'female'}),
+]
 
 
 def selectData(params):
@@ -28,80 +82,54 @@ def selectData(params):
     accountingSystemId = forceInt(db.translate('rbAccountingSystem', 'code', 'reportT1000', 'id'))
 
     stmt = u'''
-    SELECT
-        Client.id,
-        Client.sex,
-        age(Client.birthDate, {endDate}) AS age,
-        rbSocStatusClass.name AS className,
-        rbSocStatusType.code AS typeCode,
-        ClientWork.okved AS clientOkved,
-        Diagnosis.MKB,
-        ClientSocStatus.endDate AS socStatusEndDate,
-        IF(rbRiskFactor_Identification.id IS NULL, '', rbRiskFactor_Identification.value) AS riskFactorName,
-        (
-            ClientWork.id IS NOT NULL
-            AND
-            (
-                (ClientWork.OKVED != '' AND ClientWork.freeInput != '')
-                OR ClientWork.org_id IS NOT NULL
-            )
-        ) AS isWorking,
-        (
-            SELECT
-                OKVED
-            FROM
-                Organisation
-            WHERE
-                deleted = 0
-                AND id = ClientWork.org_id
-        ) AS orgOkved,
-        (
-            ClientWork_Hurt.hurtType_id IS NOT NULL
-        ) AS hasWorkHurt,
-        BenefitClass.name AS benefitName
-    FROM
-        Client
-        LEFT JOIN ClientSocStatus ON ClientSocStatus.client_id = Client.id
-            AND ClientSocStatus.deleted = 0
-            AND (ClientSocStatus.endDate IS NULL OR DATE(ClientSocStatus.endDate) > {begDate})
-        LEFT JOIN rbSocStatusClass ON ClientSocStatus.socStatusClass_id = rbSocStatusClass.id
-        LEFT JOIN rbSocStatusType ON ClientSocStatus.socStatusType_id = rbSocStatusType.id
-        LEFT JOIN rbSocStatusClassTypeAssoc ON rbSocStatusClassTypeAssoc.type_id = rbSocStatusType.id
-        LEFT JOIN rbSocStatusClass AS BenefitClass ON rbSocStatusClassTypeAssoc.class_id = BenefitClass.id
-            AND BenefitClass.group_id = rbSocStatusClass.id
-        LEFT JOIN ClientWork ON ClientWork.client_id = Client.id AND ClientWork.deleted = 0
-        LEFT JOIN ClientWork_Hurt ON ClientWork_Hurt.master_id = ClientWork.id
-        LEFT JOIN ClientRiskFactor ON ClientRiskFactor.client_id = Client.id
-            AND ClientRiskFactor.deleted = 0
-            AND DATE(ClientRiskFactor.begDate) <= DATE({endDate})
-            AND (
-                ClientRiskFactor.endDate IS NULL
-                OR DATE(ClientRiskFactor.endDate) >= DATE({begDate})
-            )
-        LEFT JOIN Diagnosis ON Diagnosis.client_id = Client.id AND Diagnosis.deleted = 0
-        LEFT JOIN rbRiskFactor ON ClientRiskFactor.riskFactor_id = rbRiskFactor.id
-        LEFT JOIN rbRiskFactor_Identification ON rbRiskFactor_Identification.master_id = rbRiskFactor.id
-            AND rbRiskFactor_Identification.deleted = 0
-            AND rbRiskFactor_Identification.system_id = {accountingSystemId}
-    WHERE
-        Client.deleted = 0
-        AND Client.sex != 0
-        AND EXISTS(
-            SELECT
-                NULL
-            FROM
-                ClientAttach CA
-                LEFT JOIN rbAttachType AT ON AT.id = CA.attachType_id
-                LEFT JOIN rbFinance F ON F.id = AT.finance_id
-            WHERE
-                CA.client_id = Client.id
-                AND CA.id = getClientAttachId(Client.id,0)
-                AND CA.deleted = 0
-                AND CA.orgStructure_id = {orgStructureId}
-                AND (DATE(CA.endDate) > {endDate}
-                OR CA.endDate is NULL)
-                AND F.name like '%ОМС%'
+SELECT
+    Client.id,
+    Client.sex,
+    age(Client.birthDate, {endDate}) AS age,
+    rbSocStatusClass.name AS className,
+    rbSocStatusType.code AS typeCode,
+    Diagnosis.MKB,
+    IF(rbRiskFactor_Identification.id IS NULL, '', rbRiskFactor_Identification.value) AS riskFactorName
+FROM
+    Client
+    LEFT JOIN ClientSocStatus ON ClientSocStatus.client_id = Client.id
+        AND ClientSocStatus.deleted = 0
+        AND (ClientSocStatus.endDate IS NULL OR DATE(ClientSocStatus.endDate) > {begDate})
+    LEFT JOIN rbSocStatusClass ON ClientSocStatus.socStatusClass_id = rbSocStatusClass.id
+    LEFT JOIN rbSocStatusType ON ClientSocStatus.socStatusType_id = rbSocStatusType.id
+    LEFT JOIN ClientRiskFactor ON ClientRiskFactor.client_id = Client.id
+        AND ClientRiskFactor.deleted = 0
+        AND DATE(ClientRiskFactor.begDate) <= DATE({endDate})
+        AND (
+            ClientRiskFactor.endDate IS NULL
+            OR DATE(ClientRiskFactor.endDate) >= DATE({begDate})
         )
+    LEFT JOIN Diagnosis ON Diagnosis.client_id = Client.id AND Diagnosis.deleted = 0
+    LEFT JOIN rbRiskFactor ON ClientRiskFactor.riskFactor_id = rbRiskFactor.id
+    LEFT JOIN rbRiskFactor_Identification ON rbRiskFactor_Identification.master_id = rbRiskFactor.id
+        AND rbRiskFactor_Identification.deleted = 0
+        AND rbRiskFactor_Identification.system_id = {accountingSystemId}
+WHERE
+    Client.deleted = 0
+    AND Client.sex != 0
+    AND (Client.deathDate IS NULL OR Client.deathDate > {endDate})
+    AND (Client.endDate IS NULL OR Client.endDate > {endDate})
+    AND EXISTS(
+        SELECT
+            NULL
+        FROM
+            ClientAttach CA
+            LEFT JOIN rbAttachType AT ON AT.id = CA.attachType_id
+            LEFT JOIN rbFinance F ON F.id = AT.finance_id
+        WHERE
+            CA.client_id = Client.id
+            AND CA.id = getClientAttachId(Client.id,0)
+            AND CA.deleted = 0
+            AND CA.orgStructure_id = {orgStructureId}
+            AND (DATE(CA.endDate) > {endDate}
+            OR CA.endDate is NULL)
+            AND F.name like '%ОМС%'
+    )
     '''
     return db.query(stmt.format(
             begDate=decorateString(begDate.toString(Qt.ISODate)),
@@ -109,7 +137,6 @@ def selectData(params):
             orgStructureId=orgStructureId if orgStructureId else 'NULL',
             accountingSystemId=accountingSystemId,
         ))
-
 
 
 class CReportPassportT1000(CReport):
@@ -128,83 +155,14 @@ class CReportPassportT1000(CReport):
 
 
     def build(self, params):
-        doc = QtGui.QTextDocument()
-        cursor = QtGui.QTextCursor(doc)
-        cursor.setCharFormat(CReportBase.ReportTitle)
-        cursor.insertText(self.title())
-        cursor.insertBlock()
-        self.dumpParams(cursor, params)
-        cursor.insertBlock()
-
-        tableColumns = [
-            (u'15%', [u'Состав прикрепленного к врачебному (терапевтическому) участку населения по возрасту, полу', u'', u''], CReportBase.AlignLeft),
-            (u'4%', [u'№ строки', u'', u''], CReportBase.AlignCenter),
-            (u'9%', [u'Всего (человек)', u'', u''], CReportBase.AlignRight),
-            (u'9%', [u'Из них', u'Имеют льготную категорию', u'Федеральную'], CReportBase.AlignRight),
-            (u'9%', [u'', u'', u'Субъекта Российской федерации'], CReportBase.AlignRight),
-            (u'9%', [u'', u'', u'Муниципальную'], CReportBase.AlignRight),
-            (u'9%', [u'', u'Инвалиды', u'Всего'], CReportBase.AlignRight),
-            (u'9%', [u'', u'', u'1 группы'], CReportBase.AlignRight),
-            (u'9%', [u'', u'', u'2 группы'], CReportBase.AlignRight),
-            (u'9%', [u'', u'', u'3 группы'], CReportBase.AlignRight),
-            (u'1.8%', [u'Место работы', u'Образование', u''], CReportBase.AlignRight),
-            (u'1.8%', [u'', u'Здравоохранение', u''], CReportBase.AlignRight),
-            (u'1.8%', [u'', u'Организации отдыха и культуры', u''], CReportBase.AlignRight),
-            (u'1.8%', [u'', u'Научно-исследовательские учреждения', u''], CReportBase.AlignRight),
-        ]
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0,0, 3,1)
-        table.mergeCells(0,1, 3,1)
-        table.mergeCells(0,2, 3,1)
-        table.mergeCells(0,3, 1,7)
-        table.mergeCells(1,3, 1,3)
-        table.mergeCells(1,6, 1,4)
-        table.mergeCells(0,10, 1,4)
-        table.mergeCells(1,10, 2,1)
-        table.mergeCells(1,11, 2,1)
-        table.mergeCells(1,12, 2,1)
-        table.mergeCells(1,13, 2,1)
-
-        reportDataKeys = (
-            'adults',
-            'able',
-            'seniors',
-            'working',
-            'notworking',
-            'pensioner',
-            'workhurt',
-            'alcohol',
-            'smoking',
-            'drugs',
-            'tuberculosis',
-            'neoplasm',
-            'diabetes',
-            'kardio',
-            'muscul',
-        )
-        reportDataRowText = (
-            u'Взрослое население (18 лет и старше)',
-            u'В том числе трудоспособного возраста',
-            u'60 лет и старше',
-            u'Работающие',
-            u'Неработающие',
-            u'Пенсионеры',
-            u'Число лиц, имеющих производственную вредность',
-            u'Алкоголем - всего',
-            u'Курением - всего',
-            u'Наркотиками - всего',
-            u'Туберкулез - всего',
-            u'Злокачественное новообразование - всего',
-            u'Сахарный диабет - всего',
-            u'Сердечно-сосудистой системы - всего',
-            u'Опорно-двигательного аппарата - всего',
-        )
+        endDate = params.get('endDate', QDate())
 
         reportData = {}
-        for key in reportDataKeys:
-            reportData[key] = [set() for i in xrange(12)]
-            reportData[key + 'Male'] = [set() for i in xrange(12)]
-            reportData[key + 'Female'] = [set() for i in xrange(12)]
+        numDataCols = 7
+        for row in ReportPassportT1000Rows:
+            key = frozenset(row[2])
+            if 'empty' not in key:
+                reportData[key] = [set() for _ in xrange(numDataCols)]
 
         query = selectData(params)
         while query.next():
@@ -214,199 +172,114 @@ class CReportPassportT1000(CReport):
             sex = forceInt(record.value('sex'))
             MKB = forceString(record.value('MKB'))
             className = forceString(record.value('className')).lower()
-            benefitName = forceString(record.value('benefitName')).lower()
             typeCode = forceString(record.value('typeCode'))
-            isWorking = forceInt(record.value('isWorking'))
-            hasWorkHurt = forceInt(record.value('hasWorkHurt'))
             riskFactorName = forceString(record.value('riskFactorName')).lower()
-            clientOkved = forceString(record.value('clientOkved'))
-            orgOkved = forceString(record.value('orgOkved'))
-            okved = orgOkved or clientOkved
 
-            keys = []
+            dataKey = set()
             if age >= 18:
-                keys.append('adults')
-                if sex == 1:
-                    keys.append('adultsMale')
+                dataKey.add('adults')
+                if isRetirementAge(sex, age, endDate):
+                    dataKey.add('seniors')
                 else:
-                    keys.append('adultsFemale')
-            if sex == 1 and 16 <= age < 65:
-                if 'able' not in keys:
-                    keys.append('able')
-                keys.append('ableMale')
-            if sex == 2 and 16 <= age < 60:
-                if 'able' not in keys:
-                    keys.append('able')
-                keys.append('ableFemale')
-            if age >= 60:
-                keys.append('seniors')
-                if sex == 1:
-                    keys.append('seniorsMale')
-                else:
-                    keys.append('seniorsFemale')
-
-            if isWorking:
-                keys.append('working')
-                if sex == 1:
-                    keys.append('workingMale')
-                else:
-                    keys.append('workingFemale')
-            else:
-                keys.append('notworking')
-                if sex == 1:
-                    keys.append('notworkingMale')
-                else:
-                    keys.append('notworkingFemale')
-
-            if typeCode == u'с07':  # пенсионер
-                keys.append('pensioner')
-                if sex == 1:
-                    keys.append('pensionerMale')
-                else:
-                    keys.append('pensionerFemale')
-
-            if hasWorkHurt:
-                keys.append('workhurt')
-                if sex == 1:
-                    keys.append('workhurtMale')
-                else:
-                    keys.append('workhurtFemale')
-
-            if riskFactorName == u'курение':
-                keys.append('smoking')
-                if sex == 1:
-                    keys.append('smokingMale')
-                else:
-                    keys.append('smokingFemale')
+                    dataKey.add('able')
             if riskFactorName == u'алкоголь':
-                keys.append('alcohol')
-                if sex == 1:
-                    keys.append('alcoholMale')
-                else:
-                    keys.append('alcoholFemale')
+                dataKey.add('alcohol')
+            if riskFactorName == u'курение':
+                dataKey.add('smoking')
             if riskFactorName == u'наркотики':
-                keys.append('drugs')
-                if sex == 1:
-                    keys.append('drugsMale')
-                else:
-                    keys.append('drugsFemale')
-
+                dataKey.add('drugs')
             if 'A15' <= MKB[:3] <= 'A19':
-                keys.append('tuberculosis')
-                if sex == 1:
-                    keys.append('tuberculosisMale')
-                else:
-                    keys.append('tuberculosisFemale')
+                dataKey.add('tuberculosis')
             if MKB.startswith('C'):
-                keys.append('neoplasm')
-                if sex == 1:
-                    keys.append('neoplasmMale')
-                else:
-                    keys.append('neoplasmFemale')
+                dataKey.add('neoplasm')
             if 'E10' <= MKB[:3] <= 'E14':
-                keys.append('diabetes')
-                if sex == 1:
-                    keys.append('diabetesMale')
-                else:
-                    keys.append('diabetesFemale')
+                dataKey.add('diabetes')
             if MKB.startswith('I'):
-                keys.append('kardio')
-                if sex == 1:
-                    keys.append('kardioMale')
-                else:
-                    keys.append('kardioFemale')
+                dataKey.add('circulatoryDiseases')
+                if 'I60' <= MKB[:3] <= 'I64':
+                    dataKey.add('cerebrovascularDiseases')
+                if MKB[:3] in ('I21', 'I22', 'I25'):
+                    dataKey.add('ischemicHeartDiseases')
             if MKB.startswith('M'):
-                keys.append('muscul')
-                if sex == 1:
-                    keys.append('musculMale')
-                else:
-                    keys.append('musculFemale')
+                dataKey.add('musculoskeletalDiseases')
+            if MKB.startswith('F'):
+                dataKey.add('mentalDisorders')
+            if sex == 1:
+                dataKey.add('male')
+            else:
+                dataKey.add('female')
 
-
-            for key in keys:
-                reportLine = reportData[key]
+            reportLines = [rowData for rowKey, rowData in reportData.items() if rowKey.issubset(dataKey)]
+            for reportLine in reportLines:
                 reportLine[0].add(clientId)
-
-
                 if className == u'федеральный':
                     reportLine[1].add(clientId)
                 if className == u'субъект рф':
                     reportLine[2].add(clientId)
-                if className == u'муниципальный':
+                if typeCode in ('081', '082', '083'):
                     reportLine[3].add(clientId)
-
-                if typeCode == '081':  # инвалид I
+                if typeCode == '083':  # инвалид I
                     reportLine[4].add(clientId)
-                    reportLine[5].add(clientId)
                 if typeCode == '082':  # инвалид II
-                    reportLine[4].add(clientId)
+                    reportLine[5].add(clientId)
+                if typeCode == '081':  # инвалид III
                     reportLine[6].add(clientId)
-                if typeCode == '083':  # инвалид III
-                    reportLine[4].add(clientId)
-                    reportLine[7].add(clientId)
 
-                if okved.startswith('M80'):
-                    reportLine[8].add(clientId)
-                elif 'N85.10' <= okved[:6] <= 'N85.14':
-                    reportLine[9].add(clientId)
-                elif okved.startswith('O92'):
-                    reportLine[10].add(clientId)
-                elif okved.startswith('K73'):
-                    reportLine[11].add(clientId)
+        doc = QtGui.QTextDocument()
+        cursor = QtGui.QTextCursor(doc)
+        cursor.setCharFormat(CReportBase.ReportTitle)
+        cursor.insertText(self.title())
+        cursor.insertBlock()
+        self.dumpParams(cursor, params)
+        cursor.insertBlock()
+        cursor.setBlockFormat(CReportBase.AlignCenter)
+        cursor.setCharFormat(CReportBase.ReportTitle)
+        cursor.insertText(u'Раздел I. Характеристика прикрепленного к врачебному участку (терапевтическому) взрослого населения')
+        cursor.insertBlock()
+        cursor.setCharFormat(CReportBase.ReportSubTitle)
+        cursor.insertText(u'1. Половозрастной состав прикрепленного взрослого населения')
+        cursor.insertBlock()
+        cursor.setBlockFormat(CReportBase.AlignLeft)
+        cursor.setCharFormat(CReportBase.ReportBody)
+        cursor.insertBlock()
+        cursor.insertText(u'(1000)')
 
-        # убрать из неработающих тех, кто уже есть в работающих
-        for keysex in ('', 'Male', 'Female'):
-            working = reportData['working' + keysex]
-            notworking = reportData['notworking' + keysex]
-            for i in xrange(len(working)):
-                notworking[i] -= working[i]
+        tableColumns = [
+            (u'5%', [u'№ строки', u'', u'', u'', u'1'], CReportBase.AlignCenter),
+            (u'25%', [u'Половозрастной состав прикрепленного взрослого населения', u'', u'', u'', u'2'], CReportBase.AlignLeft),
+            (u'10%', [u'Всего (чел.)', u'', u'', u'', u'3'], CReportBase.AlignRight),
+            (u'10%', [u'Из них', u'получают социальные услуги (обеспечение лекарственными препаратами для медицинского применения '
+                u'по рецептам на лекарственные препараты, медицинскими изделиями по рецептам на медицинские изделия, специализированными '
+                u'продуктами лечебного питания и предоставление путевки на санаторно-курортное лечение)', u'федеральные (чел.)', u'', u'4'], CReportBase.AlignRight),
+            (u'10%', [u'', u'', u'субъекта Российской Федерации (чел.)', u'', u'5'], CReportBase.AlignRight),
+            (u'10%', [u'', u'инвалиды', u'всего (чел.)', u'', u'6'], CReportBase.AlignRight),
+            (u'10%', [u'', u'', u'из них:', u'1 группы', u'7'], CReportBase.AlignRight),
+            (u'10%', [u'', u'', u'', u'2 группы', u'8'], CReportBase.AlignRight),
+            (u'10%', [u'', u'', u'', u'3 группы', u'9'], CReportBase.AlignRight),
+        ]
+        table = createTable(cursor, tableColumns)
+        table.mergeCells(0, 0, 4, 1)  # № строки
+        table.mergeCells(0, 1, 4, 1)  # Половозрастной состав прикрепленного взрослого населения
+        table.mergeCells(0, 2, 4, 1)  # Всего (чел.)
+        table.mergeCells(0, 3, 1, 6)  # из них:
+        table.mergeCells(1, 3, 1, 2)    # получают социальные услуги...
+        table.mergeCells(2, 3, 2, 1)      # федеральные (чел.)
+        table.mergeCells(2, 4, 2, 1)      # субъекта Российской Федерации (чел.)
+        table.mergeCells(1, 5, 1, 4)    # инвалиды
+        table.mergeCells(2, 5, 2, 1)      # всего (чел.)
+        table.mergeCells(2, 6, 1, 3)      # из них:
 
-        rownum = 1
-        for i in xrange(len(reportDataKeys)):
-            if reportDataKeys[i] == 'alcohol':
-                row = table.addRow()
-                table.setText(row, 0, u'Относятся к группам риска и злоупотребляют:')
-            elif reportDataKeys[i] == 'tuberculosis':
-                row = table.addRow()
-                table.setText(row, 0, u'Число лиц, имеющих заболевания:')
-            rownum = self.addLine(table, reportData, reportDataKeys[i], reportDataRowText[i], rownum)
+        for lineNumber, title, rowKey in ReportPassportT1000Rows:
+            row = table.addRow()
+            table.setText(row, 0, lineNumber)
+            table.setText(row, 1, title)
+            rowKey = frozenset(rowKey)
+            if 'empty' not in rowKey:
+                reportLine = reportData[rowKey]
+                for i in xrange(numDataCols):
+                    table.setText(row, 2+i, len(reportLine[i]))
+            elif 'X' in rowKey:
+                for i in xrange(numDataCols):
+                    table.setText(row, 2+i, 'X', blockFormat=CReportBase.AlignCenter)
+
         return doc
-
-
-    def addLine(self, table, reportData, key, text, rownum=0):
-        reportLine = reportData[key]
-        reportLineMale = reportData[key + 'Male']
-        reportLineFemale = reportData[key + 'Female']
-
-        row = table.addRow()
-        rowMale = table.addRow()
-        rowFemale = table.addRow()
-
-        table.setText(row, 0, text)
-        table.setText(row, 1, rownum)
-        for i, clientSet in enumerate(reportLine):
-            if i == 4:  # Инвалиды - Всего
-                table.setText(row, 2+i,
-                    len(reportLine[i+1]) + len(reportLine[i+2]) + len(reportLine[i+3]))
-            else:
-                table.setText(row, 2+i, len(clientSet))
-
-        table.setText(rowMale, 0, u'Мужчины')
-        table.setText(rowMale, 1, rownum+1)
-        for i, clientSet in enumerate(reportLineMale):
-            if i == 4:  # Инвалиды - Всего
-                table.setText(rowMale, 2+i,
-                    len(reportLineMale[i+1]) + len(reportLineMale[i+2]) + len(reportLineMale[i+3]))
-            else:
-                table.setText(rowMale, 2+i, len(clientSet))
-
-        table.setText(rowFemale, 0, u'Женщины')
-        table.setText(rowFemale, 1, rownum+2)
-        for i, clientSet in enumerate(reportLineFemale):
-            if i == 4:  # Инвалиды - Всего
-                table.setText(rowFemale, 2+i,
-                    len(reportLineFemale[i+1]) + len(reportLineFemale[i+2]) + len(reportLineFemale[i+3]))
-            else:
-                table.setText(rowFemale, 2+i, len(clientSet))
-
-        return rownum + 3

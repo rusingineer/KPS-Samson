@@ -433,24 +433,27 @@ class Ferzl_service:
             return result_dict
 
 
-    def getPersonDataFrom(self, params_dict = {}, type=0):
+    def getPersonDataFrom(self, params_dict={}, type=0, insuranceInfo=False):
         params = {
-                  "external_id": forceString(params_dict.get('external_id')),
-                  "pcyType": forceString(params_dict.get('pcyType',None)),
-                  "enp": forceString(params_dict.get('enp', None)),
-                  "pcySer": forceString(params_dict.get('pcySer',None)),
-                  "pcyNum": forceString(params_dict.get('pcyNum', None)),
-                  "dudlSer": forceString(params_dict.get('dudlSer',None)),
-                  "dudlNum": forceString(params_dict.get('dudlNum',None)),
-                  "dudlType": forceString(params_dict.get("dudlType", None)),
-                  "dudlDateB": forceString(params_dict.get("dudlDateB", None)),
-                  "dt": forceString(params_dict.get('dt', None)),
-                  "show": forceString(params_dict.get("show", None)),
-                  "org_id": QtGui.qApp.currentOrgId()
-                  }
+            "external_id": forceString(params_dict.get('external_id')),
+            "pcyType": forceString(params_dict.get('pcyType', None)),
+            "enp": forceString(params_dict.get('enp', None)),
+            "pcySer": forceString(params_dict.get('pcySer', None)),
+            "pcyNum": forceString(params_dict.get('pcyNum', None)),
+            "dudlSer": forceString(params_dict.get('dudlSer', None)),
+            "dudlNum": forceString(params_dict.get('dudlNum', None)),
+            "dudlType": forceString(params_dict.get("dudlType", None)),
+            "dudlDateB": forceString(params_dict.get("dudlDateB", None)),
+            "dt": forceString(params_dict.get('dt', None)),
+            "show": forceString(params_dict.get("show", None)),
+            "org_id": QtGui.qApp.currentOrgId()
+        }
+        if insuranceInfo:
+            params['show'] = None
         isError = False
         buttonName = None
-        url = forceString(self.url+'/oms/services/MpiPersonInfo') + forceString('?') + forceString(self.generateURLParams(params))
+        url = forceString(self.url + '/oms/services/MpiPersonInfo') + forceString('?') + forceString(
+            self.generateURLParams(params))
         resp = requests.get(url=url, params=params)
         result_dict = {
             'result': False,
@@ -458,7 +461,7 @@ class Ferzl_service:
         }
         if resp.status_code != 200:
             message = u'Ошибка сервисов. Код ошибки: ' + forceString(resp.status_code) + u' - ' + forceString(
-                resp.reason)+ u'. MpiPersonInfo'
+                resp.reason) + u'. MpiPersonInfo'
             msgbx = self.showMessageBox(message, isError=True)
             if msgbx == QtGui.QMessageBox.Cancel:
                 return None
@@ -469,7 +472,7 @@ class Ferzl_service:
                 error = jsonRequest.get('error') or {}
                 result_dict['massage'] = forceString(error.get('message') or jsonRequest.get('message') or '')
                 return {'result': False, 'massges_info': result_dict['massage']}
-            
+
             oip, policy, attach, person = None, None, None, None
             firstName, surname, patronymic, birthDay, gender, deathDate, whenMerged = None, None, None, None, None, None, None
             if u'getPersonDataResponse' in jsonRequest['Envelope']['Body'].keys():
@@ -523,7 +526,7 @@ class Ferzl_service:
                             policy_pcyStatus = forceString(policy['policyItems'].get('pcyStatus', None))
                             policy_enp = forceString(policy['policyItems'].get('enp', None))
                             policy_insurfOgrn = forceString(policy['policyItems'].get('insurfOgrn', None))
-                            policy_pcyDateB =  forceString(policy['policyItems'].get('pcyDateB', None))
+                            policy_pcyDateB = forceString(policy['policyItems'].get('pcyDateB', None))
                             policy_pcyDateE = forceString(policy['policyItems'].get('pcyDateE', None))
                             policy_pcyType = forceString(policy['policyItems'].get('pcyType', None))
                             policy_pcySer = forceString(policy['policyItems'].get('pcySer', None))
@@ -553,7 +556,7 @@ class Ferzl_service:
                                 # message = message + u"Половая принадлежность: " + policy_gender + u'\n'
                                 policy_dict['policy_gender'] = policy_gender
                             if policy_insurfName:
-                                    # message = message +u"СМО: " + policy_insurfName+ u'\n'
+                                # message = message +u"СМО: " + policy_insurfName+ u'\n'
                                 policy_dict['policy_insurfName'] = policy_insurfName
                             if policy_insurfOgrn:
                                 policy_dict['policy_insurfOgrn'] = policy_insurfOgrn
@@ -681,9 +684,7 @@ class Ferzl_service:
                                     attach_dict['attach_depId'] = attach_depId
                                 attach_list.append(attach_dict)
                         result_dict['elements']['attach'] = attach_list
-                        
-                        
-                        
+
                     buttonName = u"Обновить полисные данные"
                     if result_dict['elements'].get('surname', None):
                         message = message + u'Фамилия: ' + result_dict['elements'].get('surname') + u'\n'
@@ -696,7 +697,8 @@ class Ferzl_service:
                     if result_dict['elements'].get('deathDate', None):
                         message = message + u'Дата гашения персоны: ' + result_dict['elements'].get('deathDate') + u'\n'
                     if result_dict['elements'].get('whenMerged', None):
-                        message = message + u'Дата и время объединения с дубликатом: ' + result_dict['elements'].get('whenMerged') + u'\n'
+                        message = message + u'Дата и время объединения с дубликатом: ' + result_dict['elements'].get(
+                            'whenMerged') + u'\n'
                     policy = result_dict['elements'].get('policy', None)
                     if policy:
                         if len(policy) > 0:
@@ -704,47 +706,68 @@ class Ferzl_service:
                                 if item.get('policy_pcySer', None):
                                     message = message + u"Серия полиса ОМС: " + item.get('policy_pcySer') + u'\n'
                                 if item.get('policy_pcyNum', None):
-                                    message = message +u"Номер полиса ОМС: " + item.get('policy_pcyNum')+ u'\n'
+                                    message = message + u"Номер полиса ОМС: " + item.get('policy_pcyNum') + u'\n'
                                 if item.get('policy_enp', None):
-                                    message = message +u"ЕНП: " + item.get('policy_enp')+ u'\n'
+                                    message = message + u"ЕНП: " + item.get('policy_enp') + u'\n'
                                 if item.get('policy_pcyDateB', None):
-                                    message = message +u"Дата начала действия полиса: " + item.get('policy_pcyDateB')+ u'\n'
+                                    message = message + u"Дата начала действия полиса: " + item.get(
+                                        'policy_pcyDateB') + u'\n'
                                 if item.get('policy_pcyDateE', None):
-                                    message = message + u"Дата окончания действия полиса: " + item.get('policy_pcyDateE') + u'\n'
+                                    message = message + u"Дата окончания действия полиса: " + item.get(
+                                        'policy_pcyDateE') + u'\n'
                                 # if item.get('policy_pcyType', None):
                                 #     message = message + u"Тип полиса ОМС: " + getPersonData_pcyType.get(item.get('policy_pcyType')) + u'\n'
                                 if item.get('policy_pcyStatus', None):
-                                    message = message + u"Статус полиса ОМС: " + getPersonData_pcyStatus.get(item.get('policy_pcyStatus'), u'') + u'\n'
+                                    message = message + u"Статус полиса ОМС: " + getPersonData_pcyStatus.get(
+                                        item.get('policy_pcyStatus'), u'') + u'\n'
                                 if item.get('policy_insurfCode', None):
-                                    # mo_request = u"SELECT shortName FROM Organisation WHERE smoCode = '" + forceString(item.get('policy_insurfCode')) + "' AND deleted = 0 AND isActive = 1 LIMIT 1 "
-                                    # mo_query = QtGui.qApp.db.query(mo_request)
-                                    # if mo_query.next():
-                                    #     shortName = mo_query.record().value('shortName')
-                                    #     message = message + u"СМО: " + forceString(item.get('policy_insurfCode')) + u' - ' + forceString(shortName) +u'\n'
-                                    message = message + u"СМО: " + forceString(item.get('policy_insurfCode')) + ((u" - " + item.get('policy_insurfName')) if item.get('policy_insurfName', None) else u"") + u"\n"
+                                    policy_insurfCode = item.get('policy_insurfCode', None)
+                                    db = QtGui.qApp.db
+                                    table_org = db.table('Organisation')
+                                    cond = [table_org['isActive'].eq(1),
+                                            table_org['isInsurer'].eq(1),
+                                            table_org['deleted'].eq(0),
+                                            table_org['head_id'].isNull(),
+                                            table_org['smoCode'].eq(forceString(policy_insurfCode))]
+                                    if policy_okato:
+                                        cond.append(table_org['OKATO'].eq(forceString(policy_okato)))
+                                    record = db.getRecordEx(table_org, 'fullName', cond)
+                                    if record:
+                                        fullName = forceString(record.value('fullName'))
+                                        if fullName:
+                                            message = message + u'\nНаименование СМО: ' + forceString(fullName)
+                                    message = message + u'\nКод СМО: ' + policy_insurfCode
                                 if item.get('policy_okato', None):
                                     message = message + u"ОКАТО: " + item.get('policy_okato') + u'\n'
                                 if item.get('policy_insurfOgrn', None):
                                     message = message + u"ОГРН СМО: " + item.get('policy_insurfOgrn') + u'\n'
+                    else:
+                        message = message + u'Действующий полис ОМС не найден\n'
                     attach = result_dict['elements'].get('attach', None)
                     if attach:
-                        if len(attach)> 0:
+                        if len(attach) > 0:
                             for item in sorted(attach, key=attach_area_type_sort_key):
-                                message = message +u'\n'
+                                message = message + u'\n'
                                 if item.get('attach_areaType', None):
-                                    message = message + u'Профиль прикрепления: ' + getPersonData_areaType.get(forceString(item.get('attach_areaType'))) + u'\n'
+                                    message = message + u'Профиль прикрепления: ' + getPersonData_areaType.get(
+                                        forceString(item.get('attach_areaType'))) + u'\n'
                                 if item.get('attach_attachMethod', None):
-                                    message = message + u'Способ прикрепления: ' + getPersonData_attachMethod.get(forceString(item.get('attach_attachMethod')), '') + u'\n'
+                                    message = message + u'Способ прикрепления: ' + getPersonData_attachMethod.get(
+                                        forceString(item.get('attach_attachMethod')), '') + u'\n'
                                 if item.get('attach_dateAttachB', None):
-                                    message = message + u'Дата начала прикрепления: ' + item.get('attach_dateAttachB') + u'\n'
+                                    message = message + u'Дата начала прикрепления: ' + item.get(
+                                        'attach_dateAttachB') + u'\n'
                                 if item.get('attach_dateAttachE', None):
-                                    message = message + u'Дата окончания прикрепления: ' + item.get('attach_dateAttachE') + u'\n'
+                                    message = message + u'Дата окончания прикрепления: ' + item.get(
+                                        'attach_dateAttachE') + u'\n'
                                 if item.get('attach_moCode', None):
-                                    mo_request = u"SELECT shortName FROM Organisation WHERE smoCode = '" + forceString(item.get('attach_moCode')) + "' AND deleted = 0 AND isActive = 1 AND head_id IS NULL LIMIT 1"
+                                    mo_request = u"SELECT shortName FROM Organisation WHERE smoCode = '" + forceString(
+                                        item.get('attach_moCode')) + "' AND deleted = 0 AND isActive = 1 LIMIT 1 "
                                     mo_query = QtGui.qApp.db.query(mo_request)
                                     if mo_query.next():
                                         shortName = mo_query.record().value('shortName')
-                                        message = message + u"МО прикрепления: " + forceString(item.get('attach_moCode')) + u' - ' + forceString(shortName) + u'\n'
+                                        message = message + u"МО прикрепления: " + forceString(
+                                            item.get('attach_moCode')) + u' - ' + forceString(shortName) + u'\n'
                                 if item.get('attach_depId', None):
                                     mo_request = u"SELECT m.name AS shortName FROM `v1.2.643.2.69.1.1.1.64` m WHERE m.depart_oid = '" + forceString(
                                         item.get('attach_depId')) + "' AND deleted = 0  LIMIT 1 "
@@ -760,9 +783,11 @@ class Ferzl_service:
                                 if item.get('attach_moFId', None):
                                     message = message + u'Идентификатор филиала МО: ' + item.get('attach_moFId') + u'\n'
                                 if item.get('attach_moOkato', None):
-                                    message = message + u'ОКАТО территории медицинской организации: ' + item.get('attach_moOkato') + u'\n'
+                                    message = message + u'ОКАТО территории медицинской организации: ' + item.get(
+                                        'attach_moOkato') + u'\n'
                                 if item.get('attach_attachStatus', None):
-                                    message = message + u'Статус прикрепления: ' + getPersonData_attachStatus.get(item.get('attach_attachStatus'), u'') + u'\n'
+                                    message = message + u'Статус прикрепления: ' + getPersonData_attachStatus.get(
+                                        item.get('attach_attachStatus'), u'') + u'\n'
                                 # if item.get('attach_depId', None):
                                 #     message = message + u'Код структурного подразделения МО: ' + item.get('attach_depId') + u'\n'
                 if u'errors' in main_tag.keys():
@@ -786,7 +811,7 @@ class Ferzl_service:
                             error_code = forceString(elem.get('code', None))
                             error_tag = forceString(elem.get('tag', None))
                             error_value = forceString(elem.get('value', None))
-                            counter+=1
+                            counter += 1
                             message = message + u'------------- Ошибка ' + forceString(counter) + u' ------------- '
                             message = message + u'Ошибка: ' + error_message + u"\n"
                             message = message + u'Код ошибки: ' + error_code + u"\n"
@@ -795,12 +820,12 @@ class Ferzl_service:
                             if error_value:
                                 message = message + u'value ошибки: ' + error_value + u"\n"
             else:
-                if u'Fault' in jsonRequest['Envelope']['Body'].keys():           
+                if u'Fault' in jsonRequest['Envelope']['Body'].keys():
                     isError = True
                     fault = jsonRequest['Envelope']['Body']['Fault']
                     faultcode = fault.get('faultcode', None)
                     faultstring = fault.get('faultstring', None)
-                    detail =  fault.get('detail', None)
+                    detail = fault.get('detail', None)
                     if faultcode:
                         message = message + u'faultcode: ' + faultcode + u"\n"
                     if faultstring:
@@ -830,7 +855,8 @@ class Ferzl_service:
                                         error_tag = forceString(elem.get('tag', None))
                                         error_value = forceString(elem.get('value', None))
                                         counter += 1
-                                        message = message + u'------------- Ошибка ' + forceString(counter) + u' ------------- '
+                                        message = message + u'------------- Ошибка ' + forceString(
+                                            counter) + u' ------------- '
                                         message = message + u'Ошибка: ' + error_message + u"\n"
                                         message = message + u'Код ошибки: ' + error_code + u"\n"
                                         if error_tag:
@@ -841,6 +867,8 @@ class Ferzl_service:
                             if isinstance(validationTypeError, list):
                                 for elem in validationTypeError:
                                     message = message + u'ValidationTypeError: ' + forceString(elem) + u'\n'
+            if insuranceInfo and result_dict.get('result', None):
+                message = self.buildInsuranceStatusMessage(result_dict.get('elements') or {})
             if type == 1:
                 result_dict['massges_info'] = message
                 return result_dict
@@ -849,6 +877,68 @@ class Ferzl_service:
                 return result_dict
             else:
                 return {'result': False, 'elements': None}
+    
+    def buildInsuranceStatusMessage(self, elements):
+        message = u''
+        fio = u' '.join([forceString(part) for part in (elements.get('surname', None),
+                                                        elements.get('firstName', None),
+                                                        elements.get('patronymic', None)) if forceString(part)])
+        if fio:
+            message = message + u'\nФИО: ' + fio
+        birthDay = forceString(elements.get('birthDay', None))
+        if birthDay:
+            message = message + u'\nДата рождения:  ' + birthDay
+        gender = elements.get('gender', None)
+        if forceString(gender):
+            message = message + u'\nПол: ' + getNrData_gender.get(forceString(gender), u'')
+        policy_list = elements.get('policy', None) or []
+        deathDate = forceString(elements.get('deathDate', None))
+        if deathDate:
+            message = message + u'\nУмер: ' + forceString(elements.get('deathDate', None))
+        if len(policy_list) < 1:
+            message = message + u'\nДействующий полис ОМС: Не найден'
+            return message
+        if isinstance(policy_list, dict):
+            policy_list = [policy_list]
+        policy = {}
+        for policy_item in policy_list:
+            if not isinstance(policy_item, dict):
+                continue
+            policy = policy_item
+            if policy_item.get('policy_pcyStatus', None) in (u'ДПП', u'ДНП'):
+                break
+        policy_insurfCode = forceString(policy.get('policy_insurfCode', None))
+        policy_insurfName = forceString(policy.get('policy_insurfName', None))
+        policy_okato = forceString(policy.get('policy_okato', None))
+        policy_pcySer = forceString(policy.get('policy_pcySer', None))
+        policy_pcyNum = forceString(policy.get('policy_pcyNum', None))
+        policy_enp = forceString(policy.get('policy_enp', None))
+        policy_pcyDateB = forceString(policy.get('policy_pcyDateB', None))
+        policy_pcyDateE = forceString(policy.get('policy_pcyDateE', None))
+        policy_pcyType = forceString(policy.get('policy_pcyType', None))
+        policy_pcyStatus = forceString(policy.get('policy_pcyStatus', None))
+        if policy_pcySer:
+            message = message + u'\nСерия: ' + policy_pcySer
+        if policy_pcyNum:
+            message = message + u'\nНомер: ' + policy_pcyNum
+        if policy_enp:
+            message = message + u'\nЕНП: ' + policy_enp
+        if policy_pcyDateB:
+            message = message + u'\nДата начала действия:  ' + policy_pcyDateB
+        if policy_pcyDateE:
+            message = message + u'\nДата окончания действия:  ' + policy_pcyDateE
+        if policy_pcyType:
+            policyTypeName = getPersonData_pcyType.get(policy_pcyType, u'') or type_polis_oms.get(policy_pcyType, u'')
+            message = message + u'\nТип полиса: ' + policyTypeName
+        if policy_insurfName:
+            message = message + u'\nНаименование СМО: ' + policy_insurfName
+        if policy_insurfCode:
+            message = message + u'\nКод СМО: ' + policy_insurfCode
+        if policy_okato:
+            message = message + u'\nOKATO: ' + policy_okato
+        if policy_pcyStatus:
+            message = message + u'\nСтатус: ' + getPersonData_pcyStatus.get(policy_pcyStatus, u'')
+        return message
 
 
     def generateURLParams(self, params):

@@ -14,11 +14,12 @@
 
 import re
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QAbstractTableModel, QDate, QSize, QVariant, pyqtSignature, SIGNAL
+from PyQt4.QtCore import Qt, QString, QDate, QSize, QVariant, pyqtSignature, SIGNAL
 
 from library.DialogBase                import CConstructHelperMixin
 from library.DockWidget                import CDockWidget
 from library.ICDUtils                  import getMKBName
+from library.InDocTable import CDateInDocTableCol, CEnumInDocTableCol, CInDocTableCol, CInDocTableModel
 from library.PreferencesMixin          import CContainerPreferencesMixin, CPreferencesMixin
 from library.TableModel import CTableModel, CRefBookCol, CDateCol, CEnumCol
 from library.Utils                     import forceBool, forceDate, forceInt, forceRef, forceString, formatBool, getPref, setPref, toVariant
@@ -175,7 +176,10 @@ class CDiagnosisDockContent(QtGui.QWidget, Ui_Form, CConstructHelperMixin, CCont
         self.tblTempInvalid.createPopupMenu([self.actTempInvalidFind,
                                              '-',
                                              self.actTempInvalidDelete])
-#        self.timer.start()
+        self.tblChronical.enableColsHide()
+        self.tblAcute.enableColsHide()
+        self.tblChronicalPreliminary.enableColsHide()
+        self.tblAcutePreliminary.enableColsHide()
         self.connect(QtGui.qApp, SIGNAL('currentClientIdChanged()'), self.updateTables)
         self.connect(QtGui.qApp, SIGNAL('currentClientInfoChanged()'), self.updateTables)
 
@@ -249,7 +253,7 @@ class CDiagnosisDockContent(QtGui.QWidget, Ui_Form, CConstructHelperMixin, CCont
             tableEvent = db.table('Event')
             queryTable = tableDiagnosis.leftJoin(tableDiagnostic, tableDiagnostic['diagnosis_id'].eq(tableDiagnosis['id']))
             queryTable = queryTable.leftJoin(tableEvent, tableDiagnostic['event_id'].eq(tableEvent['id']))
-            eventIdList = db.getDistinctIdList(queryTable,  tableEvent['id'].name(), tableDiagnosis['id'].eq(diagnosisId), ['Event.execDate DESC', 'Event.id'])
+            eventIdList = db.getDistinctIdList(queryTable,  tableEvent['id'].name(), [tableDiagnosis['id'].eq(diagnosisId), tableEvent['deleted'].eq(0)], ['Event.execDate DESC', 'Event.id'])
             QtGui.qApp.setEventList(eventIdList)
 
 
@@ -456,554 +460,523 @@ class CDiagnosisDockContent(QtGui.QWidget, Ui_Form, CConstructHelperMixin, CCont
 # #####################################################################
 #
 
-class CChronicalModel(QAbstractTableModel):
+class CChronicalModel(CInDocTableModel):
     """Модель данных для раздела 'Хронические заболевания' панели ЛУД"""
-    headerTextList = [u'Шифр', u'Установлен', u'Последнее', u'Д.Н.', u'Поставлен на учет', u'Врач по ДН']
-
+    
     def __init__(self, parent, characterId):
-        QAbstractTableModel.__init__(self, parent)
-        self.headerText = self.headerTextList[:]
-        if QtGui.qApp.defaultMorphologyMKBIsVisible():
-            self.headerText.insert(1, u'Морф.')
-            self.colAdd = 1
-        else:
-            self.colAdd = 0
-        if QtGui.qApp.isExSubclassMKBVisible():
-            self.colAdd += 1
-            self.headerText.insert(self.colAdd, u'РСК')
+        CInDocTableModel.__init__(self, 'Diagnosis', 'id', 'client_id', parent)
         self.characterId = characterId
-        self.items = []
-        self.limitDate = False
         self.dtidBase = parent.dtidBase
         self.dtidAcomp = parent.dtidAcomp
         self.dtidModified = parent.dtidModified
+        self._tooltipCache = {}
 
-
-    def columnCount(self, index=None):
-        return len(self.headerText)
-
-
-    def rowCount(self, index=None):
-        return len(self.items)
-
-
-    def flags(self, index):
-        return Qt.ItemIsSelectable | Qt.ItemIsEnabled
-
-
-    def headerData(self, section, orientation, role=Qt.DisplayRole):
-        if orientation == Qt.Horizontal:
-            if role == Qt.DisplayRole:
-                return QVariant(self.headerText[section])
-        return QVariant()
+        self.addCol(CInDocTableCol(u'Шифр', 'composedCode', 80))
+        if QtGui.qApp.defaultMorphologyMKBIsVisible():
+            self.addCol(CInDocTableCol(u'Морф.', 'morphologyMKB', 50))
+        if QtGui.qApp.isExSubclassMKBVisible():
+            self.addCol(CInDocTableCol(u'РСК', 'exSubclassMKB', 50))
+        self.addCol(CDateInDocTableCol(u'Установлен', 'setDate', 80))
+        self.addCol(CDateInDocTableCol(u'Последнее', 'endDate', 80))
+        self.addCol(CEnumInDocTableCol(u'Д.Н.', 'observed', 30, [u'Нет', u'Да']))
+        self.addCol(CDateInDocTableCol(u'Поставлен на учет', 'dispanserBegDate', 80))
+        self.addCol(CInDocTableCol(u'Врач по ДН', 'name', 140))
+        self.addCol(CInDocTableCol(u'TNM', 'TNMSFixed', 60))
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
+        self.addHiddenCol('id')
+        self.addHiddenCol('MKB')
+        self.addHiddenCol('MKBEx')
+        self.addHiddenCol('mod_id')
+        self.addHiddenCol('diagnosisType_id')
+        self.addHiddenCol('dispanser_id')
+        self.limitDate = False
 
 
     def data(self, index, role=Qt.DisplayRole):
-        """
-        Отображение данных в таблице 'Хронические заболевания' панели ЛУД
-
-        :param index: индекс ячейки таблицы 'Хронические заболевания'
-        :type index: QModelIndex
-        :param role: DisplayRole
-        :type role: int
-        :return: Данные, соответствующие выбранной DisplayRole (см. докуменацию к Qt)
-        :rtype: QVariant
-        """
-        column = index.column()
+        col = index.column()
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            return QVariant(item[column])
-        elif role == Qt.FontRole:
-            result = QtGui.QFont()
-            item = self.items[row]
-            isAccomp = item[8+self.colAdd]
-            isModified = item[9+self.colAdd]
-            if isAccomp or isModified:
-                result = QtGui.QFont()
-                if isAccomp:
-                    result.setItalic(True)
-                if isModified:
-                    result.setStrikeOut(True)
+        if not (0 <= row < len(self._items)):
+            return QVariant()
+
+        record = self._items[row]
+
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole, Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
+        if role == Qt.FontRole:
+            f = QtGui.QFont()
+            isAccomp = bool(forceRef(record.value('diagnosisType_id')) != self.dtidBase)
+            isModified = forceBool(record.value('mod_id')) or (forceRef(record.value('diagnosisType_id')) == self.dtidModified)
+            if isAccomp:
+                f.setItalic(True)
+            if isModified:
+                f.setStrikeOut(True)
+
             if QtGui.qApp.isDockDiagnosisAnalyzeSurveillance():
-                isAnalyzeSurveillanceMKB = item[13 + self.colAdd]
-                isAnalyzeSurveillancePeriod = item[14 + self.colAdd]
-                if isAnalyzeSurveillanceMKB:
-                    result.setBold(True)
-                if isAnalyzeSurveillancePeriod:
-                    result.setBold(True)
-                    result.setItalic(True)
-            return QVariant(result)
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[10+self.colAdd] is None:
-                    MKB = item[6+self.colAdd]
-                    MKBEx = item[7+self.colAdd]
-                    item[10+self.colAdd] = calcMKBToolTip(MKB, MKBEx)
-                return QVariant(item[10+self.colAdd])
+                if forceBool(record.value('isAnalyzeSurveillanceMKB')):
+                    f.setBold(True)
+                if forceBool(record.value('isAnalyzeSurveillancePeriod')):
+                    f.setBold(True)
+                    f.setItalic(True)
+            return QVariant(f)
+
+        if role == Qt.ToolTipRole:
+            if col == 0:
+                key = forceRef(record.value('id'))
+                tip = self._tooltipCache.get(key)
+                if tip is None:
+                    MKB = forceString(record.value('MKB')) or ''
+                    MKBEx = forceString(record.value('MKBEx')) or ''
+                    tip = calcMKBToolTip(MKB, MKBEx)
+                    self._tooltipCache[key] = tip
+                return QVariant(tip)
+
         return QVariant()
 
 
     def loadData(self, clientId, showAccomp, showModified):
-        """
-        Загрузка данных из БД в модель
-        Это надо переписать с использованием QSqlRecord или словаря в качестве item, а не list, иначе - жесть!!!
-
-        :param clientId: id клиента
-        :type clientId: int
-        :param showAccomp: флаг, показывать ли сопутствующие диагнозы
-        :type showAccomp: bool
-        :param showModified: флаг, показывать ли изменённые диагнозы
-        :type showModified: bool
-        """
-        self.items = []
+        self._items = []
         MKBProps = {}
-        if clientId:
-            db = QtGui.qApp.db
-            tableDiagnosis = db.table('Diagnosis')
-            tableDispanser = db.table('rbDispanser')
-            tablePersonWithSpeciality = db.table('vrbPersonWithSpeciality')
+        self._tooltipCache = {}
+        
+        if not clientId:
+            self.reset()
+            return
 
-            table = tableDiagnosis.leftJoin(tableDispanser, tableDispanser['id'].eq(tableDiagnosis['dispanser_id']))
-            table = table.leftJoin(tablePersonWithSpeciality, tablePersonWithSpeciality['id'].eq(tableDiagnosis['dispanserPerson_id']))
-            cols = [tableDiagnosis['id'],
-                    tableDiagnosis['MKB'],
-                    tableDiagnosis['MKBEx'],
-                    tableDiagnosis['morphologyMKB'],
-                    tableDiagnosis['setDate'],
-                    tableDiagnosis['endDate'],
-                    tableDispanser['observed'],
-                    tableDiagnosis['mod_id'],
-                    tableDiagnosis['diagnosisType_id'],
-                    tableDiagnosis['character_id'],
-                    tableDiagnosis['dispanserBegDate'],
-                    tablePersonWithSpeciality['name'],
-                    tableDiagnosis['exSubclassMKB'],
-                    tableDiagnosis['dispanser_id']
-                    ]
-            cond = [tableDiagnosis['client_id'].eq(clientId),
-                    tableDiagnosis['character_id'].eq(self.characterId),
-                    tableDiagnosis['deleted'].eq(0),
-                    '''EXISTS(SELECT Diagnostic.id
-                                  FROM Diagnostic
-                                  LEFT JOIN Event ON Event.id = Diagnostic.event_id
-                                  WHERE Diagnostic.diagnosis_id = Diagnosis.id 
-                                  AND Diagnostic.deleted = 0
-                                  AND Event.deleted = 0)''']
-            dtIdList = [self.dtidBase]
-            if showAccomp:
-                dtIdList.append(self.dtidAcomp)
-            if showModified:
-                dtIdList.append(self.dtidModified)
-            cond.append(tableDiagnosis['diagnosisType_id'].inlist(dtIdList))
-            if not showModified:
-                cond.append(tableDiagnosis['mod_id'].isNull())
-#            if self.limitDate:
-#                cond.append(tableDiagnosis['endDate'].ge(getLimitDate()))
+        db = QtGui.qApp.db
+        tableDiagnosis = db.table('Diagnosis')
+        tableDispanser = db.table('rbDispanser')
+        tablePersonWithSpeciality = db.table('vrbPersonWithSpeciality')
+        table = tableDiagnosis.leftJoin(tableDispanser, tableDispanser['id'].eq(tableDiagnosis['dispanser_id']))
+        table = table.leftJoin(tablePersonWithSpeciality, tablePersonWithSpeciality['id'].eq(tableDiagnosis['dispanserPerson_id']))
 
-            records = db.getRecordList(table, cols, cond, tableDiagnosis['endDate'].name() + ' DESC')
-            for record in records:
-                id = forceRef(record.value('id'))
-                MKB = forceString(record.value('MKB'))
-                MKBEx = forceString(record.value('MKBEx'))
-                morphologyMKB = forceString(record.value('morphologyMKB'))
-                setDate = forceDate(record.value('setDate'))
-                endDate = forceDate(record.value('endDate'))
-                observed = forceBool(record.value('observed'))
-                modId = forceRef(record.value('mod_id'))
-                diagnosisTypeId = forceRef(record.value('diagnosisType_id'))
-                dispanserBegDate = forceDate(record.value('dispanserBegDate'))
-                dispanserId = forceRef(record.value('dispanser_id'))
-                namePerson = forceString(record.value('name'))
-                item = [(MKB + '+' + MKBEx) if MKBEx else MKB,
-                        forceString(setDate),
-                        forceString(endDate),
-                        formatBool(observed),
-                        forceString(dispanserBegDate),
-                        namePerson if forceBool(observed) else None,
-                        MKB,
-                        MKBEx,
-                        diagnosisTypeId != self.dtidBase,
-                        bool(modId) or diagnosisTypeId == self.dtidModified,
-                        None,
-                        id,
-                        forceString(dispanserId)
-                        ]
-                if item[6]:
-                    MKBProps[item[6]] = [0, True]
-                if self.colAdd:
-                    if QtGui.qApp.defaultMorphologyMKBIsVisible():
-                        item.insert(1, morphologyMKB)
-                    if QtGui.qApp.isExSubclassMKBVisible():
-                        item.insert(self.colAdd, forceString(record.value('exSubclassMKB')))
-                self.items.append(item)
-            if QtGui.qApp.isDockDiagnosisAnalyzeSurveillance():
-                # Добавляем в данные доп. атрибуты, если включен анализ ДН в настройках
-                # Проверяем свойства МКБ
-                tableMKB = db.table('MKB')
-                cols = [tableMKB['DiagID'],
-                        tableMKB['requiresFillingDispanser']]
-                where = tableMKB['DiagID'].inlist(MKBProps.keys())
-                records = db.getRecordList(tableMKB, cols, where)
-                for record in records:
-                    val, ok = record.value('requiresFillingDispanser').toInt()
-                    if ok:
-                        MKBProps[forceString(record.value('DiagID'))][0] = val
-                # Проверяем условия постановки на учёт в диспансере
-                tableProphylaxis = db.table('ProphylaxisPlanning')
-                cols = [tableProphylaxis['id'],
-                        tableProphylaxis['endDate'],
-                        tableProphylaxis['MKB'],
-                        tableProphylaxis['parent_id']]
-                client = tableProphylaxis['client_id'].eq(clientId)
-                MKBlist = tableProphylaxis['MKB'].inlist(MKBProps.keys())
-                deleted = tableProphylaxis['deleted'].eq(0)
-                where = db.joinAnd([client, MKBlist, deleted])
-                records = db.getRecordList(tableProphylaxis, cols, where)
-                dates = []
-                currentDate = QDate.currentDate()
-                # Сворачиваем данные из Prophylaxis, убираем потомков в диагнозах, устанавливаем самую позднюю дату
-                tmprecords = {}
-                # Сначала ищем родителей
-                for record in records:
-                    if record.isNull('parent_id'):
-                        tmprecords[forceInt(record.value('id'))] = record
-                        # records.remove(record)
-                # Затем перезаписываем endDate родителя самой поздней датой потомков
-                for record in records:
-                    parentId = forceInt(record.value('parent_id'))
-                    parent = tmprecords.get(parentId, None)
-                    if parent:
-                        oldDate = forceDate(parent.value('endDate'))
-                        newDate = forceDate(record.value('endDate'))
-                        if newDate > oldDate:
-                            tmprecords[parentId].setValue('endDate', newDate)
-                # Ищем записи без даты либо с устаревшей датой
-                for id in tmprecords:
-                    record = tmprecords[id]
-                    date = forceDate(record.value('endDate'))
-                    if date.isNull():
-                        MKBProps[forceString(record.value('MKB'))][1] = True
-                    elif currentDate > date:
-                        MKBProps[forceString(record.value('MKB'))][1] = True
-                    else:
-                        MKBProps[forceString(record.value('MKB'))][1] = False
-                    dates.append(date)
+        cols = [
+            tableDiagnosis['id'],
+            u'IF(Diagnosis.`MKBEx` <> "", CONCAT( Diagnosis.`MKB`, "+", Diagnosis.`MKBEx`), Diagnosis.`MKB`) as composedCode',
+            tableDiagnosis['MKB'],
+            tableDiagnosis['MKBEx'],
+            tableDiagnosis['morphologyMKB'],
+            tableDiagnosis['setDate'],
+            tableDiagnosis['endDate'],
+            tableDispanser['observed'],
+            tableDiagnosis['mod_id'],
+            tableDiagnosis['diagnosisType_id'],
+            tableDiagnosis['character_id'],
+            tableDiagnosis['dispanserBegDate'],
+            u'IF(observed > 0, vrbPersonWithSpeciality.`name`, "") as name',
+            tableDiagnosis['exSubclassMKB'],
+            tableDiagnosis['dispanser_id'],
+            u"""CASE
+                WHEN TNMS LIKE 'p%' THEN TNMS
+                WHEN TNMS LIKE 'c%' AND TNMS LIKE '% p%' THEN SUBSTRING(TNMS, LOCATE(' p', TNMS) + 1)
+                ELSE TNMS
+            END AS TNMSFixed""",
+            u'False as isAnalyzeSurveillanceMKB',
+            u'False as isAnalyzeSurveillancePeriod'
+        ]
 
-                for item in self.items:
-                    # 1. Проверяем условие по коду МКБ для выделения жирным (dispanserId и dispanserBegDate)
-                    if (item[12 + self.colAdd] == '') and (item[4 + self.colAdd] == ''):
-                        item.append(bool(MKBProps[item[6 + self.colAdd]][0]))
-                    else:
-                        item.append(False)
-                    # 2. Проверяем условие по постановке в планирование диспансеризации для выделения жирным курсивом
-                    isDispancerId = True if (item[12 + self.colAdd] in ('1', '2')) else False
-                    isDispancerBegDate = bool(item[4 + self.colAdd])
-                    if (isDispancerId or isDispancerBegDate) and MKBProps[item[6 + self.colAdd]][1]:
-                        item.append(True)
-                    else:
-                        item.append(False)
+        cond = [
+            tableDiagnosis['client_id'].eq(clientId),
+            tableDiagnosis['character_id'].eq(self.characterId),
+            tableDiagnosis['deleted'].eq(0),
+            '''EXISTS(SELECT Diagnostic.id
+                      FROM Diagnostic
+                      LEFT JOIN Event ON Event.id = Diagnostic.event_id
+                      WHERE Diagnostic.diagnosis_id = Diagnosis.id
+                        AND Diagnostic.deleted = 0
+                        AND Event.deleted = 0)'''
+        ]
 
+        dtIdList = [self.dtidBase]
+        if showAccomp:
+            dtIdList.append(self.dtidAcomp)
+        if showModified:
+            dtIdList.append(self.dtidModified)
+        cond.append(tableDiagnosis['diagnosisType_id'].inlist(dtIdList))
+        if not showModified:
+            cond.append(tableDiagnosis['mod_id'].isNull())
+
+        self._items = db.getRecordList(table, cols, cond, tableDiagnosis['endDate'].name() + ' DESC')
+        for item in self._items:
+            if forceString(item.value('MKB')):
+                MKBProps[forceString(item.value('MKB'))] = [0, True]
+        if QtGui.qApp.isDockDiagnosisAnalyzeSurveillance():
+            tableMKB = db.table('MKB')
+            cols = [tableMKB['DiagID'], tableMKB['requiresFillingDispanser']]
+            where = [tableMKB['DiagID'].inlist(MKBProps.keys())]
+            recs = db.getRecordList(tableMKB, cols, where)
+            for rec in recs:
+                val, ok = rec.value('requiresFillingDispanser').toInt()
+                if ok:
+                    MKBProps[forceString(rec.value('DiagID'))][0] = val
+
+            tableProphylaxis = db.table('ProphylaxisPlanning')
+            cols = [tableProphylaxis['id'], tableProphylaxis['endDate'], tableProphylaxis['MKB'], tableProphylaxis['parent_id']]
+            client = tableProphylaxis['client_id'].eq(clientId)
+            MKBlist = tableProphylaxis['MKB'].inlist(MKBProps.keys())
+            deleted = tableProphylaxis['deleted'].eq(0)
+            where = db.joinAnd([client, MKBlist, deleted])
+            recs = db.getRecordList(tableProphylaxis, cols, where)
+
+            tmprecords = {}
+            for rec in recs:
+                if rec.isNull('parent_id'):
+                    tmprecords[forceInt(rec.value('id'))] = rec
+
+            for rec in recs:
+                parentId = forceInt(rec.value('parent_id'))
+                parent = tmprecords.get(parentId)
+                if parent:
+                    oldDate = forceDate(parent.value('endDate'))
+                    newDate = forceDate(rec.value('endDate'))
+                    if newDate > oldDate:
+                        tmprecords[parentId].setValue('endDate', newDate)
+
+            currentDate = QDate.currentDate()
+            for pid in tmprecords:
+                rec = tmprecords[pid]
+                date = forceDate(rec.value('endDate'))
+                if date.isNull() or currentDate > date:
+                    MKBProps[forceString(rec.value('MKB'))][1] = True
+                else:
+                    MKBProps[forceString(rec.value('MKB'))][1] = False
+
+            for proxy in self._items:
+                mkb = forceString(proxy.value('MKB'))
+                prop = MKBProps.get(mkb, [0, True])
+                isDispIdEmpty = (forceString(proxy.value('dispanser_id')) == '0')
+                proxy.setValue('isAnalyzeSurveillanceMKB', toVariant((isDispIdEmpty and bool(prop[0]))))
+                isDispancerId = True if (forceString(proxy.value('dispanser_id')) in ('1', '2')) else False
+                proxy.setValue('isAnalyzeSurveillancePeriod', toVariant((isDispancerId) and prop[1]))
         self.reset()
 
 
     def getDiagnosisId(self, row):
-        return self.items[row][11+self.colAdd] if 0 <= row < len(self.items) else None
+        if 0 <= row < len(self._items):
+            return forceRef(self._items[row].value('id'))
+        return None
+
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        col = self._cols[column]
+        self._items.sort(key=lambda item: col.toSortString(item.value(col.fieldName()), item), reverse=(order==Qt.DescendingOrder))
+        self.emitRowsChanged(0, len(self._items) - 1)
 
 
 class CAcuteModel(CChronicalModel):
     """Модель данных для раздела 'Острые заболевания' панели ЛУД"""
-    headerText = [u'Шифр', u'Начало', u'Окончание', u'Д.Н.']
-
+    
     def __init__(self, parent, characterId):
         CChronicalModel.__init__(self, parent, characterId)
-#        self.limitDate = True
+        self._cols = []
+        self._hiddenCols = []
+        self._tooltipCache = {}
+        self.addCol(CInDocTableCol(u'Шифр', 'composedCode', 80))
+        self.addCol(CDateInDocTableCol(u'Начало', 'setDate', 80))
+        self.addCol(CDateInDocTableCol(u'Окончание', 'endDate', 80))
+        self.addCol(CEnumInDocTableCol(u'Д.Н.', 'observed', 30, [u'Нет', u'Да']))
+        self.addCol(CDateInDocTableCol(u'Поставлен на учет', 'dispanserBegDate', 80))
+        self.addCol(CInDocTableCol(u'Врач по ДН', 'name', 140))
+    
+        self.addHiddenCol('id')
+        self.addHiddenCol('MKB')
+        self.addHiddenCol('MKBEx')
+        self.addHiddenCol('mod_id')
+        self.addHiddenCol('diagnosisType_id')
+        self.addHiddenCol('dispanser_id')
         self.limitDate = False
 
-    def columnCount(self, index=None):
-        return len(self.headerText)
 
     def data(self, index, role=Qt.DisplayRole):
-        """
-        Отображение данных в таблице 'Острые заболевания' панели ЛУД
-        Метод перегружен по сравнению с оригинальным CChronicalModel.data(), т.к. решили убрать анализ диспансерного
-        наблюдения для острых заболеваний.
-
-        :param index: индекс ячейки таблицы 'Острые заболевания'
-        :type index: QModelIndex
-        :param role: DisplayRole
-        :type role: int
-        :return: Данные, соответствующие выбранной DisplayRole (см. докуменацию к Qt)
-        :rtype: QVariant
-        """
-        column = index.column()
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            return QVariant(item[column])
-        elif role == Qt.FontRole:
-            result = QtGui.QFont()
-            item = self.items[row]
-            isAccomp = item[7 + self.colAdd]
-            isModified = item[8 + self.colAdd]
-            if isAccomp or isModified:
+        col = index.column()
+
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole,
+                    Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
+        if role == Qt.FontRole:
+            if 0 <= row < len(self._items):
+                rec = self._items[row]
+                font = QtGui.QFont()
+                diagTypeId = forceRef(rec.value('diagnosisType_id'))
+                isAccomp = diagTypeId != self.dtidBase
+                isModified = forceBool(rec.value('mod_id')) or diagTypeId == self.dtidModified
                 if isAccomp:
-                    result.setItalic(True)
+                    font.setItalic(True)
                 if isModified:
-                    result.setStrikeOut(True)
-            return QVariant(result)
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[9 + self.colAdd] is None:
-                    MKB = item[5 + self.colAdd]
-                    MKBEx = item[6 + self.colAdd]
-                    item[9 + self.colAdd] = calcMKBToolTip(MKB, MKBEx)
-                return QVariant(item[9 + self.colAdd])
+                    font.setStrikeOut(True)
+                return QVariant(font)
+            return QVariant()
+
+        if role == Qt.ToolTipRole:
+            if col == 0:
+                record = self._items[row]
+                key = forceRef(record.value('id'))
+                tip = self._tooltipCache.get(key)
+                if tip is None:
+                    MKB = forceString(record.value('MKB')) or ''
+                    MKBEx = forceString(record.value('MKBEx')) or ''
+                    tip = calcMKBToolTip(MKB, MKBEx)
+                    self._tooltipCache[key] = tip
+                return QVariant(tip)
+
         return QVariant()
 
 
-class CChronicalPreliminaryModel(QAbstractTableModel):
-    headerTextList = [u'Шифр', u'Установлен', u'Последнее', u'Врач']
+class CChronicalPreliminaryModel(CInDocTableModel):
+    """Модель данных для раздела 'Предварительные диагнозы'"""
 
     def __init__(self, parent, characterId):
-        QAbstractTableModel.__init__(self, parent)
-        self.headerText = self.headerTextList[:]
-        if QtGui.qApp.defaultMorphologyMKBIsVisible():
-            self.headerText.insert(1, u'Морф.')
-            self.colAdd = 1
-        else:
-            self.colAdd = 0
-        if QtGui.qApp.isExSubclassMKBVisible():
-            self.colAdd += 1
-            self.headerText.insert(self.colAdd, u'РСК')
+        CInDocTableModel.__init__(self, 'Diagnosis', 'id', 'client_id', parent)
         self.characterId = characterId
-        self.items = []
-        self.limitDate = False
+        self._tooltipCache = {}
+
         self.dtidModified = parent.dtidModified
         self.dtidPreliminary = parent.dtidPreliminary
         self.dtidConcomitant = parent.dtidConcomitant
 
-
-    def columnCount(self, index=None):
-        return len(self.headerText)
-
-
-    def rowCount(self, index=None):
-        return len(self.items)
-
-
-    def flags(self, index):
-        return Qt.ItemIsSelectable | Qt.ItemIsEnabled
-
-
-    def headerData(self, section, orientation, role=Qt.DisplayRole):
-        if orientation == Qt.Horizontal:
-            if role == Qt.DisplayRole:
-                return QVariant(self.headerText[section])
-        return QVariant()
+        self.addCol(CInDocTableCol(u'Шифр', 'composedCode', 120))
+        if QtGui.qApp.defaultMorphologyMKBIsVisible():
+            self.addCol(CInDocTableCol(u'Морф.', 'morphologyMKB', 50))
+        if QtGui.qApp.isExSubclassMKBVisible():
+            self.addCol(CInDocTableCol(u'РСК', 'exSubclassMKB', 50))
+        self.addCol(CDateInDocTableCol(u'Установлен', 'setDate', 80))
+        self.addCol(CDateInDocTableCol(u'Последнее', 'endDate', 80))
+        self.addCol(CInDocTableCol(u'Врач', 'name', 140))
+        self.addCol(CInDocTableCol(u'TNM', 'TNMSFixed', 60))
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
+        self.addHiddenCol('id')
+        self.addHiddenCol('MKB')
+        self.addHiddenCol('MKBEx')
+        self.addHiddenCol('mod_id')
+        self.addHiddenCol('diagnosisType_id')
+        self.addHiddenCol('character_id')
+        self.addHiddenCol('exSubclassMKB')
+        self.addHiddenCol('dispanser_id')
+        self.limitDate = False
 
 
     def data(self, index, role=Qt.DisplayRole):
-        column = index.column()
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole,
+                    Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            return QVariant(item[column])
-        elif role == Qt.FontRole:
-            item = self.items[row]
-            isAccomp = item[6+self.colAdd]
-            isModified = item[7+self.colAdd]
-            if isAccomp or isModified:
-                result = QtGui.QFont()
-                if isAccomp:
-                    result.setItalic(True)
-                if isModified:
-                    result.setStrikeOut(True)
-                return QVariant(result)
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[8+self.colAdd] is None:
-                    MKB = item[4+self.colAdd]
-                    MKBEx = item[5+self.colAdd]
-                    item[8+self.colAdd] = calcMKBToolTip(MKB, MKBEx)
-                return QVariant(item[8+self.colAdd])
+        if not (0 <= row < len(self._items)):
+            return QVariant()
+        record = self._items[row]
+
+        if role == Qt.FontRole:
+            f = QtGui.QFont()
+            diagTypeId = forceRef(record.value('diagnosisType_id'))
+            dtIdList = [self.dtidPreliminary]
+            isAccomp = (diagTypeId not in dtIdList and diagTypeId != self.dtidConcomitant)
+            isModified = forceBool(record.value('mod_id')) or (diagTypeId == self.dtidModified)
+            if isAccomp:
+                f.setItalic(True)
+            if isModified:
+                f.setStrikeOut(True)
+            return QVariant(f)
+
+        if role == Qt.ToolTipRole:
+            if index.column() == 0:
+                key = forceRef(record.value('id'))
+                tip = self._tooltipCache.get(key)
+                if tip is None:
+                    MKB = forceString(record.value('MKB')) or ''
+                    MKBEx = forceString(record.value('MKBEx')) or ''
+                    tip = calcMKBToolTip(MKB, MKBEx)
+                    self._tooltipCache[key] = tip
+                return QVariant(tip)
+
         return QVariant()
 
-
     def loadData(self, clientId, showAccomp):
-        self.items = []
-        if clientId:
-            db = QtGui.qApp.db
-            tableDiagnosis = db.table('Diagnosis')
-            tablePersonWithSpeciality = db.table('vrbPersonWithSpeciality')
-            table = tableDiagnosis.leftJoin(tablePersonWithSpeciality, tablePersonWithSpeciality['id'].eq(tableDiagnosis['person_id']))
-            cols = [tableDiagnosis['id'],
-                    tableDiagnosis['MKB'],
-                    tableDiagnosis['MKBEx'],
-                    tableDiagnosis['morphologyMKB'],
-                    tableDiagnosis['setDate'],
-                    tableDiagnosis['endDate'],
-                    tablePersonWithSpeciality['name'],
-                    tableDiagnosis['mod_id'],
-                    tableDiagnosis['diagnosisType_id'],
-                    tableDiagnosis['character_id'],
-                    tableDiagnosis['exSubclassMKB']
-                    ]
-            cond = [tableDiagnosis['client_id'].eq(clientId),
-                    tableDiagnosis['character_id'].eq(self.characterId),
-                    tableDiagnosis['deleted'].eq(0)
-                    ]
-            cond.append('''EXISTS(SELECT Diagnostic.id
-                                  FROM Diagnostic
-                                  LEFT JOIN Event ON Event.id = Diagnostic.event_id
-                                  WHERE Diagnostic.diagnosis_id = Diagnosis.id 
-                                  AND Diagnostic.deleted = 0
-                                  AND Event.deleted = 0)''')
-            dtIdList = [self.dtidPreliminary]
-            if showAccomp:
-                dtIdList.append(self.dtidConcomitant)
-            cond.append(tableDiagnosis['diagnosisType_id'].inlist(dtIdList))
-            cond.append(tableDiagnosis['mod_id'].isNull())
-#            if self.limitDate:
-#                cond.append(tableDiagnosis['endDate'].ge(getLimitDate()))
-            records = db.getRecordList(table, cols, cond, tableDiagnosis['endDate'].name()+' DESC')
-            for record in records:
-                id = forceRef(record.value('id'))
-                MKB = forceString(record.value('MKB'))
-                MKBEx = forceString(record.value('MKBEx'))
-                morphologyMKB = forceString(record.value('morphologyMKB'))
-                setDate = forceDate(record.value('setDate'))
-                endDate = forceDate(record.value('endDate'))
-                namePerson = forceString(record.value('name'))
-                modId   = forceRef(record.value('mod_id'))
-                diagnosisTypeId = forceRef(record.value('diagnosisType_id'))
-                item = [  (MKB + '+' + MKBEx) if MKBEx else MKB,
-                          forceString(setDate),
-                          forceString(endDate),
-                          namePerson,
-                          MKB,
-                          MKBEx,
-                          diagnosisTypeId not in dtIdList,
-                          bool(modId) or diagnosisTypeId == self.dtidModified,
-                          None,
-                          id
-                       ]
-                if self.colAdd:
-                    if QtGui.qApp.defaultMorphologyMKBIsVisible():
-                        item.insert(1, morphologyMKB)
-                    if QtGui.qApp.isExSubclassMKBVisible():
-                        item.insert(self.colAdd, forceString(record.value('exSubclassMKB')))
-                self.items.append(item)
+        self._tooltipCache = {}
+        if not clientId:
+            self.setItems([])
+            return
+
+        db = QtGui.qApp.db
+        tableDiagnosis = db.table('Diagnosis')
+        tablePersonWithSpeciality = db.table('vrbPersonWithSpeciality')
+        table = tableDiagnosis.leftJoin(tablePersonWithSpeciality, tablePersonWithSpeciality['id'].eq(tableDiagnosis['person_id']))
+
+        cols = [
+            tableDiagnosis['id'],
+            u'IF(Diagnosis.`MKBEx` <> "", CONCAT( Diagnosis.`MKB`, "+", Diagnosis.`MKBEx`), Diagnosis.`MKB`) as composedCode',
+            tableDiagnosis['MKB'],
+            tableDiagnosis['MKBEx'],
+            tableDiagnosis['morphologyMKB'],
+            tableDiagnosis['setDate'],
+            tableDiagnosis['endDate'],
+            tablePersonWithSpeciality['name'],
+            tableDiagnosis['mod_id'],
+            tableDiagnosis['diagnosisType_id'],
+            tableDiagnosis['character_id'],
+            tableDiagnosis['exSubclassMKB'],
+            tableDiagnosis['dispanser_id'],
+            u"""CASE
+                WHEN TNMS LIKE 'p%' THEN TNMS
+                WHEN TNMS LIKE 'c%' AND TNMS LIKE '% p%' THEN SUBSTRING(TNMS, LOCATE(' p', TNMS) + 1)
+                ELSE TNMS
+            END AS TNMSFixed"""
+        ]
+
+        cond = [
+            tableDiagnosis['client_id'].eq(clientId),
+            tableDiagnosis['character_id'].eq(self.characterId),
+            tableDiagnosis['deleted'].eq(0),
+            '''EXISTS(SELECT Diagnostic.id
+                      FROM Diagnostic
+                      LEFT JOIN Event ON Event.id = Diagnostic.event_id
+                      WHERE Diagnostic.diagnosis_id = Diagnosis.id
+                        AND Diagnostic.deleted = 0
+                        AND Event.deleted = 0)'''
+        ]
+
+        dtIdList = [self.dtidPreliminary]
+        if showAccomp:
+            dtIdList.append(self.dtidConcomitant)
+
+        cond.append(tableDiagnosis['diagnosisType_id'].inlist(dtIdList))
+        cond.append(tableDiagnosis['mod_id'].isNull())
+        self._items = db.getRecordList(table, cols, cond, tableDiagnosis['endDate'].name() + ' DESC')
         self.reset()
 
 
     def getDiagnosisId(self, row):
-        return self.items[row][9+self.colAdd] if 0<=row<len(self.items) else None
+        if 0 <= row < len(self._items):
+            return forceRef(self._items[row].value('id'))
+        return None
+
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        col = self._cols[column]
+        self._items.sort(key=lambda item: col.toSortString(item.value(col.fieldName()), item), reverse=(order==Qt.DescendingOrder))
+        self.emitRowsChanged(0, len(self._items) - 1)
 
 
 class CAcutePreliminaryModel(CChronicalPreliminaryModel):
-    headerText = [u'Шифр', u'Начало', u'Окончание', u'Врач']
 
     def __init__(self, parent, characterId):
         CChronicalPreliminaryModel.__init__(self, parent, characterId)
+        self._cols = []
+        self._hiddenCols = []
+        self._tooltipCache = {}
+        self.addCol(CInDocTableCol(u'Шифр', 'composedCode', 120))
+        self.addCol(CDateInDocTableCol(u'Начало', 'setDate', 80))
+        self.addCol(CDateInDocTableCol(u'Окончание', 'endDate', 80))
+        self.addCol(CInDocTableCol(u'Врач', 'name', 140))
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
+        self.addHiddenCol('id')
+        self.addHiddenCol('MKB')
+        self.addHiddenCol('MKBEx')
+        self.addHiddenCol('mod_id')
+        self.addHiddenCol('diagnosisType_id')
+        self.addHiddenCol('character_id')
+        self.addHiddenCol('exSubclassMKB')
+        self.addHiddenCol('dispanser_id')
         self.limitDate = False
 
-    def columnCount(self, index = None):
-        return len(self.headerText)
 
-
-class CFactorModel(QAbstractTableModel):
-    headerText = [u'Шифр', u'Дата', u'Врач']
-
+class CFactorModel(CInDocTableModel):
+    
     def __init__(self, parent):
-        QAbstractTableModel.__init__(self, parent)
-        self.items = []
-
-
-    def columnCount(self, index = None):
-        return 3
-
-
-    def rowCount(self, index = None):
-        return len(self.items)
-
-
-    def flags(self, index):
-        return Qt.ItemIsSelectable|Qt.ItemIsEnabled
-
-
-    def headerData(self, section, orientation, role = Qt.DisplayRole):
-        if orientation == Qt.Horizontal:
-            if role == Qt.DisplayRole:
-                return QVariant(self.headerText[section])
-        return QVariant()
+        self._tooltipCache = {}
+        CInDocTableModel.__init__(self, 'Diagnosis', 'id', 'client_id', parent)
+        self.addCol(CInDocTableCol(u'Шифр', 'MKB', 120))
+        self.addCol(CDateInDocTableCol(u'Дата', 'setDate', 80))
+        self.addCol(CInDocTableCol(u'Врач', 'name', 160))
+        self.addHiddenCol('id')
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
 
 
     def data(self, index, role=Qt.DisplayRole):
-        column = index.column()
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole,
+                    Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            return QVariant(item[column])
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[3] is None:
-                    MKB = item[0]
-                    item[3] = calcMKBToolTip(MKB)
-                return QVariant(item[3])
+        if not (0 <= row < len(self._items)):
+            return QVariant()
+
+        record = self._items[row]
+        if role == Qt.ToolTipRole:
+            if index.column() == 0:
+                key = forceRef(record.value('id'))
+                tip = self._tooltipCache.get(key)
+                if tip is None:
+                    MKB = forceString(record.value('MKB')) or ''
+                    MKBEx = forceString(record.value('MKBEx')) or ''
+                    tip = calcMKBToolTip(MKB, MKBEx)
+                    self._tooltipCache[key] = tip
+                return QVariant(tip)
         return QVariant()
 
 
     def loadData(self, clientId, filterSpeciality=None, filterBlockMKB=None, codeBlockMKB=None):
-        self.items = []
-        if clientId:
-            db = QtGui.qApp.db
-            tableDiagnosis = db.table('Diagnosis')
-            tablePersonWithSpeciality = db.table('vrbPersonWithSpeciality')
-            cols = [tableDiagnosis['MKB'],
-                    tableDiagnosis['setDate'],
-                    tablePersonWithSpeciality['name']
-                   ]
-            table = tableDiagnosis.leftJoin(tablePersonWithSpeciality, tablePersonWithSpeciality['id'].eq(tableDiagnosis['person_id']))
-            cond = [tableDiagnosis['client_id'].eq(clientId),
-                    tableDiagnosis['character_id'].isNull(),
-                    tableDiagnosis['mod_id'].isNull()
-                    ]
-            cond.append('''EXISTS(SELECT Diagnostic.id
-                                  FROM Diagnostic
-                                  LEFT JOIN Event ON Event.id = Diagnostic.event_id
-                                  WHERE Diagnostic.diagnosis_id = Diagnosis.id 
-                                  AND Diagnostic.deleted = 0
-                                  AND Event.deleted = 0)''')
-            if filterSpeciality:
-               cond.append(tablePersonWithSpeciality['speciality_id'].eq(filterSpeciality))
-            if filterBlockMKB:
-                if codeBlockMKB:
-                    queryBlockMKB = re.compile(r"""\s*\(\s*([A-Z][0-9.]+)\s*-\s*([A-Z][0-9.]+)\s*\)\s*""",  re.IGNORECASE)
-                    resValueBlockMKB = None
-                    resValueBlockMKB = re.match(queryBlockMKB,  codeBlockMKB)
-                    if resValueBlockMKB:
-                        if len(resValueBlockMKB.groups()) == 2:
-                            minValueBlockMKB = resValueBlockMKB.group(1)
-                            maxValueBlockMKB = resValueBlockMKB.group(2)
-                            cond.append(tableDiagnosis['MKB'].ge(minValueBlockMKB))
-                            cond.append(tableDiagnosis['MKB'].le(maxValueBlockMKB))
-            records = db.getRecordList(table, cols, cond, tableDiagnosis['endDate'].name()+' DESC')
-            for record in records:
-                MKB = forceString(record.value('MKB'))
-                setDate = forceDate(record.value('setDate'))
-                namePerson = forceString(record.value('name'))
-                item = [  MKB,                                                                     # 0
-                          forceString(setDate),                                                    # 1
-                          namePerson,                                                              # 2
-                          None                                                                     # 3
-                       ]
-                self.items.append(item)
+        self._tooltipCache = {}
+        if not clientId:
+            self.setItems([])
+            return
+
+        db = QtGui.qApp.db
+        tableDiagnosis = db.table('Diagnosis')
+        tablePersonWithSpeciality = db.table('vrbPersonWithSpeciality')
+        table = tableDiagnosis.leftJoin(tablePersonWithSpeciality, tablePersonWithSpeciality['id'].eq(tableDiagnosis['person_id']))
+        cols = [
+            tableDiagnosis['id'],
+            tableDiagnosis['MKB'],
+            tableDiagnosis['setDate'],
+            tablePersonWithSpeciality['name']
+        ]
+        cond = [
+            tableDiagnosis['client_id'].eq(clientId),
+            tableDiagnosis['character_id'].isNull(),
+            tableDiagnosis['mod_id'].isNull(),
+            '''EXISTS(SELECT Diagnostic.id
+                      FROM Diagnostic
+                      LEFT JOIN Event ON Event.id = Diagnostic.event_id
+                      WHERE Diagnostic.diagnosis_id = Diagnosis.id 
+                        AND Diagnostic.deleted = 0
+                        AND Event.deleted = 0)'''
+        ]
+
+        if filterSpeciality:
+            cond.append(tablePersonWithSpeciality['speciality_id'].eq(filterSpeciality))
+
+        if filterBlockMKB and codeBlockMKB:
+            queryBlockMKB = re.compile(r"""\s*\(\s*([A-Z][0-9.]+)\s*-\s*([A-Z][0-9.]+)\s*\)\s*""",  re.IGNORECASE)
+            m = re.match(queryBlockMKB, codeBlockMKB)
+            if m and len(m.groups()) == 2:
+                minValueBlockMKB = m.group(1)
+                maxValueBlockMKB = m.group(2)
+                cond.append(tableDiagnosis['MKB'].ge(minValueBlockMKB))
+                cond.append(tableDiagnosis['MKB'].le(maxValueBlockMKB))
+
+        try:
+            order = tableDiagnosis['endDate'].name() + ' DESC'
+        except Exception:
+            order = tableDiagnosis['setDate'].name() + ' DESC'
+
+        self._items = db.getRecordList(table, cols, cond, order)
         self.reset()
+
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        col = self._cols[column]
+        self._items.sort(key=lambda item: col.toSortString(item.value(col.fieldName()), item), reverse=(order==Qt.DescendingOrder))
+        self.emitRowsChanged(0, len(self._items) - 1)
 
 
 def getLimitDate():
@@ -1011,241 +984,252 @@ def getLimitDate():
     return min([today.addMonths(-1), QDate(today.year(), 1, 1)])
 
 
-class CTempInvalidModel(QAbstractTableModel):
-    headerText = [u'Шифр', u'Начало', u'Конец', u'Состояние']
+class CTempInvalidModel(CInDocTableModel):
 
     def __init__(self, parent, type_):
-        QAbstractTableModel.__init__(self, parent)
-        self.items = []
+        CInDocTableModel.__init__(self, 'TempInvalid', 'id', 'client_id', parent)
         self.type_ = type_
+        self.addCol(CInDocTableCol(u'Шифр', 'composedCode', 140))
+        self.addCol(CDateInDocTableCol(u'Начало', 'begDate', 90))
+        self.addCol(CDateInDocTableCol(u'Конец', 'endDate', 90))
+        self.addCol(CInDocTableCol(u'Состояние', 'state', 120))
 
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
 
-    def columnCount(self, index = None):
-        return 4
-
-
-    def rowCount(self, index = None):
-        return len(self.items)
-
-
-    def flags(self, index):
-        return Qt.ItemIsSelectable|Qt.ItemIsEnabled
-
-
-    def headerData(self, section, orientation, role = Qt.DisplayRole):
-        if orientation == Qt.Horizontal:
-            if role == Qt.DisplayRole:
-                return QVariant(self.headerText[section])
-        return QVariant()
+        self.addHiddenCol('id')
+        self._tooltipCache = {}
 
 
     def data(self, index, role=Qt.DisplayRole):
-        column = index.column()
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole,
+                    Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            return toVariant(item[column])
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[7] is None:
-                    MKB = item[4]
-                    MKBEx = item[5]
-                    item[7] = calcMKBToolTip(MKB, MKBEx)
-                return QVariant(item[7])
+        if not (0 <= row < len(self._items)):
+            return QVariant()
+        record = self._items[row]
+
+        if role == Qt.ToolTipRole and index.column() == 0:
+            key = forceRef(record.value('id'))
+            tip = self._tooltipCache.get(key)
+            if tip is None:
+                MKB = forceString(record.value('MKB')) or ''
+                MKBEx = forceString(record.value('MKBEx')) or ''
+                tip = calcMKBToolTip(MKB, MKBEx)
+                self._tooltipCache[key] = tip
+            return QVariant(tip)
+
         return QVariant()
 
-
     def loadData(self, clientId):
-        self.items = []
-        if clientId:
-            db = QtGui.qApp.db
-            table = db.table('TempInvalid')
-            tableDiagnosis = db.table('Diagnosis')
-            cond = [table['deleted'].eq(0), table['client_id'].eq(clientId), table['type'].eq(self.type_)]
-            cols = [table['id'], tableDiagnosis['MKB'], tableDiagnosis['MKBEx'], table['begDate'], table['endDate'], table['state']]
-            cond.append('''EXISTS(SELECT Diagnostic.id
-                                  FROM Diagnostic
-                                  LEFT JOIN Event ON Event.id = Diagnostic.event_id
-                                  WHERE Diagnostic.diagnosis_id = Diagnosis.id 
-                                  AND Diagnostic.deleted = 0
-                                  AND Event.deleted = 0)''')
-            queryTable = table.leftJoin(tableDiagnosis, db.joinAnd([tableDiagnosis['id'].eq(table['diagnosis_id']), tableDiagnosis['deleted'].eq(0)]))
-            for record in db.getRecordList(queryTable, cols, cond, 'endDate DESC'):
-                MKB   = forceString(record.value('MKB'))
-                MKBEx = forceString(record.value('MKBEx'))
-                begDate = forceDate(record.value('begDate'))
-                endDate = forceDate(record.value('endDate'))
-                state  = forceInt(record.value('state'))
-                item = [  (MKB + '+' + MKBEx) if MKBEx else MKB,    # 0
-                          forceString(begDate),                     # 1
-                          forceString(endDate),                     # 2
-                          CTempInvalidState.text(state),            # 3
-                          MKB,                                      # 4
-                          MKBEx,                                    # 5
-                          forceRef(record.value('id')),             # 6
-                          None                                      # 7
-                       ]
-                self.items.append(item)
+        self._tooltipCache = {}
+        if not clientId:
+            self.setItems([])
+            return
+
+        db = QtGui.qApp.db
+        table = db.table('TempInvalid')
+        tableDiagnosis = db.table('Diagnosis')
+
+        cond = [
+            table['deleted'].eq(0),
+            table['client_id'].eq(clientId),
+            table['type'].eq(self.type_),
+            '''EXISTS(SELECT Diagnostic.id
+                      FROM Diagnostic
+                      LEFT JOIN Event ON Event.id = Diagnostic.event_id
+                      WHERE Diagnostic.diagnosis_id = Diagnosis.id
+                        AND Diagnostic.deleted = 0
+                        AND Event.deleted = 0)'''
+        ]
+
+        cols = [
+            table['id'],
+            u'IF(Diagnosis.`MKBEx` <> "", CONCAT( Diagnosis.`MKB`, "+", Diagnosis.`MKBEx`), Diagnosis.`MKB`) as composedCode',
+            table['begDate'],
+            table['endDate'],
+            table['state']
+        ]
+
+        queryTable = table.leftJoin(tableDiagnosis, db.joinAnd([tableDiagnosis['id'].eq(table['diagnosis_id']),
+                                                                tableDiagnosis['deleted'].eq(0)]))
+
+        self._items = db.getRecordList(queryTable, cols, cond, 'endDate DESC')
+        for record in self._items:
+            state = forceInt(record.value('state'))
+            stateText = CTempInvalidState.text(state)
+            record.setValue('state', stateText)
         self.reset()
 
 
     def getTempInvalidId(self, row):
-        return self.items[row][6]
+        if 0 <= row < len(self._items):
+            return forceRef(self._items[row].value('id'))
+        return None
 
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        col = self._cols[column]
+        self._items.sort(key=lambda item: col.toSortString(item.value(col.fieldName()), item), reverse=(order==Qt.DescendingOrder))
+        self.emitRowsChanged(0, len(self._items) - 1)
 
 ## ######################################################################
 
-class CDisabilityModel(QAbstractTableModel):
-    headerText = [u'Тип', u'Начало', u'Конец', u'Режим', u'Статус']
+class CDisabilityModel(CInDocTableModel):
 
     def __init__(self, parent, type_):
-        QAbstractTableModel.__init__(self, parent)
-        self.items = []
+        CInDocTableModel.__init__(self, 'TempInvalid', 'id', 'client_id', parent)
         self.type_ = type_
+        self.addCol(CInDocTableCol(u'Тип', 'typeLabel', 180))
+        self.addCol(CDateInDocTableCol(u'Начало', 'begDate', 90))
+        self.addCol(CDateInDocTableCol(u'Конец', 'endDate', 90))
+        self.addCol(CInDocTableCol(u'Режим', 'regimeName',120))
+        self.addCol(CInDocTableCol(u'Статус', 'state',120))
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
 
-
-    def columnCount(self, index = None):
-        return 4
-
-
-    def rowCount(self, index = None):
-        return len(self.items)
-
-
-    def flags(self, index):
-        return Qt.ItemIsSelectable|Qt.ItemIsEnabled
-
-
-    def headerData(self, section, orientation, role = Qt.DisplayRole):
-        if orientation == Qt.Horizontal:
-            if role == Qt.DisplayRole:
-                return QVariant(self.headerText[section])
-        return QVariant()
+        self.addHiddenCol('id')
+        self._tooltipCache = {}
 
 
     def data(self, index, role=Qt.DisplayRole):
-        column = index.column()
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole,
+                    Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            return toVariant(item[column])
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[6] is None:
-                    codeDocRegime = item[0]
-                    docName = item[4]
-                    regimeName = item[5]
-                    item[6] = codeDocRegime + ': ' + docName + ' - ' + regimeName
-                return QVariant(item[6])
+        if not (0 <= row < len(self._items)):
+            return QVariant()
+
+        record = self._items[row]
+        if role == Qt.ToolTipRole and index.column() == 0:
+            key = forceRef(record.value('id'))
+            tip = self._tooltipCache.get(key)
+            if tip is None:
+                docCode = forceString(record.value('docCode')) or ''
+                regimeCode = forceString(record.value('regimeCode')) or ''
+                docName = forceString(record.value('docName')) or ''
+                regimeName = forceString(record.value('regimeName')) or ''
+                label = (docCode + ' - ' + regimeCode).strip(' -')
+                tip = u'{}: {} - {}'.format(label, docName, regimeName)
+                self._tooltipCache[key] = tip
+            return QVariant(tip)
         return QVariant()
 
 
     def loadData(self, clientId):
-        self.items = []
-        if clientId:
-            db = QtGui.qApp.db
-            table = db.table('TempInvalid')
-            tableInvalidPeriod = db.table('TempInvalid_Period')
-            tableInvalidRegime = db.table('rbTempInvalidRegime')
-            tableTempInvalidDocument = db.table('rbTempInvalidDocument')
-            cond = [table['deleted'].eq(0), table['client_id'].eq(clientId), table['type'].eq(self.type_), table['endDate'].eq(tableInvalidPeriod['endDate'])]
-            cols = [table['id'], tableInvalidRegime['code'], tableInvalidRegime['name'], tableTempInvalidDocument['code'].alias('docCode'), tableTempInvalidDocument['name'].alias('docName'), table['begDate'], table['endDate'], table['state'], table['serial'], table['number']]
-            queryTable = tableInvalidPeriod.leftJoin(table, table['id'].eq(tableInvalidPeriod['master_id']))
-            queryTable = queryTable.leftJoin(tableInvalidRegime, tableInvalidRegime['id'].eq(tableInvalidPeriod['regime_id']))
-            queryTable = queryTable.leftJoin(tableTempInvalidDocument, tableTempInvalidDocument['id'].eq(table['doctype_id']))
-            for record in db.getRecordList(queryTable, cols, cond, 'endDate DESC'):
-                regimeCode = forceString(record.value('code'))
-                regimeName = forceString(record.value('name'))
-                docCode = forceString(record.value('docCode'))
-                docName =  forceString(record.value('docName'))
-                begDate = forceDate(record.value('begDate'))
-                endDate = forceDate(record.value('endDate'))
-                state   = forceInt(record.value('state'))
-                item = [  (docCode + ' - ' + regimeCode),            # 0
-                          forceString(begDate),                      # 1
-                          forceString(endDate),                      # 2
-                          CTempInvalidState.text(state),             # 3
-                          docName,                                   # 4
-                          regimeName,                                # 5
-                          None                                       # 6
-                       ]
-                self.items.append(item)
+        self._tooltipCache = {}
+        if not clientId:
+            self.setItems([])
+            return
+
+        db = QtGui.qApp.db
+        table = db.table('TempInvalid')
+        tableInvalidPeriod = db.table('TempInvalid_Period')
+        tableInvalidRegime = db.table('rbTempInvalidRegime')
+        tableTempInvalidDocument = db.table('rbTempInvalidDocument')
+
+        cond = [
+            table['deleted'].eq(0),
+            table['client_id'].eq(clientId),
+            table['type'].eq(self.type_),
+            table['endDate'].eq(tableInvalidPeriod['endDate'])
+        ]
+
+        cols = [
+            table['id'],
+            "CONCAT(rbTempInvalidRegime.code, ' - ', rbTempInvalidDocument.code) as typeLabel",
+            table['begDate'],
+            table['endDate'],
+            table['state'],
+            tableInvalidRegime['name'].alias('regimeName')
+        ]
+
+        queryTable = tableInvalidPeriod.leftJoin(table, table['id'].eq(tableInvalidPeriod['master_id']))
+        queryTable = queryTable.leftJoin(tableInvalidRegime, tableInvalidRegime['id'].eq(tableInvalidPeriod['regime_id']))
+        queryTable = queryTable.leftJoin(tableTempInvalidDocument, tableTempInvalidDocument['id'].eq(table['doctype_id']))
+
+        self._items =db.getRecordList(queryTable, cols, cond, 'endDate DESC')
+        for rec in self._items:
+            state = forceInt(rec.value('state'))
+            stateText = CTempInvalidState.text(state)
+            rec.setValue('state', stateText)
         self.reset()
 
 
-# WTF? у нас есть модели, позволяющие сделать это в 4 строки :(
-class CAllergyBoxModel(QAbstractTableModel):
-    headerText = [u'Наименование вещества', u'Дата установления', u'Степень']
-    dataPower = [u'0 - не известно', u'1 - малая', u'2 - средняя', u'3 - высокая', u'4 - строгая']
+    def sort(self, column, order=Qt.AscendingOrder):
+        col = self._cols[column]
+        self._items.sort(key=lambda item: col.toSortString(item.value(col.fieldName()), item), reverse=(order==Qt.DescendingOrder))
+        self.emitRowsChanged(0, len(self._items) - 1)
+
+
+class CAllergyBoxModel(CInDocTableModel):
 
     def __init__(self, parent):
-        QAbstractTableModel.__init__(self, parent)
-        self.items = []
+        CInDocTableModel.__init__(self, 'ClientAllergy', 'id', 'client_id', parent)
 
+        self.addCol(CInDocTableCol(u'Наименование вещества', 'nameSubstance', 220))
+        self.addCol(CDateInDocTableCol(u'Дата установления', 'createDate', 100))
+        self.addCol(CEnumInDocTableCol(u'Степень', 'power', 120, [u'0 - не известно', u'1 - малая', u'2 - средняя', u'3 - высокая', u'4 - строгая']))
 
-    def columnCount(self, index = None):
-        return 3
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
 
-
-    def rowCount(self, index = None):
-        return len(self.items)
-
-
-    def flags(self, index):
-        return Qt.ItemIsSelectable|Qt.ItemIsEnabled
-
-
-    def headerData(self, section, orientation, role = Qt.DisplayRole):
-        if orientation == Qt.Horizontal:
-            if role == Qt.DisplayRole:
-                return QVariant(self.headerText[section])
-        return QVariant()
+        self.addHiddenCol('id')
+        self._tooltipCache = {}
 
 
     def data(self, index, role=Qt.DisplayRole):
-        column = index.column()
+        if role in (Qt.DisplayRole, Qt.EditRole, Qt.StatusTipRole,
+                    Qt.TextAlignmentRole, Qt.CheckStateRole, Qt.ForegroundRole):
+            return CInDocTableModel.data(self, index, role)
+
         row = index.row()
-        if role == Qt.DisplayRole:
-            item = self.items[row]
-            if column == 2:
-                return QVariant(self.dataPower[item[column]])
-            else:
-                return QVariant(item[column])
-        elif role == Qt.ToolTipRole:
-            if column == 0:
-                item = self.items[row]
-                if item[3] is None:
-                    nameSubstance = item[0]
-                    item[3] = nameSubstance
-                return QVariant(item[3])
+        if not (0 <= row < len(self._items)):
+            return QVariant()
+
+        record = self._items[row]
+
+        if role == Qt.ToolTipRole and index.column() == 0:
+            key = forceRef(record.value('id'))
+            tip = self._tooltipCache.get(key)
+            if tip is None:
+                tip = forceString(record.value('nameSubstance')) or u''
+                self._tooltipCache[key] = tip
+            return QVariant(tip)
 
         return QVariant()
 
-
     def loadData(self, clientId):
-        self.items = []
-        if clientId:
-            db = QtGui.qApp.db
-            tableClientAllergy = db.table('ClientAllergy')
-            cols = [tableClientAllergy['nameSubstance'],
-                    tableClientAllergy['createDate'],
-                    tableClientAllergy['power']
-                   ]
-            cond = [tableClientAllergy['client_id'].eq(clientId)]
-            records = db.getRecordList(tableClientAllergy, cols, cond)
-            for record in records:
-                nameSubstance = forceString(record.value('nameSubstance'))
-                createDate = forceDate(record.value('createDate'))
-                power = forceInt(record.value('power'))
-                item = [  nameSubstance,
-                          forceString(createDate),
-                          power,
-                          None
-                       ]
-                self.items.append(item)
+        self._tooltipCache = {}
+
+        if not clientId:
+            self.setItems([])
+            return
+
+        db = QtGui.qApp.db
+        table = db.table('ClientAllergy')
+
+        cols = [table['id'],
+                table['nameSubstance'],
+                table['createDate'],
+                table['power']]
+
+        cond = [table['client_id'].eq(clientId)]
+
+        self._items = db.getRecordList(table, cols, cond)
         self.reset()
+
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        col = self._cols[column]
+        self._items.sort(key=lambda item: col.toSortString(item.value(col.fieldName()), item), reverse=(order==Qt.DescendingOrder))
+        self.emitRowsChanged(0, len(self._items) - 1)
 
 
 class CIntoleranceMedicamentBoxModel(CTableModel):
@@ -1268,6 +1252,36 @@ class CIntoleranceMedicamentBoxModel(CTableModel):
         ]
         self.setIdList(db.getIdList(table, 'id', cond))
 
+
+    def sort(self, column, order=Qt.AscendingOrder):
+        self.idList().sort(key=lambda recordId: self.getRecordValueById(column, recordId), reverse=order)
+        self.reset()
+
+
+    def getRecordValueById(self, column, recordId):
+        if column >= 0 and recordId:
+            col = self._cols[column]
+            if col:
+                record = self.getRecordById(recordId)
+                if record:
+                    value = record.value(col.fields()[0])
+                    if isinstance(value, QVariant) and not value.isNull():
+                        t = value.type()
+                        if t == QVariant.Date:
+                            return value.toDate()
+                        if t == QVariant.DateTime:
+                            return value.toDateTime()
+                        if t == QVariant.Time:
+                            return value.toTime()
+                        
+                    value = forceString(value)
+                    if value and isinstance(value, (QString, str, unicode)):
+                        if isinstance(value, basestring):
+                            return value.lower()
+                        elif isinstance(value, QString):
+                            return unicode(value).lower()
+                    return value
+        return None
 
 
 def calcMKBToolTip(MKB, MKBEx=''):

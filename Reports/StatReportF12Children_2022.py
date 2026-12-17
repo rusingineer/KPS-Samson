@@ -21,26 +21,25 @@ from library.database   import addDateInRange
 from library.MapCode    import createMapCodeToRowIdx
 from library.Utils      import forceBool, forceInt, forceRef, forceString
 
-from Reports.Report     import CReport, normalizeMKB
+from Reports.Report     import normalizeMKB
 from Reports.ReportBase import CReportBase, createTable
 from Reports.ReportAcuteInfections import CReportAcuteInfectionsSetupDialog, getFilterAddress
 from Reports.ReportPersonSickList import addAddressCond, addAttachCond
+from Reports.StatReport import CStatReport
 from Orgs.Utils         import getOrgStructureListDescendants, getOrgStructureAddressIdList
 
-MainRows_0_14 = [
+Rows1000 = [
     ( u'Зарегистрировано заболеваний - всего', u'1.0', u'A00-T98'),
     ( u'в том числе: некоторые инфекционные и паразитарные болезни', u'2.0', u'A00-B99'),
     ( u'из них: кишечные инфекции', u'2.1', u'A00-A09'),
     ( u'менингококковая инфекция', u'2.2', u'A39'),
     ( u'вирусный гепатит', u'2.3', u'B15-B19'),
-    ( u'из них хронический вирусный гепатит С', u'2.3.1', u'B18.2'),
     ( u'новообразования', u'3.0', u'C00-D48'),
     ( u'из них: злокачественные новообразования', u'3.1', u'C00-C96'),
-    ( u'из них: злокачественные новообразования лимфоидной, кроветворной и родственных им тканей', u'3.1.1', u'C81-C96'),
-    ( u'доброкачественные новобразования', u'3.2', u'D10-D36'),
+    ( u'доброкачественные новообразования', u'3.2', u'D10-D36'),
     ( u'болезни крови, кроветворных органов и отдельные нарушения, вовлекающие иммунный механизм', u'4.0', u'D50-D89'),
     ( u'из них: анемии', u'4.1', u'D50-D64'),
-    ( u'из них апластические анемии', u'4.1.1', u'D60-D61'),
+    ( u'из них: апластические анемии', u'4.1.1', u'D60-D61'),
     ( u'нарушения свертываемости крови, пурпура и другие геморрагические состояния', u'4.2', u'D65-D69'),
     ( u'из них: гемофилия', u'4.2.1', u'D66-D68'),
     ( u'в т.ч. болезнь Виллебранда', u'4.2.1.1', u'D68.0'),
@@ -49,15 +48,19 @@ MainRows_0_14 = [
     ( u'болезни эндокринной системы, расстройства питания и нарушения обмена веществ', u'5.0', u'E00-E89'),
     ( u'из них: болезни щитовидной железы', u'5.1', u'E00-E07'),
     ( u'из них: синдром врожденной йодной недостаточности', u'5.1.1', u'E00'),
-    ( u'эндемический зоб, связанный с йодной недостаточностью', u'5.1.2', u'E01.0-2'),
-    ( u'субклинический гипотиреоз вследствие йодной недостаточности и другие формы гипотиреоза', u'5.1.3', u'E02, E03'),
-    ( u'другие формы нетоксического зоба', u'5.1.4', u'E04'),
-    ( u'тиреотоксикоз (гипертиреоз)', u'5.1.5', u'E05'),
-    ( u'тиреоидит', u'5.1.6', u'E06'),
+    ( u'болезни щитовидной железы, связанные с йодной недостаточностью, и сходные состояния', u'5.1.2', u'E01'),
+    ( u'из них: диффузный (эндемический) зоб, связанный с йодной недостаточностью', u'5.1.2.1', u'E01.0'),
+    ( u'многоузловой (эндемический) зоб, связанный с йодной недостаточностью', u'5.1.2.2', u'E01.1'),
+    ( u'субклинический гипотиреоз вследствие йодной недостаточности', u'5.1.3', u'E02'),
+    ( u'другие формы гипотиреоза', u'5.1.4', u'E03'),
+    ( u'другие формы нетоксического зоба', u'5.1.5', u'E04'),
+    ( u'тиреотоксикоз (гипертиреоз)', u'5.1.6', u'E05'),
+    ( u'из них: тиреотоксикоз с диффузным зобом', u'5.1.6.1', u'E05.0'),
+    ( u'тиреоидит', u'5.1.7', u'E06'),
     ( u'сахарный диабет', u'5.2', u'E10-E14'),
-    ( u'из него с поражением глаз', u'5.2.1', u'E10.3, E11.3, E12.3, E13.3, E14.3'),
+    ( u'из него: с поражением глаз', u'5.2.1', u'E10.3, E11.3, E12.3, E13.3, E14.3'),
     ( u'с поражением почек', u'5.2.2', u'E10.2, E11.2, E12.2, E13.2, E14.2'),
-    ( u'из него (из стр. 5.2):сахарный диабет I типа', u'5.2.3', u'E10'),
+    ( u'из него (из стр. 5.2): сахарный диабет I типа', u'5.2.3', u'E10'),
     ( u'сахарный диабет II типа', u'5.2.4', u'E11'),
     ( u'гиперфункция гипофиза', u'5.3', u'E22'),
     ( u'гипопитуитаризм', u'5.4', u'E23.0'),
@@ -72,7 +75,7 @@ MainRows_0_14 = [
     ( u'фенилкетонурия', u'5.12', u'E70.0'),
     ( u'нарушения обмена галактозы (галактоземия)', u'5.13', u'E74.2'),
     ( u'болезнь Гоше', u'5.14', u'E75.2'),
-    ( u'нарушения обмена гликозамигликанов (мукополисахаридоз)', u'5.15', u'E76'),
+    ( u'нарушения обмена гликозаминогликанов (мукополисахаридозы)', u'5.15', u'E76'),
     ( u'муковисцидоз', u'5.16', u'E84'),
     ( u'психические расстройства и расстройства поведения', u'6.0', u'F01, F03-F99'),
     ( u'из них: психические расстройства и расстройства поведения, связанные с употреблением психоактивных веществ', u'6.1', u'F10-F19'),
@@ -82,7 +85,7 @@ MainRows_0_14 = [
     ( u'из них: воспалительные болезни центральной нервной системы', u'7.1', u'G00-G09'),
     ( u'из них: бактериальный менингит', u'7.1.1', u'G00'),
     ( u'энцефалит, миелит и энцефаломиелит', u'7.1.2', u'G04'),
-    ( u'системные атрофии, поражающие преимущественно нервную систему', u'7.2', u'G10-G12'),
+    ( u'системные атрофии, поражающие преимущественно центральную нервную систему', u'7.2', u'G10-G12'),
     ( u'экстрапирамидные и другие двигательные нарушения', u'7.3', u'G20, G21, G23-G25'),
     ( u'из них: другие экстрапирамидные и двигательные нарушения', u'7.3.2', u'G25'),
     ( u'другие дегенеративные болезни нервной системы', u'7.4', u'G30-G31'),
@@ -91,14 +94,14 @@ MainRows_0_14 = [
     ( u'эпизодические и пароксизмальные расстройства', u'7.6', u'G40-G47'),
     ( u'из них: эпилепсия, эпилептический статус', u'7.6.1', u'G40-G41'),
     ( u'преходящие транзиторные церебральные ишемические приступы (атаки) и родственные синдромы', u'7.6.2', u'G45'),
-    ( u'поражения отдельных нервов, нервных корешков и сплетений, полиневропатии и другие поражения периферической нервной  системы', u'7.7', u'G50-G64'),
+    ( u'поражения отдельных нервов, нервных корешков и сплетений, полиневропатии и другие поражения периферической нервной системы', u'7.7', u'G50-G64'),
     ( u'из них: синдром Гийена-Барре', u'7.7.1', u'G61.0'),
     ( u'болезни нервно-мышечного синапса и мышц', u'7.8', u'G70-G73'),
-    ( u'из них: миастения ', u'7.8.1', u'G70.0, 2'),
+    ( u'из них: миастения', u'7.8.1', u'G70.0, 2'),
     ( u'мышечная дистрофия Дюшенна', u'7.8.2', u'G71.0'),
     ( u'церебральный паралич и другие паралитические синдромы', u'7.9', u'G80-G83'),
     ( u'из них: детский церебральный паралич', u'7.9.1', u'G80'),
-    ( u'расстройства вегетативной(автономной) нервной системы', u'7.10', u'G90'),
+    ( u'расстройства вегетативной (автономной) нервной системы', u'7.10', u'G90'),
     ( u'сосудистые миелопатии', u'7.11', u'G95.1'),
     ( u'болезни глаза и его придаточного аппарата', u'8.0', u'H00-H59'),
     ( u'из них: конъюнктивит', u'8.1', u'H10'),
@@ -112,16 +115,16 @@ MainRows_0_14 = [
     ( u'глаукома', u'8.8', u'H40'),
     ( u'дегенеративная миопия', u'8.9', u'H44.2'),
     ( u'болезни зрительного нерва и зрительных путей', u'8.10', u'H46-H48'),
-    ( u'атрофия зрительного нерва', u'8.10.1', u'H47.2'),
+    ( u'из них: атрофия зрительного нерва', u'8.10.1', u'H47.2'),
     ( u'болезни мышц глаза, нарушения содружественного движения глаз, аккомодации и рефракции', u'8.11', u'H49-H52'),
-    ( u'из них миопия', u'8.11.1', u'H52.1'),
+    ( u'из них: миопия', u'8.11.1', u'H52.1'),
     ( u'астигматизм', u'8.11.2', u'H52.2'),
     ( u'слепота и пониженное зрение', u'8.12', u'H54'),
     ( u'из них: слепота обоих глаз', u'8.12.1', u'H54.0'),
     ( u'болезни уха и сосцевидного отростка', u'9.0', u'H60-H95'),
     ( u'из них: болезни наружного уха', u'9.1', u'H60-H61'),
     ( u'болезни среднего уха и сосцевидного отростка', u'9.2', u'H65-H66, H68-H74'),
-    ( u'из них: острый средний отит', u'9.2.1', u'H65.0,1, H66.0'),
+    ( u'из них: острый средний отит', u'9.2.1', u'H65.0, H65.1, H66.0'),
     ( u'хронический средний отит', u'9.2.2', u'H65.2-4, H66.1-3'),
     ( u'болезни слуховой (евстахиевой) трубы', u'9.2.3', u'H68-H69'),
     ( u'перфорация барабанной перепонки', u'9.2.4', u'H72'),
@@ -138,23 +141,23 @@ MainRows_0_14 = [
     ( u'из них: ревматические поражения клапанов', u'10.2.1', u'I05-I08'),
     ( u'болезни, характеризующиеся повышенным кровяным давлением', u'10.3', u'I10-I13'),
     ( u'из них: эссенциальная гипертензия', u'10.3.1', u'I10'),
-    ( u'гипертензивная болезнь сердца(гипертоническая болезнь с преимущественным поражением сердца)', u'10.3.2', u'I11'),
+    ( u'гипертензивная болезнь сердца (гипертоническая болезнь с преимущественным поражением сердца)', u'10.3.2', u'I11'),
     ( u'гипертензивная болезнь почки (гипертоническая болезнь с преимущественным поражением почек)', u'10.3.3', u'I12'),
     ( u'гипертензивная болезнь сердца и почки (гипертоническая болезнь с преимущественным поражением сердца и почек)', u'10.3.4', u'I13'),
-    ( u'ишемические болезни сердца', u'10.4', u'I20- I25'),
+    ( u'ишемические болезни сердца', u'10.4', u'I20-I25'),
     ( u'другие болезни сердца', u'10.5', u'I30-I51'),
     ( u'из них: острый перикардит', u'10.5.1', u'I30'),
-    ( u'из них острый и подострый эндокардит', u'10.5.2', u'I33'),
+    ( u'острый и подострый эндокардит', u'10.5.2', u'I33'),
     ( u'острый миокардит', u'10.5.3', u'I40'),
     ( u'кардиомиопатия', u'10.5.4', u'I42'),
     ( u'цереброваскулярные болезни', u'10.6', u'I60-I69'),
     ( u'из них: субарахноидальное кровоизлияние', u'10.6.1', u'I60'),
     ( u'внутримозговое и другое внутричерепное кровоизлияние', u'10.6.2', u'I61, I62'),
     ( u'инфаркт мозга', u'10.6.3', u'I63'),
-    ( u'инсульт, не уточненный, как кровоизлияние  или инфаркт', u'10.6.4', u'I64'),
-    ( u'закупорка и стеноз прецеребральных, церебральных артерий, не приводящие к инфаркту мозга', u'10.6.5', u'I65- I66'),
+    ( u'инсульт, не уточненный как кровоизлияние или инфаркт', u'10.6.4', u'I64'),
+    ( u'закупорка и стеноз прецеребральных, церебральных артерий, не приводящие к инфаркту мозга', u'10.6.5', u'I65-I66'),
     ( u'другие цереброваскулярные болезни', u'10.6.6', u'I67'),
-    ( u'последствия цереброваскулярные болезни', u'10.6.7', u'I69'),
+    ( u'последствия цереброваскулярных болезней', u'10.6.7', u'I69'),
     ( u'болезни вен, лимфатических сосудов и лимфатических узлов', u'10.8', u'I80-I83, I85-I89'),
     ( u'из них: флебит и тромбофлебит', u'10.8.1', u'I80'),
     ( u'тромбоз портальной вены', u'10.8.2', u'I81'),
@@ -165,17 +168,17 @@ MainRows_0_14 = [
     ( u'острый обструктивный ларингит (круп) и эпиглоттит', u'11.1.2', u'J05'),
     ( u'грипп', u'11.2', u'J09-J11'),
     ( u'пневмонии', u'11.3', u'J12-J16, J18'),
-    ( u'из них бронхопневмония, вызванная S Pneumoniae', u'11.3.1', u'J13'),
+    ( u'из них: бронхопневмония, вызванная S.Pneumoniae', u'11.3.1', u'J13'),
     ( u'острые респираторные инфекции нижних дыхательных путей', u'11.4', u'J20-J22'),
     ( u'аллергический ринит (поллиноз)', u'11.5', u'J30.1'),
     ( u'хронические болезни миндалин и аденоидов, перитонзиллярный абсцесс', u'11.6', u'J35-J36'),
     ( u'бронхит хронический и неуточненный, эмфизема', u'11.7', u'J40-J43'),
-    ( u'другая хроническая обструктивная легочная болезнь ', u'11.8', u'J44'),
+    ( u'другая хроническая обструктивная легочная болезнь', u'11.8', u'J44'),
     ( u'бронхоэктатическая болезнь', u'11.9', u'J47'),
-    ( u'астма, астматический статус', u'11.10', u'J45-J46'),
-    ( u'другие интерстициальные легочные болезни, гнойные  и некротические болезни, состояния нижних дыхательных путей, другие болезни плевры', u'11.11', u'J84-J90, J92-J94 '),
+    ( u'астма; астматический статус', u'11.10', u'J45, J46'),
+    ( u'другие интерстициальные легочные болезни, гнойные и некротические состояния нижних дыхательных путей, другие болезни плевры', u'11.11', u'J84-J90, J92-J94'),
     ( u'болезни органов пищеварения', u'12.0', u'K00-K92'),
-    ( u'из них: язвенная болезнь желудка и 12-ти перстной кишки', u'12.1', u'K25-K26'),
+    ( u'из них: язва желудка и двенадцатиперстной кишки', u'12.1', u'K25-K26'),
     ( u'гастрит и дуоденит', u'12.2', u'K29'),
     ( u'грыжи', u'12.3', u'K40-K46'),
     ( u'неинфекционный энтерит и колит', u'12.4', u'K50-K52'),
@@ -186,7 +189,7 @@ MainRows_0_14 = [
     ( u'из них: фиброз и цирроз печени', u'12.7.1', u'K74'),
     ( u'болезни желчного пузыря, желчевыводящих путей', u'12.8', u'K80-K83'),
     ( u'болезни поджелудочной железы', u'12.9', u'K85-K86'),
-    ( u'из них острый панкреатит', u'12.9.1', u'K85'),
+    ( u'из них: острый панкреатит', u'12.9.1', u'K85'),
     ( u'болезни кожи и подкожной клетчатки', u'13.0', u'L00-L98'),
     ( u'из них: атопический дерматит', u'13.1', u'L20'),
     ( u'контактный дерматит', u'13.2', u'L23-L25'),
@@ -197,37 +200,38 @@ MainRows_0_14 = [
     ( u'локализованная склеродермия', u'13.6', u'L94.0'),
     ( u'болезни костно-мышечной системы и соединительной ткани', u'14.0', u'M00-M99'),
     ( u'из них: артропатии', u'14.1', u'M00-M25'),
-    ( u'из них: пневмококковый артрит и полиартрит', u'14.1.1', u'M00.1'),
-    ( u'из них: реактивные артропатии', u'14.1.2', u'M02'),
+    ( u'из них: пневмококковый артрит и полиартрит', u'14.1.1', u'M00.1'),
+    ( u'реактивные артропатии', u'14.1.2', u'M02'),
     ( u'ревматоидный артрит (серопозитивный и серонегативный)', u'14.1.3', u'M05-M06'),
-    ( u'юношеский (ювенальный) артрит', u'14.1.4', u'M08'),
+    ( u'юношеский (ювенильный) артрит', u'14.1.4', u'M08'),
     ( u'артрозы', u'14.1.5', u'M15-M19'),
     ( u'системные поражения соединительной ткани', u'14.2', u'M30-M35'),
     ( u'из них: системная красная волчанка', u'14.2.1', u'M32'),
     ( u'деформирующие дорсопатии', u'14.3', u'M40-M43'),
     ( u'из них: кифоз, лордоз, сколиоз', u'14.3.1', u'M40-M41'),
-    ( u'cпондилопатии', u'14.4', u'M45-M48'),
+    ( u'спондилопатии', u'14.4', u'M45-M48'),
     ( u'из них: анкилозирующий спондилит', u'14.4.1', u'M45'),
-    ( u'поражение синовинальных оболочек и сухожилий', u'14.5', u'M65-M67'),
-    ( u'остеопатии и хондропатии', u'14.6', u'M80-M94'),
-    ( u'из них: остеопороз с патологическим переломом', u'14.6.1', u'M80'),
-    ( u'из них: остеопороз без патологического перелома', u'14.6.2', u'M81'),
+    ( u'другие дорсопатии', u'14.5', u'M50-M54'),
+    ( u'поражение синовиальных оболочек и сухожилий', u'14.6', u'M65-M67'),
+    ( u'остеопатии и хондропатии', u'14.7', u'M80-M94'),
+    ( u'из них: остеопороз с патологическим переломом', u'14.7.1', u'M80'),
+    ( u'остеопороз без патологического перелома', u'14.7.2', u'M81'),
     ( u'болезни мочеполовой системы', u'15.0', u'N00-N99'),
     ( u'из них: гломерулярные, тубулоинтерстициальные болезни почек, другие болезни почки и мочеточника', u'15.1', u'N00-N07, N09-N15, N25-N28'),
     ( u'почечная недостаточность', u'15.2', u'N17-N19'),
     ( u'мочекаменная болезнь', u'15.3', u'N20-N21, N23'),
     ( u'другие болезни мочевой системы', u'15.4', u'N30-N32, N34-N36, N39'),
     ( u'болезни предстательной железы', u'15.5', u'N40-N42'),
-    ( u'доброкачественная дисплазия молочной   железы', u'15.7', u'N60'),
+    ( u'доброкачественная дисплазия молочной железы', u'15.7', u'N60'),
     ( u'воспалительные болезни женских тазовых органов', u'15.8', u'N70-N73, N75-N76'),
-    ( u'из них сальпингит и оофорит', u'15.8.1', u'N70'),
+    ( u'из них: сальпингит и оофорит', u'15.8.1', u'N70'),
     ( u'эндометриоз', u'15.9', u'N80'),
     ( u'эрозия и эктропион шейки матки', u'15.10', u'N86'),
     ( u'расстройства менструаций', u'15.11', u'N91-N94'),
     ( u'беременность, роды и послеродовой период', u'16.0', u'O00-O99'),
     ( u'отдельные состояния, возникающие в перинатальном периоде', u'17.0', u'P05-P96'),
     ( u'врожденные аномалии (пороки развития), деформации и хромосомные нарушения', u'18.0', u'Q00-Q99'),
-    ( u'из них: врожденные аномалии нервной системы', u'18.1', u'Q00-Q07'),
+    ( u'из них: врожденные аномалии развития нервной системы', u'18.1', u'Q00-Q07'),
     ( u'врожденные аномалии глаза', u'18.2', u'Q10-Q15'),
     ( u'врожденные аномалии системы кровообращения', u'18.3', u'Q20-Q28'),
     ( u'врожденные аномалии женских половых органов', u'18.4', u'Q50-Q52'),
@@ -239,10 +243,10 @@ MainRows_0_14 = [
     ( u'симптомы, признаки и отклонения от нормы, выявленные при клинических и лабораторных исследованиях, не классифицированные в других рубриках', u'19.0', u'R00-R99'),
     ( u'травмы, отравления и некоторые другие последствия воздействия внешних причин', u'20.0', u'S00-T98'),
     ( u'из них: открытые укушенные раны (только с кодом внешней причины W54)', u'20.1', u'S01, S11, S21, S31, S41, S51, S61, S71, S81, S91'),
-    ( u'COVID-19', u'21.0', u'U07.1, U07.2')
+    ( u'COVID-19', u'21', u'U07.1, U07.2')
 ]
 
-CompRows_0_14 = [
+Rows1100 = [
     ( u'Всего', u'1.0', u'Z00-Z99'),
     ( u'из них: обращения в медицинские организации для медицинского осмотра и обследования', u'1.1', u'Z00-Z13'),
     ( u'из них: обращения в связи с получением медицинских документов', u'1.1.1', u'Z02.7'),
@@ -250,7 +254,7 @@ CompRows_0_14 = [
     ( u'скрининговое обследование с целью выявления COVID-19', u'1.1.3', u'Z11.5'),
     ( u'потенциальная опасность для здоровья, связанная с инфекционными болезнями', u'1.2', u'Z20-Z29'),
     ( u'из них: контакт с больным COVID-19', u'1.2.1', u'Z20.8'),
-    ( u'из них: носительство возбудителя инфекционной болезни', u'1.2.2', u'Z22'),
+    ( u'носительство возбудителя инфекционной болезни', u'1.2.2', u'Z22'),
     ( u'из них: носительство возбудителя COVID-19', u'1.2.3', u'Z22.8'),
     ( u'обращения в медицинские организации в связи с обстоятельствами, относящимися к репродуктивной функции', u'1.3', u'Z30-Z39'),
     ( u'обращения в медицинские организации в связи с необходимостью проведения специфических процедур и получения медицинской помощи', u'1.4', u'Z40-Z54'),
@@ -261,35 +265,40 @@ CompRows_0_14 = [
     ( u'паллиативная помощь', u'1.4.2', u'Z51.5'),
     ( u'потенциальная опасность для здоровья, связанная с социально-экономическими и психосоциальными обстоятельствами', u'1.5', u'Z55-Z65'),
     ( u'обращения в медицинские организации в связи с другими обстоятельствами', u'1.6', u'Z70-Z76'),
-    ( u'обращения в учреждения здравоохранения для получения других консультаций и медицинских советов, не классифицированные в других рубриках', u'1.6.1', u'Z71'),
+    ( u'из них: обращения в организации здравоохранения для получения других консультаций и медицинских советов, не классифицированные в других рубриках', u'1.6.1', u'Z71'),
     ( u'консультирование и наблюдение по поводу алкоголизма', u'1.6.1.1', u'Z71.4'),
     ( u'консультирование и наблюдение по поводу наркомании', u'1.6.1.2', u'Z71.5'),
     ( u'консультирование и наблюдение по поводу курения', u'1.6.1.3', u'Z71.6'),
-    ( u'из них: проблемы, связанные с образом жизни:', u'1.6.2', u'Z72'),
+    ( u'из них: проблемы, связанные с образом жизни', u'1.6.2', u'Z72'),
     ( u'из них: употребление табака', u'1.6.2.1', u'Z72.0'),
     ( u'употребление алкоголя', u'1.6.2.2', u'Z72.1'),
     ( u'использование наркотиков', u'1.6.2.3', u'Z72.2'),
     ( u'склонность к азартным играм и пари', u'1.6.2.4', u'Z72.6'),
     ( u'потенциальная опасность для здоровья, связанная с личным или семейным анамнезом и определенными обстоятельствами, влияющими на здоровье', u'1.7', u'Z80-Z99'),
     ( u'из них: заболевания в семейном анамнезе', u'1.7.1', u'Z80-Z84'),
-    ( u'из них: наличие илеостомы, колостомы', u'1.7.2', u'Z93.2, Z93.3')
+    ( u'наличие илеостомы, колостомы', u'1.7.2', u'Z93.2, Z93.3')
 ]
 
 
-MainRowsToOneYear = [
+Rows1500 = [
     ( u'Зарегистрировано заболеваний - всего', u'1.0', u'A00-T98'),
     ( u'в том числе: некоторые инфекционные и паразитарные болезни', u'2.0', u'A00-B99'),
     ( u'из них: кишечные инфекции', u'2.1', u'A00-A09'),
     ( u'менингококковая инфекция', u'2.2', u'A39'),
     ( u'новообразования', u'3.0', u'C00-D48'),
     ( u'из них: злокачественные новообразования', u'3.1', u'C00-C96'),
-    ( u'из них: злокачественные новообразования лимфоидной, кроветворной и родственных им тканей', u'3.1.1', u'C81-C96'),
     ( u'болезни крови, кроветворных органов и отдельные нарушения, вовлекающие иммунный механизм', u'4.0', u'D50-D89'),
     ( u'из них: анемии', u'4.1', u'D50-D64'),
     ( u'болезни эндокринной системы, расстройства питания и нарушения обмена веществ', u'5.0', u'E00-E89'),
     ( u'из них: болезни щитовидной железы', u'5.1', u'E00-E07'),
     ( u'из них: синдром врожденной йодной недостаточности', u'5.1.1', u'E00'),
-    ( u'Врождённый гипотериоз ', u'5.1.2', u'E03.1'),
+    ( u'болезни щитовидной железы, связанные с йодной недостаточностью, и сходные состояния', u'5.1.2', u'E01'),
+    ( u'из них: диффузный (эндемический) зоб, связанный с йодной недостаточностью', u'5.1.2.1', u'E01.0'),
+    ( u'многоузловой (эндемический) зоб, связанный с йодной недостаточностью', u'5.1.2.2', u'E01.1'),
+    ( u'субклинический гипотиреоз вследствие йодной недостаточности', u'5.1.3', u'E02'),
+    ( u'другие формы гипотиреоза', u'5.1.4', u'E03'),
+    ( u'из них: врожденный гипотериоз', u'5.1.4.1', u'E03.1'),
+    ( u'другие формы нетоксического зоба', u'5.1.5', u'E04'),
     ( u'сахарный диабет', u'5.2', u'E10-E14'),
     ( u'гиперфункция гипофиза', u'5.3', u'E22'),
     ( u'адреногенитальные расстройства', u'5.6', u'E25'),
@@ -304,11 +313,11 @@ MainRowsToOneYear = [
     ( u'общие расстройства психологического развития', u'6.4', u'F84'),
     ( u'из них: детский аутизм, атипичный аутизм, синдром Ретта, дезинтегративное расстройство детского возраста', u'6.4.1', u'F84.0-3'),
     ( u'болезни нервной системы', u'7.0', u'G00-G98'),
-    ( u'из них: детский церебральный паралич', u'7.9.1', u'G80'),
+    ( u'из них: церебральный паралич', u'7.9.1', u'G80'),
     ( u'болезни глаза и его придаточного аппарата', u'8.0', u'H00-H59'),
-    ( u'преретинопатия', u'8.6', u'H35.1'),
+    ( u'из них: преретинопатия', u'8.6', u'H35.1'),
     ( u'болезни уха и сосцевидного отростка', u'9.0', u'H60-H95'),
-    ( u'кондуктивная и нейросенсорная потеря слуха', u'9.4', u'H90'),
+    ( u'из них: кондуктивная и нейросенсорная потеря слуха', u'9.4', u'H90'),
     ( u'болезни системы кровообращения', u'10.0', u'I00-I99'),
     ( u'болезни органов дыхания', u'11.0', u'J00-J98'),
     ( u'из них: острые респираторные инфекции верхних дыхательных путей', u'11.1', u'J00-J06'),
@@ -321,20 +330,20 @@ MainRowsToOneYear = [
     ( u'отдельные состояния, возникающие в перинатальном периоде', u'17.0', u'P05-P96'),
     ( u'из них: родовая травма', u'17.1', u'P10-P15'),
     ( u'внутричерепное нетравматическое кровоизлияние у плода и новорожденного', u'17.2', u'P52'),
-    ( u'другие нарушения  церебрального статуса у  новорожденного', u'17.3', u'P91'),
+    ( u'другие нарушения церебрального статуса у новорожденного', u'17.3', u'P91'),
     ( u'врожденные аномалии (пороки развития), деформации и хромосомные нарушения', u'18.0', u'Q00-Q99'),
-    ( u'из них: врожденные аномалии [пороки развития] нервной системы', u'18.1', u'Q00-Q07'),
+    ( u'из них: врожденные аномалии (пороки развития) нервной системы', u'18.1', u'Q00-Q07'),
     ( u'врожденные аномалии системы кровообращения', u'18.2', u'Q20-Q28'),
     ( u'расщелина губы и неба (заячья губа и волчья пасть)', u'18.3', u'Q35-Q37'),
     ( u'хромосомные аномалии, не классифицированные в других рубриках', u'18.4', u'Q90-Q99'),
     ( u'симптомы, признаки и отклонения от нормы, выявленные при клинических и лабораторных исследованиях, не классифицированные в других рубриках', u'19.0', u'R00-R99'),
     ( u'травмы, отравления и некоторые другие последствия воздействия внешних причин', u'20.0', u'S00-T98'),
     ( u'из них: открытые укушенные раны (только с кодом внешней причины W54)', u'20.1', u'S01, S11, S21, S31, S41, S51, S61, S71, S81, S91'),
-    ( u'COVID-19', u'21.0', u'U07.1, U07.2'),
-];
+    ( u'COVID-19', u'21', u'U07.1, U07.2'),
+]
 
 
-CompRowsToOneYear = [
+Rows1600 = [
     ( u'Всего', u'1.0', u'Z00-Z99'),
     ( u'из них: обращения в медицинские организации для медицинского осмотра и обследования', u'1.1', u'Z00-Z13'),
     ( u'из них: обращения в связи с получением медицинских документов', u'1.1.1', u'Z02.7'),
@@ -349,18 +358,18 @@ CompRowsToOneYear = [
     ( u'паллиативная помощь', u'1.4.2', u'Z51.5'),
     ( u'потенциальная опасность для здоровья, связанная с социально-экономическими и психосоциальными обстоятельствами', u'1.5', u'Z55-Z65'),
     ( u'обращения в медицинские организации в связи с другими обстоятельствами', u'1.6', u'Z70-Z76'),
-    ( u'из них проблемы, связанные с образом жизни ', u'1.6.1', u'Z72'),
+    ( u'из них: проблемы, связанные с образом жизни', u'1.6.1', u'Z72'),
     ( u'потенциальная опасность для здоровья, связанная с личным или семейным анамнезом и определенными обстоятельствами, влияющими на здоровье', u'1.7', u'Z80-Z99'),
     ( u'из них: заболевания в семейном анамнезе', u'1.7.1', u'Z80-Z84'),
-    ( u'из них: из них: глухота и потеря слуха', u'1.7.1.1', u'Z82.2'),
-    ( u'из них: наличие илеостомы, колостомы', u'1.7.2', u'Z93.2, Z93.3')
-];
-
+    ( u'из них: глухота и потеря слуха', u'1.7.1.1', u'Z82.2'),
+    ( u'наличие илеостомы, колостомы', u'1.7.2', u'Z93.2, Z93.3'),
+]
 
 def selectDataClient(begDate, endDate, eventPurposeId, eventTypeIdList, orgStructureIdList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params):
     stmt="""
 SELECT
    Diagnosis.client_id,
+   Diagnosis.MKB,
    (%s) AS firstInPeriod,
     EXISTS((SELECT rbm2.regionalCode
         FROM
@@ -385,7 +394,7 @@ FROM Diagnosis
 LEFT JOIN Client ON Client.id = Diagnosis.client_id
 %s
 WHERE %s
-GROUP BY Diagnosis.client_id, firstInPeriod
+GROUP BY Diagnosis.client_id, Diagnosis.MKB, firstInPeriod
 ORDER BY firstInPeriod DESC
     """
     db = QtGui.qApp.db
@@ -678,6 +687,7 @@ GROUP BY Diagnosis.client_id, clientAge, Diagnosis.MKB
 def selectDataToOneYear(begDate, endDate, eventPurposeId, eventTypeIdList, orgStructureIdList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params):
     stmt = u"""
 SELECT
+   Diagnosis.client_id,
    Diagnosis.MKB AS MKB,
    COUNT(*) AS sickCount,
     EXISTS(
@@ -694,15 +704,7 @@ SELECT
     ) AS hasAcuteDiagnostic,
    rbDiagnosisType.code AS diagnosisType,
    IF(DATE_ADD(Client.birthDate, INTERVAL 29 DAY) >= %(ageDate)s, 1, 0) AS dayAge,
-   Diagnosis.client_id,
    age(Client.birthDate, %(ageDate)s) AS clientAge,
-   EXISTS(SELECT rbResult.id
-   FROM
-   Diagnostic AS D1
-   INNER JOIN Event ON Event.id = D1.event_id
-   INNER JOIN rbResult ON rbResult.id = Event.result_id
-   WHERE D1.diagnosis_id = Diagnosis.id AND rbResult.continued = 0
-   ORDER BY Event.id) AS closedEvent,
    (SELECT IF(rbDispanser.code IN (2,6), 1, 0)
     FROM
     Diagnostic AS D1
@@ -745,7 +747,7 @@ LEFT JOIN Client ON Client.id = Diagnosis.client_id
 LEFT JOIN rbDiagnosisType    ON rbDiagnosisType.id = Diagnosis.diagnosisType_id
 WHERE Diagnosis.diagnosisType_id NOT IN (SELECT RBDT.id FROM rbDiagnosisType AS RBDT WHERE RBDT.code = '7' OR RBDT.code = '11')
 AND %(cond)s
-GROUP BY MKB, hasAcuteDiagnostic, diagnosisType, firstInPeriod, getObserved, getProfilactic, isNotPrimary, getAdultsDispans, closedEvent, dayAge, clientAge, Diagnosis.client_id
+GROUP BY Diagnosis.client_id, MKB, hasAcuteDiagnostic, diagnosisType, firstInPeriod, getObserved, getProfilactic, isNotPrimary, getAdultsDispans, dayAge, clientAge
     """
     db = QtGui.qApp.db
     tableDiagnosis  = db.table('Diagnosis')
@@ -1234,6 +1236,7 @@ GROUP BY MKB, clientAge, Diagnosis.client_id
 def selectData(begDate, endDate, eventPurposeId, eventTypeIdList, orgStructureIdList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params):
     stmt = u"""
 SELECT
+   Diagnosis.client_id,
    Diagnosis.MKB AS MKB,
    COUNT(*) AS sickCount,
     EXISTS(
@@ -1250,13 +1253,6 @@ SELECT
     ) AS hasFirstTimeDiagnostic,
    rbDiagnosisType.code AS diagnosisType,
    age(Client.birthDate, %(ageDate)s) AS clientAge,
-   EXISTS(SELECT rbResult.id
-   FROM
-   Diagnostic AS D1
-   INNER JOIN Event ON Event.id = D1.event_id
-   INNER JOIN rbResult ON rbResult.id = Event.result_id
-   WHERE D1.diagnosis_id = Diagnosis.id AND rbResult.continued = 0
-   ORDER BY Event.id) AS closedEvent,
    (SELECT IF(rbDispanser.code IN (2,6), 1, 0)
     FROM
     Diagnostic AS D1
@@ -1308,7 +1304,7 @@ LEFT JOIN Client ON Client.id = Diagnosis.client_id
 LEFT JOIN rbDiagnosisType    ON rbDiagnosisType.id = Diagnosis.diagnosisType_id
 WHERE Diagnosis.diagnosisType_id NOT IN (SELECT RBDT.id FROM rbDiagnosisType AS RBDT WHERE RBDT.code = '7' OR RBDT.code = '11')
 AND %(cond)s
-GROUP BY MKB, hasFirstTimeDiagnostic, diagnosisType, firstInPeriod, getObserved, getProfilactic, isNotPrimary, getAdultsDispans, closedEvent, clientAge
+GROUP BY Diagnosis.client_id, MKB, hasFirstTimeDiagnostic, diagnosisType, firstInPeriod, getObserved, getProfilactic, isNotPrimary, getAdultsDispans, clientAge
     """
     db = QtGui.qApp.db
     tableDiagnosis  = db.table('Diagnosis')
@@ -1819,15 +1815,15 @@ GROUP BY MKB, clientAge, Diagnosis.client_id
                             db.joinAnd(cond)))
 
 
-class CStatReportF12Children0_14_2022(CReport):
+class CStatReportF12Children0_14_2022(CStatReport):
     def __init__(self, parent):
-        CReport.__init__(self, parent)
+        CStatReport.__init__(self, parent)
         title = u'Ф.12. 1.Дети (0-14 лет включительно).'
-        self.setTitle(title, u'1.Дети (0-14 лет включительно).')
+        self.setTitle(title)
     
     
     def getDefaultParams(self):
-        result = CReport.getDefaultParams(self)
+        result = CStatReport.getDefaultParams(self)
         result['ageFrom'] = 0
         result['ageTo']   = 14
         return result
@@ -1904,8 +1900,8 @@ class CStatReportF12Children0_14_2022(CReport):
     
     
     def build(self, params):
-        mapMainRows = createMapCodeToRowIdx( [row[2] for row in MainRows_0_14] )
-        mapCompRows = createMapCodeToRowIdx( [row[2] for row in CompRows_0_14] )
+        mapRows1000 = createMapCodeToRowIdx( [row[2] for row in Rows1000] )
+        mapRows1100 = createMapCodeToRowIdx( [row[2] for row in Rows1100] )
         begDate = params.get('begDate', QDate())
         endDate = params.get('endDate', QDate())
         eventPurposeId = params.get('eventPurposeId', None)
@@ -1922,20 +1918,23 @@ class CStatReportF12Children0_14_2022(CReport):
         addressOrgStructureId = params.get('addressOrgStructure', None)
         locality = params.get('locality', 0)
         detailMKB = params.get('detailMKB', False)
-        reportLine = None
 
-        rowSize = 9
-        rowCompSize = 4
+        rowSize1000 = 9
+        rowSize1100 = 2
         if detailMKB:
-            reportMainData = {}  # { MKB: [reportLine] }
-            reportCompData = {}  # { MKB: [reportLine] }
+            reportData1000 = {}  # { MKB: [reportLine] }
+            reportData1100 = {}  # { MKB: [reportLine] }
         else:
-            reportMainData = [ [0]*rowSize for row in xrange(len(MainRows_0_14)) ]
-            reportCompData = [ [0]*rowCompSize for row in xrange(len(CompRows_0_14)) ]
+            reportData1000 = [ [0]*rowSize1000 for row in xrange(len(Rows1000)) ]
+            reportData1100 = [ [0]*rowSize1100 for row in xrange(len(Rows1100)) ]
         
         query = selectData(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
-        registered1004 = [0, 0, 0, 0]
-        registered1005 = [0, 0, 0, 0, 0, 0, 0, 0]
+        reportData1001 = [set(), set(), set(), set(), set()]
+        reportData1002 = [set(), set()]
+        reportData1003 = [set(), set()]
+        reportData1004 = [set(), 0, 0, 0, 0]
+        reportData1005 = [0, 0, 0, 0, 0, 0, 0, 0]
+        reportData1010 = [set(), set()]
         while query.next():
             record = query.record()
             clientId = forceRef(record.value('client_id'))
@@ -1945,27 +1944,24 @@ class CStatReportF12Children0_14_2022(CReport):
             hasFirstTimeDiagnostic = forceBool(record.value('hasFirstTimeDiagnostic'))
             diagnosisType = forceString(record.value('diagnosisType'))
             firstInPeriod = forceBool(record.value('firstInPeriod'))
-            closedEvent = forceBool(record.value('closedEvent'))
             getObserved = forceBool(record.value('getObserved'))
             getProfilactic = forceBool(record.value('getProfilactic'))
             getAdultsDispans = forceBool(record.value('getAdultsDispans'))
             isNotPrimary = forceBool(record.value('isNotPrimary'))
-            #isDead = forceBool(record.value('isDead'))
-            #deathMKB = normalizeMKB(forceString(record.value('deathMKB')))
             sex = forceInt(record.value('sex'))
             
             if MKB.startswith('E66') and sex == 1:
-                registered1005[0] += sickCount
+                reportData1005[0] += sickCount
                 if clientAge >= 0 and clientAge < 5:
-                    registered1005[1] += sickCount
+                    reportData1005[1] += sickCount
                 elif clientAge >= 5 and clientAge < 10:
-                    registered1005[2] += sickCount
+                    reportData1005[2] += sickCount
                 if MKB in ('E66.2'):
-                   registered1005[3] += sickCount
+                   reportData1005[3] += sickCount
                 if clientAge >= 0 and clientAge < 5:
-                    registered1005[4] += sickCount
+                    reportData1005[4] += sickCount
                 elif clientAge >= 5 and clientAge < 10:
-                    registered1005[5] += sickCount 
+                    reportData1005[5] += sickCount 
                 
             
             cols = [0]
@@ -1976,9 +1972,9 @@ class CStatReportF12Children0_14_2022(CReport):
             if hasFirstTimeDiagnostic: # острое и хроническое впервые установленное
                 cols.append(4)
                 if MKB.startswith('E66') and sex == 1:
-                    registered1005[6] += sickCount
+                    reportData1005[6] += sickCount
                     if MKB in ('E66.2'):
-                        registered1005[7] += sickCount
+                        reportData1005[7] += sickCount
                 if getAdultsDispans:
                     cols.append(6)
                 if getObserved:
@@ -1987,35 +1983,31 @@ class CStatReportF12Children0_14_2022(CReport):
                 cols.append(3)
                 cols.append(8)
                 if MKB.startswith('I'):
-                    registered1004[0] = registered1004[0] + sickCount
+                    reportData1004[1] += sickCount
             
 
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
+                reportLine = reportData1000.setdefault(MKB, [0]*rowSize1000)
                 for col in cols:
                     reportLine[col] += sickCount
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
+                for row in mapRows1000.get(MKB, []):
+                    reportLine = reportData1000[row]
                     for col in cols:
                         reportLine[col] += sickCount
 
             if diagnosisType == '98':
                 if detailMKB:
-                    reportLine = reportCompData.setdefault(MKB, [0]*rowCompSize)
+                    reportLine = reportData1100.setdefault(MKB, [0]*rowSize1100)
                     reportLine[0] += sickCount
                     if getProfilactic and isNotPrimary:
                         reportLine[1] += sickCount
-                    if closedEvent:
-                        reportLine[2] += sickCount
                 else:
-                    for row in mapCompRows.get(MKB, []):
-                        reportLine = reportCompData[row]
+                    for row in mapRows1100.get(MKB, []):
+                        reportLine = reportData1100[row]
                         reportLine[0] += sickCount
                         if getProfilactic and isNotPrimary:
                             reportLine[1] += sickCount
-                        if closedEvent:
-                            reportLine[2] += sickCount
         
         sex = params.get('sex', 0)
         queryRemove = selectRemoveDispData(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
@@ -2031,20 +2023,20 @@ class CStatReportF12Children0_14_2022(CReport):
             cols = [7]
             
             if MKB.startswith('I'):
-                registered1004[1] = registered1004[1] + sickCount
+                reportData1004[2] += sickCount
                 if isDead:
-                    registered1004[2] = registered1004[2] + sickCount
+                    reportData1004[3] += sickCount
                     if deathMKB.startswith('I'):
-                        registered1004[3] = registered1004[3] + sickCount
+                        reportData1004[4] += sickCount
                         
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
+                reportLine = reportData1000.setdefault(MKB, [0]*rowSize1000)
                 for col in cols:
                     reportLine[col] += sickCount
                     reportLine[8] -= sickCount
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
+                for row in mapRows1000.get(MKB, []):
+                    reportLine = reportData1000[row]
                     for col in cols:
                         reportLine[col] += sickCount
                         reportLine[8] -= sickCount
@@ -2054,80 +2046,73 @@ class CStatReportF12Children0_14_2022(CReport):
             record = queryObserved.record()
             MKB = normalizeMKB(forceString(record.value('MKB')))
             sickCount = forceInt(record.value('sickCount'))
-            #isDead = forceBool(record.value('isDead'))
-            #deathMKB = normalizeMKB(forceString(record.value('deathMKB')))
             
             cols = [3, 8]
             if MKB.startswith('I'):
-                registered1004[0] = registered1004[0] + sickCount  
+                reportData1004[1] += sickCount  
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
+                reportLine = reportData1000.setdefault(MKB, [0]*rowSize1000)
                 for col in cols:
                     reportLine[col] += sickCount
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
+                for row in mapRows1000.get(MKB, []):
+                    reportLine = reportData1000[row]
                     for col in cols:
                         reportLine[col] += sickCount
         
-        registeredAll = 0
-        registeredFirst = 0
-        registeredFirstNeedDisp = 0
-        registeredFirstDisp = 0
-        clientIdList = []
         queryClient = selectDataClient(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
         while queryClient.next():
             record = queryClient.record()
-            clientId  = forceRef(record.value('client_id'))
+            clientId = forceRef(record.value('client_id'))
+            MKB = normalizeMKB(forceString(record.value('MKB')))
             firstInPeriod = forceBool(record.value('firstInPeriod'))
             getAdultsDispans = forceBool(record.value('getAdultsDispans'))
             getObserved = forceBool(record.value('getObserved'))
-            if clientId and clientId not in clientIdList:
-                clientIdList.append(clientId)
-                registeredAll += 1
-                if firstInPeriod:
-                   registeredFirst += 1
-                   if getAdultsDispans:
-                       registeredFirstNeedDisp += 1
-                       if getObserved:
-                           registeredFirstDisp += 1
-                           
-                   
-        clientIdList = []
-        consistsByEnd = [0, 0, 0, 0, 0]
-        clientIdFor1003List1 = {}
-        clientIdFor1003List2 = {}
+            reportData1001[0].add(clientId)
+            if firstInPeriod:
+                reportData1001[1].add(clientId)
+                if getAdultsDispans:
+                    reportData1001[3].add(clientId)
+                    if getObserved:
+                        reportData1001[4].add(clientId)
+            if MKB.startswith('I'):
+                reportData1004[0].add(clientId)
+            if MKB == 'R63.5':
+                reportData1010[0].add(clientId)
+            if MKB == 'E88.8':
+                reportData1010[1].add(clientId)
+        
+        clientIdSetB18 = set()
+        clientIdSetK74_6 = set()
+        clientIdSetC22_0 = set()
         queryObservedClient = selectObservedDataClient(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
         while queryObservedClient.next():
             record = queryObservedClient.record()
             clientId = forceRef(record.value('client_id'))
+            if not clientId:
+                continue
             clientAge = forceInt(record.value('clientAge'))
             MKB = normalizeMKB(forceString(record.value('MKB')))
-            if clientId and MKB in [u'B18.2', u'B18.1', u'B18', u'B18.8', u'B18.9', u'K74.6']:
-                clientIdFor10031 = clientIdFor1003List1.setdefault(clientId, [])
-                if MKB not in clientIdFor10031:
-                    clientIdFor10031.append(MKB)
-            if clientId and MKB in [u'B18.2', u'B18.1', u'B18', u'B18.8', u'B18.9', u'C22.0']:
-                clientIdFor10032 = clientIdFor1003List2.setdefault(clientId, [])
-                if MKB not in clientIdFor10032:
-                    clientIdFor10032.append(MKB)
-            if clientId and clientId not in clientIdList:
-                clientIdList.append(clientId)
-                consistsByEnd[0] += 1
-                if clientAge >= 0 and clientAge < 5:
-                    consistsByEnd[1] += 1
-                elif clientAge >= 5 and clientAge < 10:
-                    consistsByEnd[2] += 1
-        for clientIdFor10031 in clientIdFor1003List1.values():
-            consistsByEnd[3] += (1 if len(clientIdFor10031) == 2 else 0)
-        for clientIdFor10032 in clientIdFor1003List2.values():
-            consistsByEnd[4] += (1 if len(clientIdFor10032) == 2 else 0)
+            reportData1001[2].add(clientId)
+            if clientAge >= 0 and clientAge < 5:
+                reportData1002[0].add(clientId)
+            elif clientAge >= 5 and clientAge < 10:
+                reportData1002[1].add(clientId)
+            if MKB in [u'B18.2', u'B18.1', u'B18', u'B18.8', u'B18.9']:
+                clientIdSetB18.add(clientId)
+            if MKB == u'K74.6':
+                clientIdSetK74_6.add(clientId)
+            if MKB == u'C22.0':
+                clientIdSetC22_0.add(clientId)
+        reportData1003[0] = clientIdSetB18 & clientIdSetK74_6
+        reportData1003[1] = clientIdSetB18 & clientIdSetC22_0
         
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
         cursor.setCharFormat(CReportBase.ReportTitle)
-        cursor.insertText(self.title())
+        cursor.insertText(u'Раздел 1. Дети (0-14 лет включительно)')
         cursor.insertBlock()
+        cursor.setCharFormat(CReportBase.ReportBody)
         chkFilterAttachType = params.get('chkFilterAttachType', False)
         dead = params.get('dead', False)
         chkFilterAttach = params.get('chkFilterAttach', False)
@@ -2140,42 +2125,33 @@ class CStatReportF12Children0_14_2022(CReport):
         if params.get('isFilterAddress', False):
             self.dumpParamsAdress(cursor, params)
         self.dumpParams(cursor, params)
-        cursor.insertBlock()
-        cursor.insertText(u'(1000)')
-        cursor.insertBlock()
 
-        tableColumns = [
-            ('25%', [u'Наименование классов и отдельных болезней', u'', u'', u'1'], CReportBase.AlignLeft),
-            ('5%',  [u'№ строки', u'', u'', u'2'], CReportBase.AlignLeft),
-            ('16%', [u'Код по МКБ-10 пересмотра', u'', u'', u'3'], CReportBase.AlignLeft),
-            ('6%',  [u'Зарегистрировано заболеваний', u'всего, ед', u'', u'4'], CReportBase.AlignRight),
-            ('6%',  [u'', u'из них(из гр. 4):', u'в возрасте 0 - 4 года', u'5'], CReportBase.AlignRight),
-            ('6%',  [u'', u'', u'в возрасте 5 - 9 лет', u'6'], CReportBase.AlignRight),
-            ('6%',  [u'', u'из них(из гр. 4):', u'взято под диспансерное наблюдение, чел', u'7'], CReportBase.AlignRight),
-            ('6%',  [u'', u'', u'с впервые в жизни установленным диагнозом, ед', u'8'], CReportBase.AlignRight),
-            ('6%',  [u'', u'из заболеваний с впервые в жизни установленным диагнозом (из гр. 8):', u'взято под диспансерное наблюдение, чел', u'9'], CReportBase.AlignRight),
-            ('6%',  [u'', u'', u'выявлено при профосмотре', u'10'], CReportBase.AlignRight),
-            ('6%',  [u'Снято с диспансерного наблюдения, чел', u'', u'', u'11'], CReportBase.AlignRight),
-            ('6%',  [u'Состоит на д.н. на конец периода, чел', u'', u'', u'12'], CReportBase.AlignRight)
-            ]
-
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0, 0, 3, 1) # Наименование
-        table.mergeCells(0, 1, 3, 1) # № стр.
-        table.mergeCells(0, 2, 3, 1) # Код МКБ
-        table.mergeCells(0, 3, 1, 7) # Всего
-        table.mergeCells(1, 3, 2, 1) # Всего
-        table.mergeCells(1, 4, 1, 2)
-        table.mergeCells(1, 6, 1, 2)
-        table.mergeCells(1, 7, 1, 2)
-        table.mergeCells(1, 8, 1, 2)
-        table.mergeCells(0, 9, 3, 1)
-        table.mergeCells(0, 10, 3, 1)
-        table.mergeCells(0, 11, 3, 1)
+        table = self.createTable(cursor, '(1000)', u'', (
+            (u'Наименование классов и отдельных болезней', '1', '25%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '5%', CReportBase.AlignLeft),
+            (u'Код по МКБ-10', '3', '16%', CReportBase.AlignLeft),
+            (u'Зарегистрировано заболеваний', (
+                (u'Всего, ед', '4'),
+                (u'из них (из гр. 4):', (
+                    (u'в возрасте 0 - 4 года', '5'),
+                    (u'в возрасте 5 - 9 лет', '6'),
+                )),
+                (u'из них (из гр. 4):', (
+                    (u'взято под диспансерное наблюдение, чел', '8'),
+                    (u'с впервые в жизни установленным диагнозом, чел', '9')
+                )),
+                (u'из заболеваний с впервые в жизни установленным диагнозом (из гр. 9):', (
+                    (u'взято под диспансерное наблюдение, чел', '10'),
+                    (u'выявлено при профосмотре, чел', '11'),
+                )),
+            )),
+            (u'Снято с диспансерного наблюдения, чел', '14'),
+            (u'Состоит под диспансерным наблюдением на конец отчетного года, чел', '15'),
+        ))
 
         if detailMKB:
-            for row, MKB in enumerate(sorted(reportMainData.keys())):
-                reportLine = reportMainData[MKB]
+            for row, MKB in enumerate(sorted(reportData1000.keys())):
+                reportLine = reportData1000[MKB]
                 if not MKB:
                     MKBDescr, MKB = u'', u'Не указано'
                 else:
@@ -2186,107 +2162,94 @@ class CStatReportF12Children0_14_2022(CReport):
                 table.setText(i, 0, MKBDescr)
                 table.setText(i, 1, row+1)
                 table.setText(i, 2, MKB)
-                for col in xrange(rowSize):
+                for col in xrange(rowSize1000):
                     table.setText(i, 3+col, reportLine[col])
         else:
-            for row, rowDescr in enumerate(MainRows_0_14):
-                reportLine = reportMainData[row]
+            for row, rowDescr in enumerate(Rows1000):
+                reportLine = reportData1000[row]
                 i = table.addRow()
                 table.setText(i, 0, rowDescr[0])
                 table.setText(i, 1, rowDescr[1])
                 table.setText(i, 2, rowDescr[2])
-                for col in xrange(rowSize):
+                for col in xrange(rowSize1000):
                     table.setText(i, 3+col, reportLine[col])
         cursor.movePosition(QtGui.QTextCursor.End)
+        
+        self.createSubTable(cursor, u'(1001)', u'',
+            u'Число физических лиц зарегистрированных пациентов - всего (1) {}, '
+            u'из них с диагнозом, установленным впервые в жизни (2) {}, '
+            u'состоит под диспансерным наблюдением на конец отчетного года (из гр. 15, стр. 1.0) (3) {}, '
+            u'из общего числа зарегистрированных пациентов с диагнозом, установленным впервые в жизни (из гр. 2), выявлено при профосмотре и подлежало диспансерному наблюдению (4) {}, '
+            u'из них находилось под диспансерным наблюдением в отчетном году (из гр. 4) (5) {}.',
+            reportData1001)
+        self.createSubTable(cursor, u'(1002)', u'',
+            u'Состоит под диспансерным  наблюдением  на конец отчетного года (из стр. 1.0 гр. 15) детей в возрасте: '
+            u'0—4 года (1) {}, '
+            u'5—9 лет (2) {}',
+            reportData1002)
+        self.createSubTable(cursor, u'(1003)', u'',
+            u'Из числа пациентов, состоящих на конец отчетного года под диспансерным наблюдением (гр. 15): '
+            u'состоит под диспансерным наблюдением лиц с хроническим вирусным гепатитом (B18) и циррозом печени (K74.6) одновременно (1) {}; '
+            u'с хроническим вирусным гепатитом (B18) и гепатоцеллюлярным раком (C22.0) одновременно (2) {}',
+            reportData1003)
+        self.createSubTable(cursor, u'(1004)', u'',
+            u'Число физических лиц с болезнями системы кровообращения (1) {}, '
+            u'из них, состоявших под диспансерным наблюдением по поводу болезней системы кровообращения (из гр. 1) (2) {}, '
+            u'из них снято с диспансерного наблюдения (из гр. 2) (3) {}, '
+            u'из них умерло (из гр. 3) (4) {}, '
+            u'из них умерло от болезней системы кровообращения (из гр. 4) (5) {}. ',
+            reportData1004)
+        self.createSubTable(cursor, u'(1005)', u'',
+            u'Число зарегистрированных заболеваний ожирением (из гр. 4 стр. 5.11) у мальчиков всего (1) {}, '
+            u'из них в возрасте 0—4 года (2) {}, '
+            u'5—9 лет (3) {}, '
+            u'крайняя степень ожирения (из гр. 4 стр. 5.11.1) у мальчиков всего (4) {}, '
+            u'из них в возрасте 0—4 года (5) {}, '
+            u'5—9 лет (6) {}, '
+            u'число с впервые в жизни установленным диагнозом ожирение (из гр. 9 стр. 5.11) у мальчиков (7) {}, '
+            u'крайняя степень ожирения (из гр. 9 стр. 5.11.1) у мальчиков (8) {}. ',
+            reportData1005)
+        self.createSubTable(cursor, u'(1006)', u'',
+            u'Число пациентов, имеющих право в отчетном году на обеспечение системами непрерывного мониторинга глюкозы (1) {}, '
+            u'из них число пациентов, обеспеченных в отчетном году системами непрерывного мониторинга глюкозы (2) {}, '
+            u'число детей с сахарным диабетом 1 типа, находящихся на помповой инсулинотерапии в отчетном году (3) {}.',
+            [None] * 3)
+        self.createSubTable(cursor, u'(1007)', u'',
+            u'Число детей (физических лиц) с сахарным диабетом 1 или 2 типа, состоявших под диспансерным наблюдением в отчетном периоде (из гр. 8 строк 5.2.3 и 5.2.4), '
+            u'которым однократно или более раз проводилось измерение гликированного гемоглобина с помощью лабораторных методов в отчетном периоде (1) {}, '
+            u'и по результатам последнего исследования в отчетном году, уровень гликированного гемоглобина составил не более 7,0% (из гр. 1) (2) {}.',
+            [None] * 2)
+        self.createSubTable(cursor, u'(1009)', u'',
+            u'Число детей (физических лиц) с сахарным диабетом 1 или 2 типа, состоявших под диспансерным наблюдением в отчетном периоде (из гр. 8 строк 5.2.3 и 5.2.4), '
+            u'которым в полном объеме оказаны медицинские услуги в рамках диспансерного наблюдения в созданных и оснащенных в ходе федерального проекта региональных медицинских организациях '
+            u'и других медицинских организациях, осуществляющих диспансерное наблюдение (1) {}.',
+            [None])
+        self.createSubTable(cursor, u'(1010)', u'',
+            u'Число физических лиц с анормальной прибавкой массы тела (R63.5) всего (1) {}, '
+            u'другие уточненные нарушения обмена веществ (E88.8) (2) {}',
+            reportData1010)
+
         cursor.insertBlock()
-        cursor.insertBlock()
-        cursor.insertText(self.format1001(registeredAll, registeredFirst, consistsByEnd[0], registeredFirstNeedDisp, registeredFirstDisp))
-        cursor.insertBlock()
-        cursor.insertText(u'(1002) Состоит под диспансерным  наблюдением  на конец отчетного года (из стр. 1.0 гр. 12) детей в возрасте: 0 - 4 года - %d, 5 - 9 лет - %d'%(consistsByEnd[1], consistsByEnd[2]))
-        cursor.insertBlock()
-        cursor.insertText(u'(1003) Из числа пациентов, состоящих на конец отчетного года под диспансерным наблюдением (гр. 12): состоит под диспансерным наблюдением лиц с хроническим вирусным гепатитом (B18) и циррозом печени (K74.6) одновременно %d чел.; с хроническим вирусным гепатитом (B18) и гепатоцеллюлярным раком (C22.0) одновременно %d чел.'%(consistsByEnd[3], consistsByEnd[4]))
-        cursor.insertBlock()
-        cursor.insertText(
-            u'(1004) Число лиц с болезнями системы кровообращения, состоявших под диспансерным наблюдением (стр. 10.0 гр. 7) 1 - {}, ' \
-            u'из них снято 2 - {}, ' \
-            u'из них умерло (из графы 2) 3 - {}, ' \
-            u'из них умерло от болезней системы кровообращения (из графы 3) 4 - {}. '.format(
-                registered1004[0], 
-                registered1004[1], 
-                registered1004[2], 
-                registered1004[3]))
-        cursor.insertBlock()
-        cursor.insertText(
-            u'(1005) Число зарегистрированных заболеваний ожирением (из гр. 4 стр. 5.10) у мальчиков всего 1 - {}, ' \
-            u'из них в возрасте 0—4 года 2 - {}, ' \
-            u'5—9 лет 3 - {}, ' \
-            u'крайняя степень ожирения (из гр. 4 стр. 5.10.1) у мальчиков всего 4 - {}, ' \
-            u'из них в возрасте 0—4 года 5 - {}, ' \
-            u'5—9 лет 6 - {}, ' \
-            u'число с впервые в жизни установленным диагнозом ожирение (из гр. 9 стр. 5.10) у мальчиков 7 - {}, ' \
-            u'крайняя степень ожирения (из гр. 9 стр. 5.10.1) у мальчиков 8 - {}. '.format(
-                registered1005[0], 
-                registered1005[1], 
-                registered1005[2], 
-                registered1005[3],
-                registered1005[4],
-                registered1005[5],
-                registered1005[6],
-                registered1005[7],
-                ))
-        cursor.insertBlock()
-        cursor.insertText(
-            u'(1006) Число детей (физических лиц) с сахарным диабетом 1 типа, состоявших под диспансерным наблюдением в отчетном периоде (из гр. 8 строки 5.2.3), обеспечено системами непрерывного мониторинга глюкозы крови 1  - {}' \
-                .format(
-                ''#registered1006
-                ))
-        cursor.insertBlock()
-        cursor.insertText(
-            u'(1007) Число детей (физических лиц) с сахарным диабетом 1 или 2 типа, состоявших под диспансерным наблюдением в отчетном периоде (из гр. 8 строк 5.2.3 и 5.2.4), которым однократно или более раз проводилось измерение гликированного гемоглобина с помощью лабораторных методов в отчетном периоде 1 - {} ' \
-            u'и по результатам последнего исследования в отчетном году, уровень гликорованного гемоглобина составил не более 7.0% (из гр.1) 2 - {}.' \
-                .format(
-                '',#registered1007[0],
-                ''#registered1007[1]
-                ))
-        cursor.insertBlock()
-        cursor.insertText(
-            u'(1009) Число детей (физических лиц) с сахарным диабетом 1 или 2 типа, состоявших под диспансерным наблюдением в отчетном периоде (из гр. 8 строк 5.2.3 и 5.2.4), которым в полном объеме оказаны медицинские услуги в рамках диспансерного наблюдения в созданных и оснащенных в ходе федерального проекта региональных медицинских организациях и других медицинских организациях, осуществляющих диспансерное наблюдение 1 - {}__________' \
-                .format(
-                ''#registered1009
-                ))
-        cursor.insertBlock()
-        cursor.movePosition(QtGui.QTextCursor.End)
         cursor.setCharFormat(CReportBase.ReportTitle)
         cursor.insertBlock()
-        cursor.insertText(u'Дети (до 14 лет включительно).')
+        cursor.insertText(u'Подраздел 1.1 Дети (до 14 лет включительно).')
         cursor.insertBlock()
-        cursor.insertText(u'ФАКТОРЫ, ВЛИЯЮЩИЕ НА СОСТОЯНИЕ ЗДОРОВЬЯ НАСЕЛЕНИЯ')
-        cursor.insertBlock()
-        cursor.insertText(u'И ОБРАЩЕНИЯ В МЕДИЦИНСКИЕ ОРГАНИЗАЦИИ (С ПРОФИЛАКТИЧЕСКОЙ И ИНЫМИ ЦЕЛЯМИ), единица')
+        cursor.insertText(u'Факторы, влияющие на состояние здоровья населения и обращения в медицинские организации (с профилактической и иными целями), единица')
         cursor.insertBlock()
         cursor.setCharFormat(CReportBase.ReportBody)
-        cursor.insertBlock()
-        cursor.insertText(u'(1100)')
-        cursor.insertBlock()
-
-        tableColumns = [
-            ('30%', [u'Наименование', u'', u'1'], CReportBase.AlignLeft),
-            ('10%', [u'№ строки', u'', u'2'], CReportBase.AlignLeft),
-            ('15%', [u'Код МКБ-10', u'', u'3'], CReportBase.AlignLeft),
-            ('15%', [u'Обращения', u'всего', u'4'], CReportBase.AlignRight),
-            ('15%', [u'', u'из них: повторные', u'5'], CReportBase.AlignRight),
-            ('15%', [u'', u'законченные случаи', u'6'], CReportBase.AlignRight),
-            ]
-
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0, 0, 2, 1)
-        table.mergeCells(0, 1, 2, 1)
-        table.mergeCells(0, 2, 2, 1)
-        table.mergeCells(0, 3, 1, 3)
-
+        
+        table = self.createTable(cursor, '(1100)', u'', (
+            (u'Наименование', '1', '30%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '10%', CReportBase.AlignLeft),
+            (u'Код МКБ-10', '3', '15%', CReportBase.AlignLeft),
+            (u'Обращения', (
+                (u'всего', '4'),
+                (u'из них повторные', '5'),
+            )),
+        ))
         if detailMKB:
-            for row, MKB in enumerate(sorted(reportCompData.keys())):
-                reportLine = reportCompData[MKB]
+            for row, MKB in enumerate(sorted(reportData1100.keys())):
+                reportLine = reportData1100[MKB]
                 if not MKB:
                     MKBDescr, MKB = u'', u'Не указано'
                 else:
@@ -2297,50 +2260,29 @@ class CStatReportF12Children0_14_2022(CReport):
                 table.setText(i, 0, MKBDescr)
                 table.setText(i, 1, row+1)
                 table.setText(i, 2, MKB)
-                table.setText(i, 3, reportLine[0])
-                table.setText(i, 4, reportLine[1])
-                table.setText(i, 5, reportLine[2])
+                for col in xrange(rowSize1100):
+                    table.setText(i, 3+col, reportLine[col])
         else:
-            for row, rowDescr in enumerate(CompRows_0_14):
-                reportLine = reportCompData[row]
+            for row, rowDescr in enumerate(Rows1100):
+                reportLine = reportData1100[row]
                 i = table.addRow()
                 table.setText(i, 0, rowDescr[0])
                 table.setText(i, 1, rowDescr[1])
                 table.setText(i, 2, rowDescr[2])
-                table.setText(i, 3, reportLine[0])
-                table.setText(i, 4, reportLine[1])
-                table.setText(i, 5, reportLine[2])
+                for col in xrange(rowSize1100):
+                    table.setText(i, 3+col, reportLine[col])
         
-        cursor = doc.find(u'(стр. 10.0 гр. 8)')
-        if cursor:
-            cursor.removeSelectedText()
-            cursor.insertText(u'(стр. 10 гр. 7)')
         return doc
 
 
-    def format1001(self, registeredAll, registeredFirst, consistsByEnd, registeredFirstNeedDisp, registeredFirstDisp):
-        return (u'(1001) Число физических лиц зарегистрированных пациентов - Всего (из гр.4, стр.1.0) 1 - {}, ' \
-                u'из них с диагнозом, установленным впервые в жизни (из гр.8, стр.1.0) 2 - {}, ' \
-                u'состоит под диспансерным наблюдением на конец отчетного года (из гр.12, стр.1.0) 3 - {}, ' \
-                u'из общего числа зарегистрированных пациентов с диагнозом, установленным впервые в жизни (из гр.2), выявлено при профосмотре и подлежало диспансерному наблюдению 4 - {}, ' \
-                u'из них находилось под диспансерным наблюдением в отчетном году (из гр.4) 5 - {}.' \
-                ).format(registeredAll, registeredFirst, consistsByEnd, registeredFirstNeedDisp, registeredFirstDisp)
-
-
-class CStatReportF12Children0_1_2022(CReport):
+class CStatReportF12Children0_1_2022(CStatReport):
     def __init__(self, parent):
-        CReport.__init__(self, parent)
-        self.resAll4 = 0
-        self.res5 = 0
-        self.res1011 = 0
-        self.res10 = 0
-        self.res1819 = 0
-        self.res18 = 0
+        CStatReport.__init__(self, parent)
         self.setTitle(u'Дети первых трех лет жизни')
     
     
     def getDefaultParams(self):
-        result = CReport.getDefaultParams(self)
+        result = CStatReport.getDefaultParams(self)
         result['ageFrom'] = 0
         result['ageTo']   = 3
         return result
@@ -2416,67 +2358,31 @@ class CStatReportF12Children0_1_2022(CReport):
             cursor.movePosition(QtGui.QTextCursor.End)
 
 
-    def processReportLine(self, row, reportLine, clientId, clientIdDict, cols, sickCount):
+    def processReportLine1500(self, row, reportLine1500, reportData1601, clientId, cols, sickCount):
         for col in cols:
-            reportLine[col] += sickCount
+            reportLine1500[col] += sickCount
             if row == 0 and clientId:
                 if col == 0:
-                    clientIdList = clientIdDict.get('resAll4', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['resAll4'] = clientIdList
-                        self.resAll4 += 1
+                    reportData1601[0].add(clientId)
                 elif col == 1:
-                    clientIdList = clientIdDict.get('res5', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res5'] = clientIdList
-                        self.res5 += 1
+                    reportData1601[1].add(clientId)
                 elif col == 6:
-                    clientIdList = clientIdDict.get('res10', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res10'] = clientIdList
-                        self.res10 += 1
-                    clientIdList = clientIdDict.get('res1011', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res1011'] = clientIdList
-                        self.res1011 += 1
+                    reportData1601[2].add(clientId)
+                    reportData1601[3].add(clientId)
                 elif col == 7:
-                    clientIdList = clientIdDict.get('res1011', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res1011'] = clientIdList
-                        self.res1011 += 1
+                    reportData1601[3].add(clientId)
                 elif col == 14:
-                    clientIdList = clientIdDict.get('res18', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res18'] = clientIdList
-                        self.res18 += 1
-                    clientIdList = clientIdDict.get('res1819', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res1819'] = clientIdList
-                        self.res1819 += 1
+                    reportData1601[4].add(clientId)
+                    reportData1601[5].add(clientId)
                 elif col == 15:
-                    clientIdList = clientIdDict.get('res1819', [])
-                    if clientId not in clientIdList:
-                        clientIdList.append(clientId)
-                        clientIdDict['res1819'] = clientIdList
-                        self.res1819 += 1
+                    reportData1601[5].add(clientId)
                 elif col == 12 or col == 13:
-                    clientIdList = clientIdDict.get('res1819', [])
-                    if clientId in clientIdList:
-                        clientIdList.remove(clientId)
-                        clientIdDict['res1819'] = clientIdList
-                        self.res1819 -= 1
+                    reportData1601[5].discard(clientId)
                     
     
     def build(self, params):
-        mapMainRows = createMapCodeToRowIdx( [row[2] for row in MainRowsToOneYear] )
-        mapCompRows = createMapCodeToRowIdx( [row[2] for row in CompRowsToOneYear] )
+        mapRows1500 = createMapCodeToRowIdx( [row[2] for row in Rows1500] )
+        mapRows1600 = createMapCodeToRowIdx( [row[2] for row in Rows1600] )
 
         registeredInPeriod = True
         begDate = params.get('begDate', QDate())
@@ -2497,21 +2403,18 @@ class CStatReportF12Children0_1_2022(CReport):
         detailMKB = params.get('detailMKB', False)
         reportLine = None
 
-        self.resAll4 = 0
-        self.res5 = 0
-        self.res1011 = 0
-        self.res10 = 0
-        self.res1819 = 0
-        self.res18 = 0
-        rowSize = 16
-        rowCompSize = 4
-        clientIdDict = {}
+        rowSize1500 = 16
+        rowSize1600 = 2
         if detailMKB:
-            reportMainData = {}  # { MKB: [reportLine] }
-            reportCompData = {}  # { MKB: [reportLine] }
+            reportData1500 = {}  # { MKB: [reportLine] }
+            reportData1600 = {}  # { MKB: [reportLine] }
         else:
-            reportMainData = [ [0]*rowSize for row in xrange(len(MainRowsToOneYear)) ]
-            reportCompData = [ [0]*rowCompSize for row in xrange(len(CompRowsToOneYear)) ]
+            reportData1500 = [ [0]*rowSize1500 for row in xrange(len(Rows1500)) ]
+            reportData1600 = [ [0]*rowSize1600 for row in xrange(len(Rows1600)) ]
+        reportData1601 = [set() for _ in xrange(6)]
+        reportData1602 = [set()]
+        reportData1610 = [set(), set()]
+        reportData1650 = [0]
         query = selectDataToOneYear(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
         while query.next():
             record              = query.record()
@@ -2523,7 +2426,6 @@ class CStatReportF12Children0_1_2022(CReport):
             hasAcuteDiagnostic  = forceBool(record.value('hasAcuteDiagnostic'))
             diagnosisType       = forceString(record.value('diagnosisType'))
             firstInPeriod       = forceBool(record.value('firstInPeriod'))
-            closedEvent         = forceBool(record.value('closedEvent'))
             getObserved         = forceBool(record.value('getObserved'))
             getProfilactic      = forceBool(record.value('getProfilactic'))
             getAdultsDispans    = forceBool(record.value('getAdultsDispans'))
@@ -2572,34 +2474,38 @@ class CStatReportF12Children0_1_2022(CReport):
                     cols.append(14)
                 elif clientAge >= 1 and clientAge < 3:
                     cols.append(5)
-                    cols.append(15)      
+                    cols.append(15)
 
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
-                self.processReportLine(row, reportLine, clientId, clientIdDict, cols, sickCount)
+                reportLine = reportData1500.setdefault(MKB, [0]*rowSize1500)
+                self.processReportLine1500(row, reportLine, reportData1601, clientId, cols, sickCount)
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
-                    self.processReportLine(row, reportLine, clientId, clientIdDict, cols, sickCount)
+                for row in mapRows1500.get(MKB, []):
+                    reportLine = reportData1500[row]
+                    self.processReportLine1500(row, reportLine, reportData1601, clientId, cols, sickCount)
 
             if diagnosisType == '98':
                 if detailMKB:
-                    reportLine = reportCompData.setdefault(MKB, [0]*rowCompSize)
+                    reportLine = reportData1600.setdefault(MKB, [0]*rowSize1600)
                     reportLine[0] += sickCount
                     if getProfilactic and isNotPrimary:
                         reportLine[1] += sickCount
-                    if closedEvent:
-                        reportLine[2] += sickCount
                 else:
-                    for row in mapCompRows.get(MKB, []):
-                        reportLine = reportCompData[row]
+                    for row in mapRows1600.get(MKB, []):
+                        reportLine = reportData1600[row]
                         reportLine[0] += sickCount
                         if getProfilactic and isNotPrimary:
                             reportLine[1] += sickCount
-                        if closedEvent:
-                            reportLine[2] += firstInPeriod
 
-        clientIdDict = {}
+            if clientAge == 1 and ('E10' <= MKB[:3] <= 'E14'):
+                reportData1602[0].add(clientId)
+            if clientAge < 3 and MKB == 'R63.5':
+                reportData1610[0].add(clientId)
+            if clientAge < 3 and MKB == 'E88.8':
+                reportData1610[1].add(clientId)
+            if MKB == u'Z82.2':
+                reportData1650[0] += sickCount
+                
         queryRemove = selectRemoveDispToOneYear(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
         while queryRemove.next():
             record = queryRemove.record()
@@ -2615,22 +2521,21 @@ class CStatReportF12Children0_1_2022(CReport):
                 cols.append(13) 
                 
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
-                self.processReportLine(row, reportLine, clientId, clientIdDict, cols, sickCount)
+                reportLine = reportData1500.setdefault(MKB, [0]*rowSize1500)
+                self.processReportLine1500(row, reportLine, reportData1601, clientId, cols, sickCount)
                 if clientAge >= 0 and clientAge < 1:
                     reportLine[14] -= sickCount
                 elif clientAge >= 1 and clientAge < 3:
                     reportLine[15] -= sickCount
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
-                    self.processReportLine(row, reportLine, clientId, clientIdDict, cols, sickCount)
+                for row in mapRows1500.get(MKB, []):
+                    reportLine = reportData1500[row]
+                    self.processReportLine1500(row, reportLine, reportData1601, clientId, cols, sickCount)
                     if clientAge >= 0 and clientAge < 1:
                         reportLine[14] -= sickCount
                     elif clientAge >= 1 and clientAge < 3:
                         reportLine[15] -= sickCount
-
-        clientIdDict = {}
+                        
         queryObserved = selectObservedToOneYear(begDate, endDate, eventPurposeId, eventTypeList, orgStructureList, personId, sex, ageFrom, ageTo, socStatusClassId, socStatusTypeId, isFilterAddressOrgStructure, addrType, addressOrgStructureId, locality, params)
         while queryObserved.next():
             record = queryObserved.record()
@@ -2648,20 +2553,20 @@ class CStatReportF12Children0_1_2022(CReport):
                 cols.append(15)
                 
             if detailMKB:
-                reportLine = reportMainData.setdefault(MKB, [0]*rowSize)
-                self.processReportLine(row, reportLine, clientId, clientIdDict, cols, sickCount)
+                reportLine = reportData1500.setdefault(MKB, [0]*rowSize1500)
+                self.processReportLine1500(row, reportLine, reportData1601, clientId, cols, sickCount)
             else:
-                for row in mapMainRows.get(MKB, []):
-                    reportLine = reportMainData[row]
-                    self.processReportLine(row, reportLine, clientId, clientIdDict, cols, sickCount)
-                    
+                for row in mapRows1500.get(MKB, []):
+                    reportLine = reportData1500[row]
+                    self.processReportLine1500(row, reportLine, reportData1601, clientId, cols, sickCount)
                     
         # now text
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
         cursor.setCharFormat(CReportBase.ReportTitle)
-        cursor.insertText(self.title())
+        cursor.insertText(u'Раздел 2. Дети первых трех лет жизни')
         cursor.insertBlock()
+        cursor.setCharFormat(CReportBase.ReportBody)
         chkFilterAttachType = params.get('chkFilterAttachType', False)
         dead = params.get('dead', False)
         chkFilterAttach = params.get('chkFilterAttach', False)
@@ -2674,52 +2579,51 @@ class CStatReportF12Children0_1_2022(CReport):
         if params.get('isFilterAddress', False):
             self.dumpParamsAdress(cursor, params)
         self.dumpParams(cursor, params)
-        cursor.insertBlock()
-        cursor.insertText(u'(1500)')
-        cursor.insertBlock()
 
-        tableColumns = [
-            ('12%', [u'Наименование классов и отдельных болезней', u'', u'', u'', u'1'], CReportBase.AlignLeft),
-            ('3%', [u'№ строки', u'', u'', u'', u'2'], CReportBase.AlignLeft),
-            ('5%', [u'Код по МКБ-10 пересмотра', u'', u'', u'', u'3'], CReportBase.AlignLeft),
-            ('5%', [u'Зарегистрировано заболеваний', u'Всего, ед', u'', u'', u'4'], CReportBase.AlignRight),
-            ('5%', [u'', u'из них(из гр. 4):', u'', u'до 1 года', u'5'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'6'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'до 1 мес.', u'7'], CReportBase.AlignRight),
-            ('5%', [u'', u'из них (из гр. 5 и 6):', u'взято под диспансерное наблюдение, чел', u'до 1 года', u'8'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'9'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'с впервые в жизни установленным диагнозом', u'до 1 года', u'10'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'11'], CReportBase.AlignRight),
-            ('5%', [u'', u'из заболеваний с впервые в жизни установленным диагнозом (из гр. 10 и 11):', u'взято под диспансерное наблюдение, чел', u'до 1 года', u'12'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'13'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'выявлено при профосмотре', u'до 1 года', u'14'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'15'], CReportBase.AlignRight),
-            ('5%', [u'Снято с диспансерного наблюдения, чел', u'', u'', u'до 1 года', u'16'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'17'], CReportBase.AlignRight),
-            ('5%', [u'Состоит под диспансерным наблюдением на конец отчетного года, чел', u'', u'', u'до 1 года', u'18'], CReportBase.AlignRight),
-            ('5%', [u'', u'', u'', u'от 1 до 3 лет', u'19'], CReportBase.AlignRight),
-            ]
-
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0, 0, 4, 1) # Наименование
-        table.mergeCells(0, 1, 4, 1) # № стр.
-        table.mergeCells(0, 2, 4, 1) # Код МКБ
-        table.mergeCells(0, 3, 1, 12) # Всего
-        table.mergeCells(1, 3, 3, 1) # Всего
-        table.mergeCells(1, 4, 2, 3)
-        table.mergeCells(1, 7, 1, 4)
-        table.mergeCells(2, 7, 1, 2)
-        table.mergeCells(2, 9, 1, 2)
-        table.mergeCells(1, 11, 1, 4)
-        table.mergeCells(2, 11, 1, 2)
-        table.mergeCells(2, 13, 1, 2)
-        table.mergeCells(0, 15, 3, 2)
-        table.mergeCells(0, 17, 3, 2)
-
-
+        table = self.createTable(cursor, '(1500)', u'', (
+            (u'Наименование классов и отдельных болезней', '1', '12%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '3%', CReportBase.AlignLeft),
+            (u'Код по МКБ-10', '3', '5%', CReportBase.AlignLeft),
+            (u'Зарегистрировано заболеваний', (
+                (u'Всего, ед', '4'),
+                (u'из них (из гр. 4):', (
+                    (u'до 1 года', '5'),
+                    (u'от 1 до 3 лет', '6'),
+                    (u'до 1 мес.', '7'),
+                )),
+                (u'из них (из гр. 5 и 6):', (
+                    (u'взято под диспансерное наблюдение, чел', (
+                        (u'до 1 года', '8'),
+                        (u'от 1 до 3 лет', '9'),
+                    )),
+                    (u'с впервые в жизни установленным диагнозом, чел', (
+                        (u'до 1 года', '10'),
+                        (u'от 1 до 3 лет', '11'),
+                    )),
+                )),
+                (u'из заболеваний с впервые в жизни установленным диагнозом (из гр. 10 и 11):', (
+                    (u'взято под диспансерное наблюдение, чел', (
+                        (u'до 1 года', '12'),
+                        (u'от 1 до 3 лет', '13'),
+                    )),
+                    (u'выявлено при профосмотре, чел', (
+                        (u'до 1 года', '14'),
+                        (u'от 1 до 3 лет', '15'),
+                    )),
+                )),
+            )),
+            (u'Снято с диспансерного наблюдения, чел', (
+                (u'до 1 года', '16'),
+                (u'от 1 до 3 лет', '17'),
+            )),
+            (u'Состоит под диспансерным наблюдением на конец отчетного года, чел', (
+                (u'до 1 года', '18'),
+                (u'от 1 до 3 лет', '19'),
+            )),
+        ))
         if detailMKB:
-            for row, MKB in enumerate(sorted(reportMainData.keys())):
-                reportLine = reportMainData[MKB]
+            for row, MKB in enumerate(sorted(reportData1500.keys())):
+                reportLine = reportData1500[MKB]
                 if not MKB:
                     MKBDescr, MKB = u'', u'Не указано'
                 else:
@@ -2730,48 +2634,40 @@ class CStatReportF12Children0_1_2022(CReport):
                 table.setText(i, 0, MKBDescr)
                 table.setText(i, 1, row+1)
                 table.setText(i, 2, MKB)
-                for col in xrange(rowSize):
+                for col in xrange(rowSize1500):
                     table.setText(i, 3+col, reportLine[col])
         else:
-            for row, rowDescr in enumerate(MainRowsToOneYear):
-                reportLine = reportMainData[row]
+            for row, rowDescr in enumerate(Rows1500):
+                reportLine = reportData1500[row]
                 i = table.addRow()
                 table.setText(i, 0, rowDescr[0])
                 table.setText(i, 1, rowDescr[1])
                 table.setText(i, 2, rowDescr[2])
-                for col in xrange(rowSize):
+                for col in xrange(rowSize1500):
                     table.setText(i, 3+col, reportLine[col])
-        cursor.insertBlock()
         cursor.movePosition(QtGui.QTextCursor.End)
+
+        cursor.insertBlock()
         cursor.setCharFormat(CReportBase.ReportTitle)
         cursor.insertBlock()
-        cursor.insertText(self.title())
+        cursor.insertText(u'Подраздел 2.1 Дети первого года жизни.')
         cursor.insertBlock()
-        cursor.insertText(u'Факторы, влияющие на состояние здоровья населения и обращения в медицинские организации (с профилактической и иными целями)')
+        cursor.insertText(u'Факторы, влияющие на состояние здоровья населения и обращения в медицинские организации (с профилактической и иными целями), единица')
         cursor.insertBlock()
         cursor.setCharFormat(CReportBase.ReportBody)
-        cursor.insertBlock()
-        cursor.insertText(u'(1600)')
-        cursor.insertBlock()
 
-        tableColumns = [
-            ('30%', [u'Наименование', u'', u'1'], CReportBase.AlignLeft),
-            ('10%', [u'№ строки', u'', u'2'], CReportBase.AlignLeft),
-            ('15%', [u'Код МКБ-10', u'', u'3'], CReportBase.AlignLeft),
-            ('15%', [u'Обращения', u'всего', u'4'], CReportBase.AlignRight),
-            ('15%', [u'', u'из них: повторные', u'5'], CReportBase.AlignRight),
-            ('15%', [u'', u'законченные случаи', u'6'], CReportBase.AlignRight),
-            ]
-
-        table = createTable(cursor, tableColumns)
-        table.mergeCells(0, 0, 2, 1)
-        table.mergeCells(0, 1, 2, 1)
-        table.mergeCells(0, 2, 2, 1)
-        table.mergeCells(0, 3, 1, 3)
-        resH90H91 = 0
+        table = self.createTable(cursor, '(1600)', u'', (
+            (u'Наименование', '1', '30%', CReportBase.AlignLeft),
+            (u'№ строки', '2', '10%', CReportBase.AlignLeft),
+            (u'Код МКБ-10', '3', '15%', CReportBase.AlignLeft),
+            (u'Обращения', (
+                (u'всего', '4'),
+                (u'из них повторные', '5'),
+            )),
+        ))
         if detailMKB:
-            for row, MKB in enumerate(sorted(reportCompData.keys())):
-                reportLine = reportCompData[MKB]
+            for row, MKB in enumerate(sorted(reportData1600.keys())):
+                reportLine = reportData1600[MKB]
                 if not MKB:
                     MKBDescr, MKB = u'', u'Не указано'
                 else:
@@ -2782,53 +2678,55 @@ class CStatReportF12Children0_1_2022(CReport):
                 table.setText(i, 0, MKBDescr)
                 table.setText(i, 1, row+1)
                 table.setText(i, 2, MKB)
-                table.setText(i, 3, reportLine[0])
-                table.setText(i, 4, reportLine[1])
-                table.setText(i, 5, reportLine[2])
-                if MKB == u'Z82.2':
-                    resH90H91 += reportLine[0]
+                for col in xrange(rowSize1600):
+                    table.setText(i, 3+col, reportLine[col])
         else:
-            for row, rowDescr in enumerate(CompRowsToOneYear):
-                reportLine = reportCompData[row]
+            for row, rowDescr in enumerate(Rows1600):
+                reportLine = reportData1600[row]
                 i = table.addRow()
                 table.setText(i, 0, rowDescr[0])
                 table.setText(i, 1, rowDescr[1])
                 table.setText(i, 2, rowDescr[2])
-                table.setText(i, 3, reportLine[0])
-                table.setText(i, 4, reportLine[1])
-                table.setText(i, 5, reportLine[2])
-                if rowDescr[1] == u'1.7.1.1':
-                    resH90H91 += reportLine[0]
-
+                for col in xrange(rowSize1600):
+                    table.setText(i, 3+col, reportLine[col])
         cursor.movePosition(QtGui.QTextCursor.End)
-        cursor.insertBlock()
-        cursor.insertText(u'(1601) Число физических лиц зарегистрированных пациентов в возрасте до 3 лет – всего %d, из них в возрасте до 1 года %d, из них (из стр. 1) с диагнозом, установленным впервые в жизни %d, из них в возрасте до 1 года %d, состоит под диспансерным наблюдением на конец отчетного года детей в возрасте до 3 лет (из гр. 18 и 19 стр. 1.0) %d, из них в возрасте до 1 года %d.'%(self.resAll4, self.res5, self.res1011, self.res10, self.res1819, self.res18))
-        cursor.insertBlock()
-        cursor.movePosition(QtGui.QTextCursor.End)
-        cursor.insertBlock()
-        cursor.insertText(u'(1650) Из стр.1.7.1.1. таблицы 1600: обследовано на выявление кондуктивной и нейросенсорной потери слуха - %d.'%(resH90H91))
-        cursor.insertBlock()
-        cursor.movePosition(QtGui.QTextCursor.End)
-
-        cursor = doc.find(u'(стр. 10.0 гр. 8)')
-        if cursor:
-            cursor.removeSelectedText()
-            cursor.insertText(u'(стр. 10 гр. 7)')
-
-        cursor = QTextCursor(doc)
-        cursor.movePosition(QTextCursor.End)
-        cursor.insertBlock()
-        cursor.insertText(u'(1700)\nЧисло новорожденных, поступивших под наблюдение данной организации – всего 1  _______ .\n')
-        cursor.insertBlock()
-        cursor.insertText(u'(1800)\nОсмотрено новорожденных на 1 этапе аудиологического скрининга 1 _________, ' \
-                          u' из них: выявлено с нарушениями слуха 2 ___________, ' \
-                          u' из числа выявленных с нарушением слуха на I этапе аудиологического скрининга обследовано на 2 этапе аудиологического скрининга 3 _________, ' \
-                          u' из них: выявлено с нарушениями слуха 4 ___________.\n')
-        cursor.insertBlock()
-        cursor.insertText(u'(1900)\nИз числа новорожденных поступивших под наблюдение (табл. 1700) обследовано на: ' \
-                        u'фенилкетонурию 1 _________ , врожденный гипотиреоз 2 __________ , адреногенитальный синдром ' \
-                        u'3 _____________ ,галактоземию 4 ____________ , муковисцидоз 5 ___________ , наследственные ' \
-                        u'и/или врожденные заболевания в рамках расширенного неонатального скрининга 6 ___________, из ' \
-                        u'них на наследственные болезни обмена методом тандемной масс-спектрометрии 7___________, ' \
-                        u'спинальную мышечную дистрофию 8____________ , первичные иммунодефициты 9___________\n')
+        
+        self.createSubTable(cursor, u'(1601)', u'',
+            u'Число физических лиц зарегистрированных пациентов в возрасте до 3 лет – всего (1) {}, '
+            u'из них в возрасте до 1 года (2) {}, '
+            u'из них (из гр. 10 и 11) с диагнозом, установленным впервые в жизни (3) {}, '
+            u'из них в возрасте до 1 года {} (4), '
+            u'состоит под диспансерным наблюдением на конец отчетного года детей в возрасте до 3 лет (из гр. 18 и 19 стр. 1.0) (5) {}, '
+            u'из них в возрасте до 1 года (6) {}.',
+            reportData1601)
+        self.createSubTable(cursor, u'(1602)', u'',
+            u'Из числа детей первых трех лет жизни (стр. 5.2 гр. 4), число детей с сахарным диабетом от 1 года до 2 лет (1) {}.',
+            reportData1602)
+        self.createSubTable(cursor, u'(1610)', u'',
+            u'Число физических лиц в возрасте до 3 лет с анормальной прибавкой массы тела (R63.5) всего (1) {}, '
+            u'другие уточненные нарушения обмена веществ (E88.8) (2) {}.',
+            reportData1610)
+        self.createSubTable(cursor, u'(1650)', u'',
+            u'Из стр.1.7.1.1. таблицы 1600: обследовано на выявление кондуктивной и нейросенсорной потери слуха (1) {}.',
+            reportData1650)
+        self.createSubTable(cursor, u'(1700)', u'',
+            u'Число новорожденных, поступивших под наблюдение данной организации – всего 1 {}.',
+            [None])
+        self.createSubTable(cursor, u'(1800)', u'',
+            u'Осмотрено новорожденных на 1 этапе аудиологического скрининга (1) {}, '
+            u'из них: выявлено с нарушениями слуха (2) {}, '
+            u'из числа выявленных с нарушением слуха на I этапе аудиологического скрининга обследовано на 2 этапе аудиологического скрининга (3) {}, '
+            u'из них: выявлено с нарушениями слуха (4) {}.',
+            [None] * 4)
+        self.createSubTable(cursor, u'(1900)', u'',
+            u'Из числа новорожденных поступивших под наблюдение (табл. 1700) обследовано на: фенилкетонурию (1) {}, '
+            u'врожденный гипотиреоз (2) {}, '
+            u'адреногенитальный синдром (3) {}, '
+            u'галактоземию (4) {}, '
+            u'муковисцидоз (5) {}, '
+            u'наследственные и/или врожденные заболевания в рамках расширенного неонатального скрининга (6) {}, '
+            u'из них на наследственные болезни обмена методом тандемной масс-спектрометрии (7) {}, '
+            u'спинальную мышечную дистрофию (8) {}, '
+            u'первичные иммунодефициты (9) {}.',
+            [None] * 9)
         return doc

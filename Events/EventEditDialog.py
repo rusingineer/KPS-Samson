@@ -141,7 +141,8 @@ from Events.Utils import (
     getEventShowButtonJobTickets,
     getEventProfileId,
     getEventTypeCheckCompletedEventsOMS,
-    getEventFinanceCode, getEventAidTypeRegionalCode)
+    getEventFinanceCode, getEventAidTypeRegionalCode,
+    getRelegationRequiredCheckSpeciality, getEventTypeRelOrg, getEventTypeRelCounter)
 from library.TimeoutLogout         import CTimeoutLogout
 from HospitalBeds.CheckPeriodActions     import CCheckPeriodActionsForEvent # WFT?
 from KLADR.Utils                  import KLADRMatch
@@ -153,7 +154,7 @@ from Orgs.Utils import getOrganisationShortName, COrgInfo, getOrgStructureDescen
 from Orgs.PersonComboBoxEx        import CPersonFindInDocTableCol
 from RefBooks.Finance.Info        import CFinanceInfo
 from Registry.ClientEditDialog    import CClientEditDialog
-from Registry.ClientDocumentTracking import CDocumentLocationInfo
+from Registry.ClientDocumentTracking import CDocumentLocationInfo, CClientDocumentTrackingList
 from Registry.ShowContingentsClientDialog import CShowContingentsClientDialog
 from Registry.Utils import (
     CCheckNetMixin,
@@ -183,7 +184,9 @@ from Users.Rights import (
     urRegTabWriteEvents,
     urCanReadClientVaccination,
     urCanEditClientVaccination, urCanSaveEventWithMKBNotOMS, urEditAfterReturnEvent, urReadEventMedKart,
-    urEditClosedEventCash
+    urEditClosedEventCash,
+    urRegTabReadLocationCard,
+    urEditLocationCard
 )
 
 from Events.NomenclatureExpense.NomenclatureExpenseDialog import CNomenclatureExpenseDialog
@@ -1251,6 +1254,10 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
 
 
     def checkRelegationEntered(self):
+        if getRelegationRequiredCheckSpeciality(self.eventTypeId):
+            if not self.checkRelegationSpeciality():
+                return True
+            self.fillRelegationSpeciality()
         if getEventTypeForm(self.eventTypeId) == u'072':
             objOrgs = self.tabVoucher.cmbDirectionOrgs
             objDate = self.tabVoucher.edtDirectionDate
@@ -1291,6 +1298,74 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
             self.setFocusToWidget(objNumber, None, None)
             return False
         return True
+
+    def checkRelegationSpeciality(self):
+        from library.AgeSelector import parseAgeSelector, checkAgeSelector
+        from Registry.Utils import getClientCompulsoryPolicy
+        if not hasattr(self.tabNotes, 'chkExpose') or not self.tabNotes.chkExpose.isChecked():
+            return False
+        if not self.eventDate or self.eventDate < QDate(2026, 11, 1):
+            return False
+        if not hasattr(self, 'cmbOrder') or self.cmbOrder.currentIndex() + 1 != 1:
+            return False
+        if not hasattr(self, 'cmbContract') or CFinanceType.getCode(self.eventFinanceId) != 2:
+            return False
+
+        db = QtGui.qApp.db
+        record = getClientCompulsoryPolicy(self.clientId, self.eventDate)
+        if record and forceString(db.translate('Organisation', 'id', forceRef(record.value('insurer_id')), "OKATO")) == '03000':
+            return False
+        specialityId = self.getPersonSpecialityId(self.getExecPersonId())
+        if not specialityId:
+            return False
+        table = db.table('rbSpeciality')
+        recordSpec = db.getRecordEx(table, [table['regionalCode'], table['isHigh']], [table['id'].eq(specialityId)])
+        if not recordSpec:
+            return False
+        if not forceInt(recordSpec.value('isHigh')):
+            return False
+        table = db.table('soc_checkRelegationSpec')
+        cond = [
+            table['specCode'].eq(forceString(recordSpec.value('regionalCode'))),
+            db.joinOr([table['begDate'].isNull(), table['begDate'].le(self.eventDate)]),
+            db.joinOr([table['endDate'].isNull(), table['endDate'].ge(self.eventDate)]),
+        ]
+        recordList = db.getRecordList(table, where=cond)
+
+        for record in recordList:
+            age = forceString(record.value('age'))
+            if not age:
+                return False
+            clientAge = calcAgeTuple(self.clientBirthDate, self.eventSetDateTime.date())
+            if not clientAge:
+                return False
+            ageSelector = parseAgeSelector(age)
+            return not checkAgeSelector(ageSelector, clientAge)
+        return True
+
+    def fillRelegationSpeciality(self):
+        if not getEventTypeForm(self.eventTypeId) == u'072' and not hasattr(self, 'tabNotes'):
+            return
+        srcNumber = getEventTypeRelCounter(self.eventTypeId)
+        relegateOrgId = getEventTypeRelOrg(self.eventTypeId)
+        if not srcNumber and not relegateOrgId:
+            return
+        if getEventTypeForm(self.eventTypeId) == u'072':
+            if not self.tabVoucher.cmbDirectionOrgs.value():
+                self.tabVoucher.cmbDirectionOrgs.setValue(relegateOrgId)
+            if not self.tabVoucher.edtDirectionDate.date():
+                self.tabVoucher.edtDirectionDate.setDate(self.eventSetDateTime.date())
+            if not self.edtDirectionNumber.edtDirectionDate.text():
+                srcNumberId = forceString(QtGui.qApp.getDocumentNumber(self.clientId, srcNumber))
+                self.tabVoucher.edtDirectionNumber.setText(srcNumberId)
+        elif hasattr(self, 'tabNotes'):
+            if hasattr(self.tabNotes, 'cmbRelegateOrg') and not self.tabNotes.cmbRelegateOrg.value():
+                self.tabNotes.cmbRelegateOrg.setValue(relegateOrgId)
+            if hasattr(self.tabNotes, 'edtEventSrcDate') and not self.tabNotes.edtEventSrcDate.date():
+                self.tabNotes.edtEventSrcDate.setDate(self.eventSetDateTime.date())
+            if hasattr(self.tabNotes, 'edtEventSrcNumber') and not self.tabNotes.edtEventSrcNumber.text():
+                srcNumberId = forceString(QtGui.qApp.getDocumentNumber(self.clientId, srcNumber))
+                self.tabNotes.edtEventSrcNumber.setText(srcNumberId)
 
 
     def checkRequiresFillingDispanser(self, result, widget, record, row, MKB):
@@ -1909,6 +1984,19 @@ LIMIT 1))))'''%(str(eventId)))
             return False
         return True
 
+    @pyqtSignature('')
+    def on_actOpenClientDocumentTrackingHistory_triggered(self):
+        try:
+            if self.clientId:
+                if QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]):
+                    dialog = CClientDocumentTrackingList(self, self.clientId)
+                    try:
+                        dialog.exec_()
+                        self.updateClientsList(self.__filter, self.clientId)
+                    finally:
+                        dialog.deleteLater()
+        except:
+            pass
 
     @pyqtSignature('')
     def on_actShowContingentsClient_triggered(self):
@@ -4074,9 +4162,9 @@ LIMIT 1))))'''%(str(eventId)))
                     forceDateOrDateTime = forceDateTime if showTime else forceDate
                     rowEndDate = forceDateOrDateTime(record.value('endDate'))
                     rowEndDateToCompare = self._date2StringToCompare(rowEndDate)
+                    status = forceInt(record.value('status'))
                     if rowEndDate:
                         actuality = None
-                        expirationDate = 0
                         actionTypeId = action._actionType.id
                         actionTypeItem = action.getType()
                         if self.eventTypeId and actionTypeId:
@@ -4091,7 +4179,7 @@ LIMIT 1))))'''%(str(eventId)))
                             if recordExpirationDate:
                                 expirationDate = forceInt(recordExpirationDate.value(0))
                                 if expirationDate and not actuality:
-                                        actuality = expirationDate
+                                    actuality = expirationDate
                         if actuality:
                             if endDate:
                                 nextDate = endDate.addMonths(+actuality)
@@ -4107,6 +4195,9 @@ LIMIT 1))))'''%(str(eventId)))
                                or u'moving' in actionTypeItem.flatCode.lower()
                                or u'leaved' in actionTypeItem.flatCode.lower()):
                             actionHospitalBeds = result
+                    elif status == CActionStatus.started:
+                        result = result and self.checkActionExpirationDate(action, record, actionTab.tblAPActions, row, 0, actionTab.edtAPEndDate)
+                        
         if not result and actionHospitalBeds:
             dialog = CCheckPeriodActionsForEvent(self, tabList, self.itemId(), self.prevEventId)
             try:
@@ -4115,6 +4206,60 @@ LIMIT 1))))'''%(str(eventId)))
             finally:
                 dialog.deleteLater()
         return result
+
+    
+    def checkActionExpirationDate(self, action, record, tableWidget, row, column, focusWidget):
+        db = QtGui.qApp.db
+
+        actionTypeId = action._actionType.id
+        if not actionTypeId:
+            return True
+
+        actionType = CActionTypeCache.getById(actionTypeId)
+        if not actionType:
+            return True
+
+        expirationDate = actionType.expirationDate
+        if not expirationDate:
+            return True
+        
+        showTime = action._actionType.showTime and getEventShowTime(self.eventTypeId)
+        forceDateOrDateTime = forceDateTime if showTime else forceDate
+        newBegDate = forceDateOrDateTime(record.value('begDate'))
+        if not newBegDate:
+            return True
+        
+        tableAction = db.table('Action')
+        tableEvent = db.table('Event')
+        queryTable = tableAction.innerJoin(tableEvent, tableAction['event_id'].eq(tableEvent['id']))
+        latestAction = db.getRecordEx(queryTable,
+                                        [tableAction['endDate']],
+                                        [tableEvent['client_id'].eq(self.clientId),
+                                         tableEvent['deleted'].eq(0),
+                                         tableAction['actionType_id'].eq(actionTypeId),
+                                         tableAction['status'].eq(2),
+                                         tableAction['deleted'].eq(0),
+                                         tableAction['endDate'].isNotNull(),
+                                         tableAction['id'].ne(action.getId())
+                                        ],
+                                        'Action.endDate DESC'
+        )
+
+        if not latestAction:
+            return True
+
+        latestEndDate = forceDateOrDateTime(latestAction.value('endDate'))
+        if not latestEndDate:
+            return True
+
+        expirationBoundary = latestEndDate.addMonths(expirationDate)
+        newBegDateToCompare = self._date2StringToCompare(newBegDate)
+        expirationBoundaryToCompare = self._date2StringToCompare(expirationBoundary.date() if isinstance(expirationBoundary, QDateTime) and not showTime else expirationBoundary)
+        if newBegDateToCompare >= expirationBoundaryToCompare:
+            return True
+
+        message = u'Вы делаете повторное назначение "{}" ранее установленного срока периодичности'.format(actionType.name)
+        return self.checkValueMessage(message, not bool(actionType.isRestrictExpirationDate), tableWidget, row, column, focusWidget)
 
 
     def checkActionProperties(self, actionTab, action, tblAPProps, actionRow=None):

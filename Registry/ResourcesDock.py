@@ -82,7 +82,8 @@ from Registry.Utils import (
     getClientMiniInfo,
     getClientInfo2,
     getClientAttachEx,
-    createRelatedActionTMK, getPostIdentCodeByPersonId, clearRelatedActionTMK, applyTemplateRelatedActionTMK
+    createRelatedActionTMK, getPostIdentCodeByPersonId, clearRelatedActionTMK, applyTemplateRelatedActionTMK,
+    decodeQueueNumber
 )
 from Reports.ReportBase       import CReportBase, createTable
 from Reports.ReportBeforeRecord           import CReportBeforeRecord
@@ -109,6 +110,7 @@ from Users.Rights import (
 )
 
 from Registry.Ui_ResourcesDockContent     import Ui_Form
+from library.database import CDatabaseException
 from preferences.decor import CDecorDialog
 
 # примечание 1:
@@ -251,6 +253,7 @@ class CResourcesDockContent(QtGui.QWidget,
         self.addObject('actAmbCancelInvitation', QtGui.QAction(u'Отменить приглашение', self))
         self.addObject('actAmbNotification', QtGui.QAction(u'Сообщение по списку', self))
         self.addObject('actAmbInfo', QtGui.QAction(u'Свойства записи', self))
+        self.addObject('actSendToRegistry', QtGui.QAction(u'Направить в регистратуру', self))
 
         self.addObject('actHomeCreateOrder',QtGui.QAction(u'Поставить в очередь', self))
         self.addObject('actHomeCreateOrderUrgent', QtGui.QAction(u'Поставить в очередь неотложно', self))
@@ -341,6 +344,7 @@ class CResourcesDockContent(QtGui.QWidget,
                                           '-',
                                           self.actAmbInviteClient,
                                           self.actAmbCancelInvitation,
+                                          self.actSendToRegistry,
                                           '-',
                                           self.actAmbNotification])
         self.tblHomeQueue.createPopupMenu([self.actHomeCreateOrder,
@@ -408,6 +412,9 @@ class CResourcesDockContent(QtGui.QWidget,
         # Сложно было придумать название, так что сделаю примерно как и 2 других списков должностей
         # Должности с которым нужно проверять резерв НКТ талонов для ТМК
         self.postForCheckNKTReservedForTMK = []
+
+        if forceInt(QtGui.qApp.db.translate('rbExchangePreferences', 'code', 'queue_service_used', 'value')) != 1:
+            self.actSendToRegistry.setVisible(False)
 
         self.timer.start()
         self.updateTimeTable()
@@ -943,7 +950,8 @@ class CResourcesDockContent(QtGui.QWidget,
                              actServiceReport,
                              actInfo,
                              actAmbInviteClient = None,
-                             actAmbCancelInvitation = None
+                             actAmbCancelInvitation = None,
+                             actSendToRegistry = None
                              ):
         modelQueue = tblQueue.model()
         currentRow = tblQueue.currentIndex().row()
@@ -1009,6 +1017,8 @@ class CResourcesDockContent(QtGui.QWidget,
             actAmbInviteClient.setEnabled(orderPresent and not clientIsInvited)
         if actAmbCancelInvitation:
             actAmbCancelInvitation.setEnabled(orderPresent and clientIsInvited)
+        if actSendToRegistry and actSendToRegistry.isVisible() and tblQueue == self.tblAmbQueue:
+            actSendToRegistry.setEnabled(itemPresent and orderPresent)
 
 
     def getQueuedClientsCount(self, tblQueue):
@@ -2103,7 +2113,8 @@ class CResourcesDockContent(QtGui.QWidget,
                                   self.actServiceReport,
                                   self.actAmbInfo,
                                   self.actAmbInviteClient,
-                                  self.actAmbCancelInvitation)
+                                  self.actAmbCancelInvitation,
+                                  self.actSendToRegistry)
 
 
     @pyqtSignature('')
@@ -2578,6 +2589,33 @@ limit 0,1""" % {'personId'    : personId,
     def on_actAmbCancelInvitation_triggered(self):
         self.cancelInvitation(self.tblAmbQueue)
         QtGui.qApp.emitCurrentClientInfoChanged()
+
+
+    @pyqtSignature('')
+    def on_actSendToRegistry_triggered(self):
+        modelQueue = self.tblAmbQueue.model()
+        row = self.tblAmbQueue.currentIndex().row()
+        scheduleItem = modelQueue.getScheduleItem(row)
+        if scheduleItem:
+            isValid, letter, number = decodeQueueNumber(scheduleItem.idx)
+            try:
+                if isValid:
+                    begDate = scheduleItem.time.toString('yyyyMMdd')
+                    endDate = scheduleItem.time.addDays(1).toString('yyyyMMdd')
+                    stmt = u"SELECT tt.id FROM queue.ticket_ticket tt WHERE tt.call_forth_at >= '{}' AND tt.call_forth_at < '{}' AND tt.`index` = '{}' AND num = {};".format(begDate, endDate, letter, number)
+                    db = QtGui.qApp.db
+                    query = db.query(stmt)
+                    if query.next():
+                        ticketId = forceRef(query.record().value(0))
+                        if ticketId:
+                            stmt = u"UPDATE queue.ticket_ticket set status = 1 WHERE id = %i" % ticketId
+                            db.query(stmt)
+                else:
+                    QtGui.QMessageBox.information(self, u'Внимание!', u'Для данной записи отсутствует талон электронной очереди!')
+                    return
+            except CDatabaseException as e:
+                QtGui.QMessageBox.critical(self, u'Внимание!', u'База данных электронной очереди не найдена!')
+                return
 
 
     @pyqtSignature('')

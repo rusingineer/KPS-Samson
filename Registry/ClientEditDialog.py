@@ -5651,30 +5651,37 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                                     if pcyType_id:
                                         self.cmbCompulsoryPolisKind.setValue(forceInt(pcyType_id))
                         # enp = polis.get('policyNumEnp', None) - передаётся в одно поле с номером описание "Номер полиса ОМС или ЕНП" как определять енп или номер полиса я хз,
-                        # возможно если тип полиса "Х - Состояние на учёте без полиса ОМС" то это будет ЕНП, на текщий момент не знаю куда это прописать.
+                        # возможно если тип полиса "Х - Состояние на учёте без полиса ОМС" то это будет ЕНП, на текущий момент не знаю куда это прописать.
                         #                             elif pcyType == u'Х':
                         #                                 enp = polis.get('policyNumEnp', None)
 
-                        insurfCode = policy.get('policy_insurfCode', None)
-                        insurfOkato = policy.get('policy_okato', None)
-                        if insurfCode:
-                            insurf_request = u"SELECT id from Organisation WHERE 1=1 and 2=2 and 3=3"
-                            if insurfCode:
-                                insurf_request = insurf_request.replace(u'1=1',
-                                                                        u"smoCode = '" + forceString(insurfCode) + u"'")
-                            if insurfOkato:
-                                insurf_request = insurf_request.replace(u'2=2',
-                                                                        u"OKATO = '" + forceString(insurfOkato) + u"'")
-                            insurf_query = QtGui.qApp.db.query(insurf_request)
-                            if insurf_query.next():
-                                insurf_id = insurf_query.record().value('id')
-                                if insurf_id:
-                                    self.cmbCompulsoryPolisCompany.setValue(forceInt(insurf_id))
-                        else:
-                            insurf_string = u""
-                            if insurfCode:
-                                insurf_string = insurf_string + forceString(insurfCode)
-                            self.edtCompulsoryPolisName.setText(insurf_string)
+                        # Определение страховой организации
+                        insurer_code = policy.get('policy_insurfCode', None)
+                        insurer_okato = policy.get('policy_okato', None)
+                        db = QtGui.qApp.db
+                        if insurer_code:
+                            table_org = db.table('Organisation')
+                            cond = [table_org['isActive'].eq(1),
+                                    table_org['isInsurer'].eq(1),
+                                    table_org['deleted'].eq(0),
+                                    table_org['head_id'].isNull(),
+                                    table_org['smoCode'].eq(forceString(insurer_code))]
+                            if insurer_okato:
+                                cond.append(table_org['OKATO'].eq(forceString(insurer_okato)))
+                            record = db.getRecordEx(table_org, 'id, area', cond)
+                            if record:
+                                insurer_id = forceRef(record.value('id'))
+                                insurer_area = forceString(record.value('area'))
+                                if insurer_area:
+                                    self.updateCompulsoryPolicyCompanyArea([insurer_area])
+                                self.cmbCompulsoryPolisCompany.setValue(insurer_id)
+                                self.edtCompulsoryPolisName.setText('')
+                            else:
+                                # Если не нашли, то пишем текстом
+                                insurer_name = u"Код СМО: {0} (ОКАТО{1})".format(insurer_code, insurer_okato)
+                                self.edtCompulsoryPolisName.setText(insurer_name)
+                                self.cmbCompulsoryPolisCompany.setValue(None)
+
                         oip = elements.get('oip', None)
                         if oip:
                             request_identification = u"SELECT id FROM rbAccountingSystem  WHERE code = 'FERZL_patient'"
@@ -5706,7 +5713,7 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
                             if not insurerName:
                                 insurerName = forceString(policy.get('policy_insurfName'))
                             if not insurerName:
-                                insurerName = forceString(insurfCode)
+                                insurerName = forceString(insurer_code)
                             policyTypeId = self.cmbCompulsoryPolisType.value()
                             if not policyTypeId:
                                 policyTypeId = forceRef(db.translate('rbPolicyType', 'code', '1', 'id'))

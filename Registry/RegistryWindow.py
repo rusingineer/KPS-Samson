@@ -276,6 +276,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.addObject('actExpertRelationsClient', QtGui.QAction(u'Показать список связанных пациентов', self))
         self.addObject('actVisitRelationsClient', QtGui.QAction(u'Показать список связанных пациентов', self))
         self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
+        self.addObject('actEventOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('actEditStatusObservationClient', QtGui.QAction(u'Изменить статус наблюдения пациента', self))
         self.addObject('actSurveillancePlanningClients', QtGui.QAction(u'Контрольная карта диспансерного наблюдения', self))
         self.actEditStatusObservationClient.setShortcut('Shift+F5')
@@ -1112,6 +1113,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.txtClientInfoBrowserEvents.actions.append(self.actEventEditClient)
         self.txtClientInfoBrowserEvents.actions.append(self.actEventRelationsClient)
         self.txtClientInfoBrowserEvents.actions.append(self.actEventOpenClientVaccinationCard)
+        self.txtClientInfoBrowserEvents.actions.append(self.actEventOpenClientDocumentTrackingHistory)
         self.txtClientInfoBrowserEvents.actions.append(self.actStatusObservationClientBrowserByEvent)
         self.txtClientInfoBrowserEvents.actions.append(self.actSurveillancePlanningClients)
         self.txtClientInfoBrowserEvents.actions.append(self.actUpdateF111)
@@ -1255,6 +1257,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.tabEvents.addAction(self.actEventJobTicketIdBarcodeScan)
         self.actEventExternalIdBarcodeScan.setShortcut('Ctrl+L')
         self.tabEvents.addAction(self.actEventExternalIdBarcodeScan)
+        self.tabEvents.addAction(self.actBatchRegLocatCard)
         self.tblEvents.enableColsHide()
         self.tblEvents.enableColsMove()
         self.tblEventDiagnostics.enableColsHide()
@@ -3489,6 +3492,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         self.actOpenCallHistory.setEnabled(bool(id))
         self.actRelationsClient.setEnabled(bool(id))
         self.actOpenClientDocumentTrackingHistory.setEnabled(bool(id) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
+        self.actEventOpenClientDocumentTrackingHistory.setEnabled(bool(id) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.actEditStatusObservationClient.setEnabled(bool(id))
         self.actShowContingentsClient.setEnabled(bool(id))
         self.actCheckClientAttach.setEnabled(bool(id))
@@ -4037,6 +4041,10 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         if u'rbDiagnosticResult.name' in order:
             tableRBDiagnosticResult = db.table('rbDiagnosticResult')
             queryTable = queryTable.leftJoin(tableRBDiagnosticResult, 'rbDiagnosticResult.id=getEventResultDiagnostic(Event.id)')
+            
+        if u'CSGCode' in order:
+            tableEventCSG = db.table('Event_CSG')
+            queryTable = queryTable.leftJoin(tableEventCSG, tableEventCSG['master_id'].eq(table['id']))
 
         cond.append(tableEventTypePurpose['code'].notlike('0'))
         self.addEqCond(cond, table, 'id', filter, 'id')
@@ -4355,8 +4363,27 @@ LIMIT 1)))%s))'''%((u'''AND Diagnosis.MKB >= '%s' ''' % MKBFrom),
         finally:
             QtGui.QApplication.restoreOverrideCursor()
 
+        if len(self.tblEvents.model().idList()) == 1:
+            self.focusEvents()
+            eventId = idList[0]
+            clientId = forceRef(db.translate('Event', 'id', eventId, 'client_id'))
+            if QtGui.qApp.userHasAnyRight([urBatchRegLocatCardProcess]):
+                prefs = getPref(QtGui.qApp.preferences.reportPrefs, 'BatchRegLocatCardParams', {})
+                batchRegLocatCardProcess = getPrefBool(prefs, 'BatchRegLocatCardProcess', False)
+                if batchRegLocatCardProcess:
+                    self.getParamsBatchRegistrationLocationCard = CGetParamsBatchRegistrationLocationCard(self, clientId, eventId)
+                    clientLocationCardId = self.getParamsBatchRegistrationLocationCard.registrationLocationCard()
+                    if not clientLocationCardId:
+                        res = QtGui.QMessageBox.warning(self,
+                                        u'Внимание',
+                                        u'Ошибка регистрации статуса места нахождения карты пациента.\nСтатус не зарегистрирован.',
+                                        QtGui.QMessageBox.Cancel,
+                                        QtGui.QMessageBox.Cancel)
+                    else:
+                        self.showClientInfo(clientId)
+
         hideClientInfo = 'clientIds' in filter and len(filter['clientIds']) == 1
-        for i in xrange(4):
+        for i in range(4):
             #заменил setColumnHidden на showSection т.к. он устанавливал ширину столбца в 0
             #            self.tblEvents.setColumnHidden(i, hideClientInfo)
             header = self.tblEvents.horizontalHeader()
@@ -6957,7 +6984,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
                                                e.message,
                                                QtGui.QMessageBox.Ok, QtGui.QMessageBox.Ok)
             else:
-                QtGui.qApp.information(self, u'Ошибка получения истории вызовов!',
+                QtGui.QMessageBox.information(self, u'Ошибка получения истории вызовов!',
                                        u'У пациента не указан номер мобильного телефона!',
                                        QtGui.QMessageBox.Ok, QtGui.QMessageBox.Ok)
 
@@ -7025,57 +7052,102 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
 
 
     def onUISClientIncomingCall(self, json):
-        if json and json.get('event') == u'incoming_call':
+        def _selectPersonInRegistry(clientId):
+            filter_ = {'id': clientId}
+            self.__filter = self.updateFilterWidgets(filter_, force=True)
+            self.updateClientsList(filter_, clientId)
+
+        if json and json.get('event') == u'incoming_call' and json.get('direction', '') == u'in':
             clientEditDialog = self.findChild(CClientEditDialog)
             while clientEditDialog is not None and clientEditDialog.isVisible():
                 QtGui.qApp.processEvents()
             caller = json.get(u'caller') or u''
             callerFormatted = formatClientMobilePhoneContact(caller, returnFormat=u'+{c}({o}){p1}-{p2}-{p3}')
-            callerSimple = u'+' + caller
             if caller:
                 db = QtGui.qApp.db
                 tableCC = db.table('ClientContact')
                 tableClient = db.table('Client')
                 table = tableCC.innerJoin(tableClient, tableClient['id'].eq(tableCC['client_id']))
-                record = db.getRecordEx(table,
+                rep1 = replaceMask('ClientContact.contact', '\'(\'', '\'\'')
+                rep2 = replaceMask(rep1, '\')\'', '\'\'')
+                rep3 = replaceMask(rep2, '\'+\'', '\'\'')
+                rep4 = replaceMask(rep3, '\'-\'', '\'\'')
+                rep5 = replaceMask(rep4, '\' \'', '\'\'')
+                rep = replaceMask(rep5, '\'.\'', '\'\'')
+                records = db.getRecordList(table,
                                         [tableClient['id'], tableClient['lastName'], tableClient['firstName'], tableClient['patrName']],
-                                        [tableCC['deleted'].eq(0), tableClient['deleted'].eq(0),
-                                         db.joinOr([tableCC['contact'].eq(callerFormatted),
-                                                   tableCC['contact'].eq(callerSimple)])])
-                if record:
+                                        [tableCC['deleted'].eq(0),
+                                         tableClient['deleted'].eq(0),
+                                         rep + ' LIKE \'%s\'' % (undotLikeMask(contactToLikeMask(callerFormatted)))])
+                recordsCount = len(records)
+                if records and recordsCount == 1:
+                    record = records[0]
                     clientId = forceString(record.value('id'))
-                    clientLastName = forceString(record.value('lastName'))
-                    clientFirstName = forceString(record.value('firstName'))
-                    clientPatrName = forceString(record.value('patrName'))
+                    incCallType = forceInt(QtGui.qApp.preferences.appPrefs.get('UISComIncCallSingleType', 0))
+                    if incCallType == 1:
+                        _selectPersonInRegistry(clientId)
+                    elif incCallType == 2:
+                        _selectPersonInRegistry(clientId)
+                        self.editClient(clientId)
+                    else:
+                        clientLastName = forceString(record.value('lastName'))
+                        clientFirstName = forceString(record.value('firstName'))
+                        clientPatrName = forceString(record.value('patrName'))
 
-                    if QtGui.QMessageBox.question(
-                            self,u'Входящий вызов!',
-                            u'Номер телефона: {0}' 
-                            u'\nПациент: {1} {2} {3} ({4})' 
+                        msgBox = QtGui.QMessageBox(self)
+                        msgBox.setIcon(QtGui.QMessageBox.Question)
+                        msgBox.setWindowTitle(u'Входящий вызов!')
+                        msgBox.setText(
+                            u'Номер телефона: {0}'
+                            u'\nПациент: {1} {2} {3} ({4})'
                             u'\nВыбрать пациента в картотеке?'.format(
                                 callerFormatted, clientLastName,
                                 clientFirstName, clientPatrName,
-                                clientId),
+                                clientId
+                            )
+                        )
+                        yesButton = msgBox.addButton(QtGui.QMessageBox.Yes)
+                        customButton = msgBox.addButton(u'Открыть рег. карту', QtGui.QMessageBox.AcceptRole)
+                        noButton = msgBox.addButton(QtGui.QMessageBox.No)
+                        msgBox.setDefaultButton(noButton)
+                        msgBox.exec_()
+                        btnAnswer = msgBox.clickedButton()
+
+                        if btnAnswer == yesButton:
+                            _selectPersonInRegistry(clientId)
+                            self.focusClients()
+                        elif btnAnswer == customButton:
+                            _selectPersonInRegistry(clientId)
+                            self.editClient(clientId)
+                    return
+                elif records and recordsCount > 1:
+                    if QtGui.QMessageBox.question(
+                            self, u'Входящий вызов!',
+                            u'Номер телефона: {0}'
+                            u'\nНайдено совпадений: {1}'
+                            u'\nВыбрать пациентов в картотеке?'.format(callerFormatted, recordsCount),
                             QtGui.QMessageBox.No | QtGui.QMessageBox.Yes,
                             QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
-                        self.findClient(clientId)
+                        filter_ = {'contact': callerFormatted}
+                        self.updateClientsList(filter_)
+                        self.focusClients()
                 else:
-                    if self.btnNew.isEnabled():
-                        if QtGui.QMessageBox.question(
-                                self,u'Входящий вызов!',
-                                u'Номер телефона: {0}\nНеизвестный пациент.\nХотите зарегистрировать нового пациента?'.format(callerFormatted),
-                                QtGui.QMessageBox.No | QtGui.QMessageBox.Yes,
-                                QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
-                            filter = {}
-                            filter['contact'] = callerFormatted
-                            self.__filter = self.updateFilterWidgets(filter, force=True)
-                            self.editNewClient()
-                            self.focusClients()
-                    else:
-                         QtGui.QMessageBox.information(self,
-                                                  u'Входящий вызов!',
-                                                  u'Номер телефона: {0}\nНеизвестный пациент.'.format(callerFormatted),
-                                                  QtGui.QMessageBox.Ok, QtGui.QMessageBox.Ok)
+                    if forceBool(QtGui.qApp.preferences.appPrefs.get('UISComIncCallNewClientAsk', False)):
+                        if self.btnNew.isEnabled():
+                            if QtGui.QMessageBox.question(
+                                    self,u'Входящий вызов!',
+                                    u'Номер телефона: {0}\nНеизвестный пациент.\nХотите зарегистрировать нового пациента?'.format(callerFormatted),
+                                    QtGui.QMessageBox.No | QtGui.QMessageBox.Yes,
+                                    QtGui.QMessageBox.No) == QtGui.QMessageBox.Yes:
+                                filter_ = {'contact': callerFormatted}
+                                self.__filter = self.updateFilterWidgets(filter_, force=True)
+                                self.editNewClient()
+                                self.focusClients()
+                        else:
+                             QtGui.QMessageBox.information(self,
+                                                      u'Входящий вызов!',
+                                                      u'Номер телефона: {0}\nНеизвестный пациент.'.format(callerFormatted),
+                                                      QtGui.QMessageBox.Ok, QtGui.QMessageBox.Ok)
 
 
     # def onUISClientCallFinished(self, json):
@@ -7127,6 +7199,9 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
     def on_actOpenClientDocumentTrackingHistory_triggered(self):
         self.openClientDocumentTrackingHistory()
 
+    @pyqtSignature('')
+    def on_actEventOpenClientDocumentTrackingHistory_triggered(self):
+        self.openClientDocumentTrackingHistory()
 
     @pyqtSignature('')
     def on_actEditStatusObservationClient_triggered(self):
@@ -11735,13 +11810,35 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         prefs = getPref(QtGui.qApp.preferences.reportPrefs, 'BatchRegLocatCardParams', {})
         batchRegLocatCardProcess = getPrefBool(prefs, 'BatchRegLocatCardProcess', False)
         if batchRegLocatCardProcess:
-            dialog = CSetParamsBatchRegistrationLocationCard(self)
+            data = {}
+            if self.tabMain.currentWidget() == self.tabRegistry:
+                data = {
+                    'tableView': self.tblClients,
+                    'statusLabel': self.lblClientsCount,
+                    'resetFiltersFunc': self.on_buttonBoxClient_reset,
+                    'barcodeScanFunc': self.on_actClientIdBarcodeScan_triggered,
+                }
+            elif self.tabMain.currentWidget() == self.tabEvents:
+                data = {
+                    'tableView': self.tblEvents,
+                    'statusLabel': self.lblEventsCount,
+                    'resetFiltersFunc': self.on_buttonBoxEvent_reset,
+                    'barcodeScanFunc': self.on_actEventIdBarcodeScan_triggered,
+                }
+            else:
+                return
+            dialog = CSetParamsBatchRegistrationLocationCard(self, data)
             try:
                 dialog.getFontInfoLabel()
-                self.lblClientsCount.setText('')
                 dialog.saveParams(not batchRegLocatCardProcess)
-                self.on_buttonBoxClient_reset()
-                self.on_buttonBoxClient_apply()
+                if self.tabMain.currentWidget() == self.tabRegistry:
+                    self.lblClientsCount.setText('')
+                    self.on_buttonBoxClient_reset()
+                    self.on_buttonBoxClient_apply()
+                elif self.tabMain.currentWidget() == self.tabEvents:
+                    self.lblEventsCount.setText('')
+                    self.on_buttonBoxEvent_reset()
+                    self.on_buttonBoxEvent_apply()
             finally:
                 dialog.deleteLater()
 
@@ -11750,7 +11847,24 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
     def on_actBatchRegLocatCard_triggered(self):
         try:
             if QtGui.qApp.userHasAnyRight([urBatchRegLocatCardProcess]):
-                dialog = CSetParamsBatchRegistrationLocationCard(self)
+                data = {}
+                if self.tabMain.currentWidget() == self.tabRegistry:
+                    data = {
+                        'tableView': self.tblClients,
+                        'statusLabel': self.lblClientsCount,
+                        'resetFiltersFunc': self.on_buttonBoxClient_reset,
+                        'barcodeScanFunc': self.on_actClientIdBarcodeScan_triggered,
+                    }
+                elif self.tabMain.currentWidget() == self.tabEvents:
+                    data = {
+                        'tableView': self.tblEvents,
+                        'statusLabel': self.lblEventsCount,
+                        'resetFiltersFunc': self.on_buttonBoxEvent_reset,
+                        'barcodeScanFunc': self.on_actEventIdBarcodeScan_triggered,
+                    }
+                else:
+                    return
+                dialog = CSetParamsBatchRegistrationLocationCard(self, data)
                 try:
                     if dialog.exec_():
                         pass
@@ -11759,10 +11873,15 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
                     batchRegLocatCardProcess = getPrefBool(prefs, 'BatchRegLocatCardProcess', False)
                     if batchRegLocatCardProcess:
                         dialog.getFontInfoLabel()
-                        self.lblClientsCount.setText('')
                         dialog.saveParams(not batchRegLocatCardProcess)
-                        self.on_buttonBoxClient_reset()
-                        self.on_buttonBoxClient_apply()
+                        if self.tabMain.currentWidget() == self.tabRegistry:
+                            self.lblClientsCount.setText('')
+                            self.on_buttonBoxClient_reset()
+                            self.on_buttonBoxClient_apply()
+                        elif self.tabMain.currentWidget() == self.tabEvents:
+                            self.lblEventsCount.setText('')
+                            self.on_buttonBoxEvent_reset()
+                            self.on_buttonBoxEvent_apply()
                     dialog.destroy()
                     dialog.deleteLater()
         except:

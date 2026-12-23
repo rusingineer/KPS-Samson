@@ -114,7 +114,9 @@ from Users.Rights                    import (
                                               urAdmin,
                                               urCopyPrevAction,
                                               urRegTabWriteRegistry,
-                                              urRegTabReadRegistry
+                                              urRegTabReadRegistry,
+                                              urRegTabReadLocationCard,
+                                              urEditLocationCard
                                             )
 from F088.F088ActionPropertiesCheckTable import CF088ActionPropertiesCheckTableModel
 
@@ -205,6 +207,7 @@ class CF0882022EditDialog(CItemEditorBaseDialog, Ui_F0882022Dialog):
         self.addObject('actDeleteAction', QtGui.QAction(u'Удалить Действие', self))
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('btnPrint', getPrintButton(self, ''))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnAttachedFiles', CAttachButton(self, u'Прикреплённые файлы'))
         self.addObject('btnLoadPrevAction', QtGui.QPushButton(u'Копировать из предыдущего', self))
         self.addObject('mnuLoadPrevAction',  QtGui.QMenu(self))
@@ -261,6 +264,7 @@ class CF0882022EditDialog(CItemEditorBaseDialog, Ui_F0882022Dialog):
         self.tblAmbCardDiagnosticActionProperties_30.createPopupMenu([self.actAmbCardPrintDiagnosticProperties_30])
         self.txtClientInfoBrowser.actions.append(self.actEditClient)
         self.txtClientInfoBrowser.actions.append(self.actPortal_Doctor)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
         self.tabTempInvalidAndAegrotat.setCurrentIndex(1 if QtGui.qApp.tempInvalidDoctype() == '2' else 0)
@@ -1872,6 +1876,7 @@ class CF0882022EditDialog(CItemEditorBaseDialog, Ui_F0882022Dialog):
         self.tblDiagnosisDisease_31_4.resizeRowsToContents()
         self.tblDiagnosisDisease_31_6.resizeColumnsToContents()
         self.tblDiagnosisDisease_31_6.resizeRowsToContents()
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.isActionSave = False
 
 

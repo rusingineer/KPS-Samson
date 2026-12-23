@@ -1988,7 +1988,13 @@ class CJobTicketEditor(CItemEditorBaseDialog, CJobActionsCoursesMixin, Ui_JobTic
 
     @pyqtSignature('')
     def on_btnProbes_clicked(self):
-        dlg = CJobTicketProbesDialog(self, self.modelJobTicketProbe)
+        tissueType = self.cmbTissueType.value()
+        hasAlfaLabAction = False
+        for action in self.mapActionIdToAction.itervalues():
+            if 'alfalab' in action.actionType().flatCode:
+                hasAlfaLabAction = True
+                break
+        dlg = CJobTicketProbesDialog(self, self.modelJobTicketProbe, (bool(tissueType) and hasAlfaLabAction))
         dlg.exec_()
         equipId = self.modelJobTicketProbe.getRootEquipmentId()
         self.cmbEquipment.setValue(equipId)

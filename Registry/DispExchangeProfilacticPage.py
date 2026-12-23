@@ -162,7 +162,7 @@ class CDispExchangeProfilacticPage(QWidget, Ui_DispExchangeProfilacticPage, CCon
                 PlanExport.id as planExport_id,
                 PlanExportU.id as planExportU_id
             from Client
-                INNER JOIN (
+                %(JOIN)s JOIN (
                     SELECT 
                         CSS.client_id,
                         MAX(CASE WHEN SST.code IN ('disp', 'disp_2', 'disp_1', 'prof') THEN CSS.id END) AS maxCSSId,
@@ -336,6 +336,7 @@ class CDispExchangeProfilacticPage(QWidget, Ui_DispExchangeProfilacticPage, CCon
                 "startOfNextYear": startOfNextYear.toString('yyyy-MM-dd'),
                 "attachTypeIds": ', '.join([str(id) for id in attachTypeIds]),
                 "policy": policy,
+                "JOIN": "LEFT" if self.chkForPlanning.isChecked() or self.chkNotPlanned.isChecked() else "INNER"
             }
             where = [
                 'Client.deleted = 0'

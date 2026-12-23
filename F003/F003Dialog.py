@@ -56,7 +56,7 @@ from Events.Utils import getEventAvailableOrders, getEventEnableActionsBeyondEve
     isDefaultResultIdValid, isDispanserisation, mkbIsOnko, getEventAidTypeRegionalCode, getEventTypeForm, \
     mkbIsVIMIS, getEventCSGRequired
 from F003.PreF003Dialog         import CPreF003Dialog, CPreF003DagnosticAndActionPresets
-from Users.Rights               import urAccessF003planner, urAccessF090planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urEditEventJournalOfPerson, urCanReadClientVaccination, urCanEditClientVaccination
+from Users.Rights               import urAccessF003planner, urAccessF090planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urEditEventJournalOfPerson, urCanReadClientVaccination, urCanEditClientVaccination, urRegTabReadLocationCard, urEditLocationCard
 from F003.ExecPersonListEditorDialog import CExecPersonListEditorDialog
 from Orgs.PersonComboBoxEx      import CPersonFindInDocTableCol
 from F003.Ui_F003               import Ui_Dialog
@@ -96,6 +96,7 @@ class CF003Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnPrint', getPrintButton(self, ''))
         self.addObject('btnPlanning', QtGui.QPushButton(u'Планировщик', self))
         # self.addObject('btnMedicalCommission', QtGui.QPushButton(u'ВК', self))
@@ -163,6 +164,7 @@ class CF003Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.actOpenClientVaccinationCard.setEnabled(QtGui.qApp.userHasAnyRight([urCanReadClientVaccination, urCanEditClientVaccination]))
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
         self.tblPreliminaryDiagnostics.addCopyDiagnosisToFinal(self)
@@ -649,6 +651,7 @@ class CF003Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.blankMovingIdList = []
         self.protectClosedEvent()
         self.primaryExec = False
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.btnRelatedEventHighlight()
         self.setOrgStructAndPersonsInCmbPersons(self.eventTypeId)
 

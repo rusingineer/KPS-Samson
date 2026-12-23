@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'E:\projects\Samson\UP_s11\client\s11main.ui'
+# Form implementation generated from reading ui file 'D:\projects\Samson\UP_s11\client\s11main.ui'
 #
 # Created by: PyQt4 UI code generator 4.11.4
 #
@@ -2302,6 +2302,8 @@ class Ui_MainWindow(object):
         self.actReportAFT_Forecast12month.setObjectName(_fromUtf8("actReportAFT_Forecast12month"))
         self.actFerzlAttach = QtGui.QAction(MainWindow)
         self.actFerzlAttach.setObjectName(_fromUtf8("actFerzlAttach"))
+        self.actEPGUOrderSprHandling = QtGui.QAction(MainWindow)
+        self.actEPGUOrderSprHandling.setObjectName(_fromUtf8("actEPGUOrderSprHandling"))
         self.actFPUMP = QtGui.QAction(MainWindow)
         self.actFPUMP.setObjectName(_fromUtf8("actFPUMP"))
         self.actRSOSZService = QtGui.QAction(MainWindow)
@@ -2488,6 +2490,7 @@ class Ui_MainWindow(object):
         self.mnuService.addAction(self.actPersonSubstitutionService)
         self.mnuService.addAction(self.actDistantMonitoring)
         self.mnuService.addAction(self.actStreetCorrect)
+        self.mnuService.addAction(self.actEPGUOrderSprHandling)
         self.mnuService.addAction(self.actRSOSZService)
         self.mnuService.addSeparator()
         self.mnuService.addAction(self.mnuUnlockDialog.menuAction())
@@ -4446,6 +4449,7 @@ class Ui_MainWindow(object):
         self.actHealthCenterAnaliz.setText(_translate("MainWindow", "Анализ факторов риска развития заболеваний среди первичных пациентов ЦЗ", None))
         self.actReportAFT_Forecast12month.setText(_translate("MainWindow", "Отчет для АФТ 12 месяцев", None))
         self.actFerzlAttach.setText(_translate("MainWindow", "Данные прикреплённого населения ФЕРЗЛ", None))
+        self.actEPGUOrderSprHandling.setText(_translate("MainWindow", "Сервис обработки заказов справок с ЕПГУ", None))
         self.actFPUMP.setText(_translate("MainWindow", "ГИС ОМС ФПУМП", None))
         self.actRSOSZService.setText(_translate("MainWindow", "Сервис РСОСЗ (ГИР ВУ)", None))
 

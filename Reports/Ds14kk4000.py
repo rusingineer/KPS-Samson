@@ -66,7 +66,7 @@ rbHospitalBedShedule.code = 2 and Event.deleted = 0 and %(cond)s
 
         '''
         db = QtGui.qApp.db
-        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2)}
+        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, useExecDate=True)}
         return db.query(st)
 
 

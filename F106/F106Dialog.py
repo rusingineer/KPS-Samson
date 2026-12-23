@@ -85,7 +85,9 @@ from Users.Rights                   import (urAccessF025planner,
                                             urRegTabWriteRegistry,
                                             urRegTabReadRegistry,
                                             urCanReadClientVaccination,
-                                            urCanEditClientVaccination)
+                                            urCanEditClientVaccination,
+                                            urRegTabReadLocationCard,
+                                            urEditLocationCard)
 
 from RefBooks.DeathPlaceType.Info                   import CDeathPlaceTypeInfo
 from RefBooks.DeathCauseType.Info                   import CDeathCauseTypeInfo
@@ -138,6 +140,7 @@ class CF106Dialog(CEventEditDialog, Ui_Dialog):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnPlanning', QtGui.QPushButton(u'Планировщик', self))
         self.addObject('btnRelatedEvent', QtGui.QPushButton(u'Связанные события', self))
         self.createSaveAndCreateAccountButton()
@@ -196,6 +199,7 @@ class CF106Dialog(CEventEditDialog, Ui_Dialog):
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.actOpenClientVaccinationCard.setEnabled(QtGui.qApp.userHasAnyRight([urCanReadClientVaccination, urCanEditClientVaccination]))
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
         self.tblPreliminaryDiagnostics.addCopyDiagnosisToFinal(self)
@@ -479,6 +483,7 @@ class CF106Dialog(CEventEditDialog, Ui_Dialog):
         self.initFocus()
         self.setIsDirty(False)
         self.blankMovingIdList = []
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.protectClosedEvent()
         self.btnRelatedEventHighlight()
 

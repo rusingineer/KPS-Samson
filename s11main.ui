@@ -316,6 +316,7 @@
     <addaction name="actPersonSubstitutionService"/>
     <addaction name="actDistantMonitoring"/>
     <addaction name="actStreetCorrect"/>
+    <addaction name="actEPGUOrderSprHandling"/>
     <addaction name="actRSOSZService"/>
     <addaction name="separator"/>
     <addaction name="mnuUnlockDialog"/>
@@ -4694,7 +4695,6 @@
     <string>3000-взрослые старше трудоспособного возраста</string>
    </property>
   </action>
-  </action>
   <action name="actStatReportF57_2">
    <property name="text">
     <string>Ф.57 Старый вариант</string>
@@ -6744,6 +6744,11 @@
   <action name="actFerzlAttach">
    <property name="text">
     <string>Данные прикреплённого населения ФЕРЗЛ</string>
+   </property>
+  </action>
+  <action name="actEPGUOrderSprHandling">
+   <property name="text">
+    <string>Сервис обработки заказов справок с ЕПГУ</string>
    </property>
   </action>
   <action name="actFPUMP">

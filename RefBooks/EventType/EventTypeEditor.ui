@@ -1507,6 +1507,13 @@
              </item>
             </widget>
            </item>
+           <item row="35" column="2">
+            <widget class="QCheckBox" name="chkRelegationRequiredCheckSpeciality">
+             <property name="text">
+              <string>С учетом врачебной специальности</string>
+             </property>
+            </widget>
+           </item>
           </layout>
          </widget>
         </widget>

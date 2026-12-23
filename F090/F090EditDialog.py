@@ -135,7 +135,7 @@ from Registry.Utils                  import getClientInfo, getClientBanner
 from Registry.ClientEditDialog       import CClientEditDialog
 from RefBooks.Vaccine.List           import CVaccinationTypeDelegate
 from F001.PreF001Dialog              import CPreF001Dialog
-from Users.Rights                    import urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry, urEditClosedEvent, urEditAfterInvoicingEvent
+from Users.Rights                    import urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry, urEditClosedEvent, urEditAfterInvoicingEvent, urRegTabReadLocationCard, urEditLocationCard
 from Events.ExportMIS                import iniExportEvent
 
 from F090.Ui_F090 import Ui_F090Dialog
@@ -381,6 +381,7 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actEditClient', QtGui.QAction(u'Открыть регистрационную карточку', self))
         self.addObject('btnPrint', getPrintButton(self, ''))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnAttachedFiles', CAttachButton(self, u'Прикреплённые файлы'))
         self.setupUi(self)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
@@ -420,6 +421,7 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
         self.tblClientDiagnosticActions.createPopupMenu([self.actClientDiagnosticActionsCheckedAllRow, self.actClientDiagnosticActionsClearCheckedAllRow, self.actDiagnosticActionsInsert])
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actEditClient)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.tblVaccinations.setItemDelegateForColumn(self.modelVaccinations.Col_VaccinationType, CVaccinationTypeDelegate(self.tblVaccinations))
         self.tblClientVaccinations.setItemDelegateForColumn(self.modelClientVaccinations.Col_VaccinationType, CVaccinationTypeDelegate(self.tblClientVaccinations))
         self.tblStatusActions.setItemDelegateForColumn(self.modelStatusActions.Col_Result, CStrComboBoxItemDelegate(self.tblStatusActions, propertyDescr=u'ME:examination_result'))
@@ -1911,6 +1913,7 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
 ##        self.tblClientDiseases.resizeRowToContents(0)
 #        form = getEventTypeForm(self.eventTypeId)
 #        if form == u'090':
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         dlg = CPreF001Dialog(self, self.contractTariffCache)
         try:
             dlg.setBegDateEvent(self.eventSetDateTime.date() if isinstance(self.eventSetDateTime, QDateTime) else self.eventSetDateTime)

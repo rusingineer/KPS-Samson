@@ -90,14 +90,45 @@
         <item>
          <widget class="QLabel" name="lblCreateDate">
           <property name="text">
-           <string>Время создания заявки </string>
+           <string>Дата создания заявки </string>
           </property>
          </widget>
         </item>
         <item>
          <layout class="QHBoxLayout" name="hrzLay">
           <item>
-           <widget class="QCheckBox" name="chkBegDate">
+           <widget class="CDateEdit" name="edtBegDate">
+            <property name="enabled">
+             <bool>true</bool>
+            </property>
+            <property name="calendarPopup">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="CDateEdit" name="edtEndDate">
+            <property name="enabled">
+             <bool>true</bool>
+            </property>
+            <property name="calendarPopup">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QLabel" name="lblUpdateDate">
+          <property name="text">
+           <string>Дата изменения заявки</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="hrzLay2">
+          <item>
+           <widget class="QCheckBox" name="chkBegDateUpdate">
             <property name="text">
              <string>С</string>
             </property>
@@ -107,7 +138,7 @@
            </widget>
           </item>
           <item>
-           <widget class="CDateEdit" name="edtBegDate">
+           <widget class="CDateEdit" name="edtBegDateUpdate">
             <property name="enabled">
              <bool>false</bool>
             </property>
@@ -117,14 +148,14 @@
            </widget>
           </item>
           <item>
-           <widget class="QCheckBox" name="chkEndDate">
+           <widget class="QCheckBox" name="chkEndDateUpdate">
             <property name="text">
              <string>по</string>
             </property>
            </widget>
           </item>
           <item>
-           <widget class="CDateEdit" name="edtEndDate">
+           <widget class="CDateEdit" name="edtEndDateUpdate">
             <property name="enabled">
              <bool>false</bool>
             </property>
@@ -180,6 +211,16 @@
         </item>
         <item>
          <widget class="CMultivalueComboBox" name="cmbOrganisation"/>
+        </item>
+        <item>
+         <widget class="QLabel" name="lblWorkFlowName">
+          <property name="text">
+           <string>Маршрут</string>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="CMultivalueComboBox" name="cmbWorkFlowName"/>
         </item>
         <item>
          <widget class="QCheckBox" name="chkGetData">
@@ -249,34 +290,34 @@
  <resources/>
  <connections>
   <connection>
-   <sender>chkBegDate</sender>
+   <sender>chkBegDateUpdate</sender>
    <signal>toggled(bool)</signal>
-   <receiver>edtBegDate</receiver>
+   <receiver>edtBegDateUpdate</receiver>
    <slot>setEnabled(bool)</slot>
    <hints>
     <hint type="sourcelabel">
-     <x>693</x>
-     <y>128</y>
+     <x>691</x>
+     <y>149</y>
     </hint>
     <hint type="destinationlabel">
-     <x>756</x>
-     <y>128</y>
+     <x>754</x>
+     <y>149</y>
     </hint>
    </hints>
   </connection>
   <connection>
-   <sender>chkEndDate</sender>
+   <sender>chkEndDateUpdate</sender>
    <signal>toggled(bool)</signal>
-   <receiver>edtEndDate</receiver>
+   <receiver>edtEndDateUpdate</receiver>
    <slot>setEnabled(bool)</slot>
    <hints>
     <hint type="sourcelabel">
-     <x>821</x>
-     <y>128</y>
+     <x>819</x>
+     <y>149</y>
     </hint>
     <hint type="destinationlabel">
-     <x>886</x>
-     <y>128</y>
+     <x>884</x>
+     <y>149</y>
     </hint>
    </hints>
   </connection>

@@ -37,16 +37,38 @@ select
     rbHospitalBedProfile.id as profile_id,
     rbHospitalBedProfile.name, rbHospitalBedProfile.regionalCode as code,
     OrgStructure.type as orgtype,
-    count( distinct case when isClosed and age(Client.birthDate, Event.setDate) < 18 then Client.id else null end) childrens,
-    count( distinct case when isClosed and age(Client.birthDate, Event.setDate) >= 18 then Client.id else null end) adults,
-    count( distinct case when isClosed and ((Client.sex = 1 and age(Client.birthDate, Event.setDate) >= 60) or (Client.sex = 2 and age(Client.birthDate, Event.setDate) >= 55)) then Client.id else null end) elders,
+    count(  case when isClosed and age(Client.birthDate, Event.setDate) < 18 then Client.id else null end) childrens,
+    count(  case when isClosed and age(Client.birthDate, Event.setDate) >= 18 then Client.id else null end) adults,
+    count(  case when isClosed and (
+    (Client.sex = 1 and ((age(Client.birthDate, Event.setDate) >= 60 and year(Event.setDate) < 2021) 
+    or (age(Client.birthDate, Event.setDate) >= 61 and year(Event.setDate) = 2021)
+    or (age(Client.birthDate, Event.setDate) >= 62 and year(Event.setDate) in (2022, 2023)) or (age(Client.birthDate, Event.setDate) >= 63 and year(Event.setDate) in (2024, 2025))
+    or (age(Client.birthDate, Event.setDate) >= 64 and year(Event.setDate) in (2026, 2027)) or (age(Client.birthDate, Event.setDate) >= 65 and year(Event.setDate) >= 2028)))
+    or 
+    (Client.sex = 2 and ((age(Client.birthDate, Event.setDate) >= 55 and year(Event.setDate) < 2021)
+    or (age(Client.birthDate, Event.setDate) >= 56 and year(Event.setDate) = 2021) or (age(Client.birthDate, Event.setDate) >= 57 and year(Event.setDate) in (2022, 2023))
+    or (age(Client.birthDate, Event.setDate) >= 58 and year(Event.setDate) in (2024, 2025))
+    or (age(Client.birthDate, Event.setDate) >= 59 and year(Event.setDate) in (2026, 2027)) or (age(Client.birthDate, Event.setDate) >= 60 and year(Event.setDate) >= 2028)))
+
+    ) then Client.id else null end) elders,
     sum( IF(age(Client.birthDate, Event.setDate) < 18,
             WorkDays(Event.setDate, Event.execDate, EventType.weekProfileCode, mt.regionalCode),
             0)) as pdchildrens,
     sum( IF(age(Client.birthDate, Event.setDate) >= 18,
             WorkDays(Event.setDate, Event.execDate, EventType.weekProfileCode, mt.regionalCode),
             0)) as pdadults,
-    sum( IF((Client.sex = 1 and age(Client.birthDate, Event.setDate) >= 60) or (Client.sex = 2 and age(Client.birthDate, Event.setDate) >= 55),
+    sum( IF((Client.sex = 1 and ((age(Client.birthDate, Event.setDate) >= 60 and year(Event.setDate) < 2021) 
+    or (age(Client.birthDate, Event.setDate) >= 61 and year(Event.setDate) = 2021)
+    or (age(Client.birthDate, Event.setDate) >= 62 and year(Event.setDate) in (2022, 2023)) or (age(Client.birthDate, Event.setDate) >= 63 and year(Event.setDate) in (2024, 2025))
+    or (age(Client.birthDate, Event.setDate) >= 64 and year(Event.setDate) in (2026, 2027))
+     or (age(Client.birthDate, Event.setDate) >= 65 and year(Event.setDate) >= 2028)))
+     or 
+     (Client.sex = 2 and ((age(Client.birthDate, Event.setDate) >= 55 and year(Event.setDate) < 2021)
+    or (age(Client.birthDate, Event.setDate) >= 56 and year(Event.setDate) = 2021) 
+    or (age(Client.birthDate, Event.setDate) >= 57 and year(Event.setDate) in (2022, 2023))
+    or (age(Client.birthDate, Event.setDate) >= 58 and year(Event.setDate) in (2024, 2025))
+    or (age(Client.birthDate, Event.setDate) >= 59 and year(Event.setDate) in (2026, 2027)) 
+    or (age(Client.birthDate, Event.setDate) >= 60 and year(Event.setDate) >= 2028))),
             WorkDays(Event.setDate, Event.execDate, EventType.weekProfileCode, mt.regionalCode),
             0)) as pdelders
 from Event
@@ -72,7 +94,7 @@ group by rbHospitalBedProfile.id, OrgStructure.type
 
         '''
         db = QtGui.qApp.db
-        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, permanentBeds=True)}
+        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, permanentBeds=True, useExecDate=True)}
         return db.query(st)
 
     def selectBedsData(self, params):
@@ -123,7 +145,7 @@ group by rbHospitalBedProfile.id, OrgStructure_HospitalBed.type
         if q.first():
             wd = forceInt(q.record().value(0))
 
-        st = stmt % {'wd':wd, 'cond': CDs14kkHelpers.getCond(params, permanentBeds=True)}
+        st = stmt % {'wd':wd, 'cond': CDs14kkHelpers.getCond(params, permanentBeds=True, useExecDate=True)}
         return db.query(st)
 
     def selectDataTbl2500(self, params):
@@ -169,7 +191,7 @@ where
     and %(cond)s
         '''
         db = QtGui.qApp.db
-        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, permanentBeds=True)}
+        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, permanentBeds=True, useExecDate=True)}
         return db.query(st)
 
     def selectDataTbl2600(self, params):
@@ -210,7 +232,7 @@ where
     and %(cond)s
     '''
         db = QtGui.qApp.db
-        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, permanentBeds=True)}
+        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, permanentBeds=True, useExecDate=True)}
         return db.query(st)
 
     def tbl_2500(self, cursor, params):
@@ -397,10 +419,10 @@ where
 
                 lineIndex = getLineIndex(forceString(record.value('name')), forceString(record.value('code')))
                 for li in filter(lambda a: a != None, [0, lineIndex]):
-                    report[li][6] += forceInt(record.value('adults')) + forceInt(record.value('elders'))
+                    report[li][6] += forceInt(record.value('adults'))
                     report[li][7] = forceInt(record.value('elders'))
                     report[li][8] += forceInt(record.value('childrens'))
-                    report[li][9] += forceInt(record.value('pdadults')) + forceInt(record.value('pdelders'))
+                    report[li][9] += forceInt(record.value('pdadults'))
                     report[li][10] = forceInt(record.value('pdelders'))
                     report[li][11] += forceInt(record.value('pdchildrens'))
 

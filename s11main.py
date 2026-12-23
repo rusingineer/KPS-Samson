@@ -1097,6 +1097,7 @@ from library.PrintDebug.Utils                           import DebugPrintData
 from Ui_s11main                                         import Ui_MainWindow
 from library.TimeoutLogout               import CTimeoutLogout
 from Exchange.UO.MedServiceProfilesDialog import CMedServiceProfilesDialog
+from Exchange.EPGUOrderSprHandling.EPGUOrderSprHandling import CEPGUOrderSprHandling
 
 
 class CS11mainApp(CBaseApp):
@@ -7938,6 +7939,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     @pyqtSignature('')
     def on_actStreetCorrect_triggered(self):
         CCorrectorOutdatedStreets(self).exec_()
+
+
+    @pyqtSignature('')
+    def on_actEPGUOrderSprHandling_triggered(self):
+        CEPGUOrderSprHandling(self).exec_()
 
     @pyqtSignature('')
     def on_actUO_triggered(self):

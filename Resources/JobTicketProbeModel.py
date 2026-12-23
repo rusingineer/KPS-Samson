@@ -17,7 +17,7 @@ import json
 
 import requests
 from PyQt4 import QtGui
-from PyQt4.QtCore import Qt, QEvent, QLocale, QVariant, SIGNAL
+from PyQt4.QtCore import Qt, QEvent, QLocale, QVariant, SIGNAL, QDate
 
 from library.crbcombobox import CRBComboBox, CRBModelDataCache
 from library.DateEdit import CDateEdit
@@ -46,11 +46,12 @@ from Resources.BarCodeActionExecutingContext import CBarCodeActionExecutingConte
 
 ITEM_CHECKED_COLUMN     = 0
 ITEM_TEXT_VALUE_COLUMN  = 0
-EQUIPMENT_ID_COLUMN     = 1
-SPECIMEN_TYPE_ID_COLUMN = 2
-ITEM_BACKGROUND_COLUMN  = 3
-EXTERNAL_ID_COLUMN      = 4
-ITEM_AMOUNT_COLUMN      = 5
+ORDER_NUMBER_COLUMN     = 1
+EQUIPMENT_ID_COLUMN     = 2
+SPECIMEN_TYPE_ID_COLUMN = 3
+ITEM_BACKGROUND_COLUMN  = 4
+EXTERNAL_ID_COLUMN      = 5
+ITEM_AMOUNT_COLUMN      = 6
 
 class CJobTicketProbeBaseItem(CTreeItem):
     def __init__(self, parent, id, model, **kwargs):
@@ -61,6 +62,7 @@ class CJobTicketProbeBaseItem(CTreeItem):
         self._equipmentId            = None
         self._specimenTypeId         = None
         self._externalIdIsByBarCode  = False
+        self._orderNumber            = None
 
         self._allowedEquipIdList     = self.__getAllowedEquipIdList()
         self._canBeChecked           = kwargs.get('canBeChecked', False)
@@ -79,6 +81,12 @@ class CJobTicketProbeBaseItem(CTreeItem):
     @property
     def externalId(self):
         return self._externalId
+
+
+    @property
+    def orderNumber(self):
+        return self._orderNumber
+
 
     def setExternalIdIsByBarCode(self, value):
         self._externalIdIsByBarCode = value
@@ -245,6 +253,21 @@ class CJobTicketProbeBaseItem(CTreeItem):
                     CJobTicketProbeBaseItem.setExternalId(item, value, depth=depth)
 
 
+    def setOrderNumber(self, value, depth=False, setSame=False, recurse=True):
+        if not self.saved():
+            if depth:
+                if forceBool(self.checked(ITEM_CHECKED_COLUMN)):
+                    self._orderNumber = value
+            else:
+                if setSame:
+                    pass
+                    #self.setSameExternalId(value)
+                self._orderNumber = value
+            if self._items and recurse:
+                for item in self._items:
+                    CJobTicketProbeBaseItem.setOrderNumber(item, value, depth=depth)
+
+
     def setEquipmentId(self, equipmentId, recurse = True):
         if not self.saved():
             if self._allowedEquipIdList:
@@ -284,6 +307,8 @@ class CJobTicketProbeBaseItem(CTreeItem):
 
 
     def data(self, column):
+        if column == ORDER_NUMBER_COLUMN:
+            return QVariant(self._orderNumber)
         if column == EXTERNAL_ID_COLUMN:
             if self._externalId:
                 return QVariant(self._externalId)
@@ -885,8 +910,21 @@ class CJobTicketProbeModel(CTreeModel):
         self.resetCache()
         self._checkAssignable = False
         self._orgStructureId = None
-        
-        
+        self._showOrderNumber = False
+
+
+    @property
+    def showOrderNumber(self):
+        return self._showOrderNumber
+
+
+    @showOrderNumber.setter
+    def showOrderNumber(self, showOrderNumber):
+        self._showOrderNumber = showOrderNumber
+        if self._showOrderNumber:
+            self._rootItem.setOrderNumber(QtGui.qApp.getDocumentNumber(None, 20, date=QDate().currentDate()))
+
+
     def getTissueTypeIdForAction(self, actionId):
         for tissueTypeId, (records, actionIdList) in self._parent.actualByTissueType.items():
             if actionId in actionIdList:
@@ -1011,7 +1049,7 @@ class CJobTicketProbeModel(CTreeModel):
 
 
     def columnCount(self, index=None):
-        return 6
+        return 7
 
 
     def rowCount(self, parent=None):
@@ -1064,6 +1102,8 @@ class CJobTicketProbeModel(CTreeModel):
             if role == Qt.DisplayRole:
                 if section == ITEM_TEXT_VALUE_COLUMN:
                     return QVariant(u'Пробы')
+                if section == ORDER_NUMBER_COLUMN: #and self._showOrderNumber:
+                    return QVariant(u'Номер заявки')
                 elif section == EQUIPMENT_ID_COLUMN:
                     return QVariant(u'Оборудование')
                 elif section == SPECIMEN_TYPE_ID_COLUMN:
@@ -1139,6 +1179,9 @@ class CJobTicketProbeModel(CTreeModel):
             item.resetItems()
         self._mapContainerTypeIdToActionList.clear()
         self.loadChildrenItems()
+        if self.showOrderNumber:
+            orderNumber = self._rootItem._orderNumber or QtGui.qApp.getDocumentNumber(None, 20, date=QDate().currentDate())
+            self._rootItem.setOrderNumber(orderNumber)
 
 
     def existCheckedProbeItems(self, notSaved=False):
@@ -1265,6 +1308,14 @@ class CJobTicketProbeModel(CTreeModel):
                 courseNumber = forceInt(takenTissueRecord.value('course')) if takenTissueRecord else 1
                 if item._course != courseNumber:
                     continue
+
+            orderNumber = self._rootItem.orderNumber
+            if orderNumber:
+                action = item.getAction()
+                if 'alfalab' in action.actionType().flatCode:
+                    orderNumberProperty = action.getProperty(u'Номер заявки')
+                    if orderNumberProperty and orderNumber and not forceString(orderNumberProperty.getValue()):
+                        orderNumberProperty.setValue(orderNumber)
 
             if item.saved():
                 equipmentId = item.equipmentId()

@@ -177,6 +177,7 @@ class CActionType(object):
         self.groupId = forceRef(record.value('group_id'))
         self.class_ = forceInt(record.value('class'))
         self.expirationDate = forceInt(record.value('expirationDate'))
+        self.isRestrictExpirationDate = forceBool(record.value('isRestrictExpirationDate'))
         self.code = forceString(record.value('code'))
         self.name = forceString(record.value('name'))
         self.title = forceString(record.value('title'))

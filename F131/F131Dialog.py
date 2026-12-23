@@ -57,7 +57,7 @@ from Orgs.PersonInfo            import CPersonInfo
 from Orgs.Utils import getOrganisationInfo, getOrgstructureListByEventtypeId, getPersonListByEventtypeId
 from Registry.HurtModels        import CWorkHurtFactorsModel, CWorkHurtsModel
 from Reports.Report             import normalizeMKB
-from Users.Rights                import urAdmin, urEditAfterInvoicingEvent, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination
+from Users.Rights                import urAdmin, urEditAfterInvoicingEvent, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination, urRegTabReadLocationCard, urEditLocationCard
 from Orgs.PersonComboBoxEx      import CPersonFindInDocTableCol
 
 from F131.Ui_F131               import Ui_Dialog
@@ -204,6 +204,7 @@ class CF131Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('actSurveillancePlanningClients', QtGui.QAction(u'Контрольная карта диспансерного наблюдения', self))
         self.setupDiagnosticsMenu()
         # self.setupActionsMenu()
@@ -271,6 +272,7 @@ class CF131Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.txtClientInfoBrowser.actions.append(self.actSurveillancePlanningClients)
         self.actOpenClientVaccinationCard.setEnabled(QtGui.qApp.userHasAnyRight([urCanReadClientVaccination, urCanEditClientVaccination]))
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
@@ -633,6 +635,7 @@ class CF131Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.setPerson = forceRef(record.value('setPerson_id'))
         self._updateNoteByPrevEventId()
         self.blankMovingIdList = []
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         dlg = CPreF131Dialog(None, self.personSpecialityId)
         try:
             dlg.setBegDateEvent(self.eventSetDateTime.date() if isinstance(self.eventSetDateTime, QDateTime) else self.eventSetDateTime)

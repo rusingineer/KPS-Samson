@@ -539,6 +539,7 @@ class CEventTypeDescription(CDbEntityCache):
                                        'hasAssistant',
                                        'hasCurator',
                                        'relegationRequired',
+                                       'relegationRequiredCheckSpeciality',
                                        'hasVisitAssistant',
                                        'canHavePayableActions',
                                        'rbMedicalAidKind.code as aidKindCode',
@@ -645,6 +646,7 @@ class CEventTypeDescription(CDbEntityCache):
         self.hasCurator = forceBool(record.value('hasCurator'))
         self.hasVisitAssistant = forceBool(record.value('hasVisitAssistant'))
         self.relegationRequired = forceBool(record.value('relegationRequired'))
+        self.relegationRequiredCheckSpeciality = forceBool(record.value('relegationRequiredCheckSpeciality'))
         self.relCounterId = forceInt(record.value('relcounter_id'))
         self.relOrgId = forceInt(record.value('relOrg_id'))
         self.aidKindCode = forceString(record.value('aidKindCode'))
@@ -1032,6 +1034,9 @@ def hasEventCurator(eventTypeId):
 
 def getRelegationRequired(eventTypeId):
     return CEventTypeDescription.get(eventTypeId).relegationRequired
+
+def getRelegationRequiredCheckSpeciality(eventTypeId):
+    return CEventTypeDescription.get(eventTypeId).relegationRequiredCheckSpeciality
 
 
 def hasEventVisitAssistant(eventTypeId):

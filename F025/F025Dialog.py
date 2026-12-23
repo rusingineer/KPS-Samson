@@ -57,7 +57,7 @@ from Events.Utils import checkDiagnosis, checkIsHandleDiagnosisIsChecked, CTable
     isDefaultResultIdValid, CFinanceType, mkbIsOnko, getEventTypeForm, mkbIsVIMIS, \
     getActionTypeIdListByFlatCode
 from F025.PreF025Dialog         import CPreF025Dialog, CPreF025DagnosticAndActionPresets
-from Users.Rights               import urAccessF025planner, urAccessF090planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination
+from Users.Rights               import urAccessF025planner, urAccessF090planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination, urRegTabReadLocationCard, urEditLocationCard
 
 from F025.Ui_F025               import Ui_Dialog
 
@@ -96,6 +96,7 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('actSurveillancePlanningClients', QtGui.QAction(u'Контрольная карта диспансерного наблюдения', self))
         self.setupDiagnosticsMenu()
         self.addObject('btnPrint', getPrintButton(self, ''))
@@ -170,6 +171,7 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.txtClientInfoBrowser.actions.append(self.actEditClient)
         self.txtClientInfoBrowser.actions.append(self.actPortal_Doctor)
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
         self.txtClientInfoBrowser.actions.append(self.actSurveillancePlanningClients)
@@ -719,6 +721,7 @@ class CF025Dialog(CEventEditDialog, Ui_Dialog, CTableSummaryActionsMenuMixin):
         self.protectClosedEvent()
         iniExportEvent(self)
         self.actSurveillancePlanningClients.setEnabled(bool(self.getDiagnosticIdList(self.clientId)))
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.btnRelatedEventHighlight()
         self.setOrgStructAndPersonsInCmbPersons(self.eventTypeId)
 

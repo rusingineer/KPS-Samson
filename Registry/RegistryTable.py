@@ -411,6 +411,45 @@ class CEventsTableModel(CTableModel):
             self._cache = {}
 
 
+    class CCSGColumn(CCol):
+        def __init__(self, title, fields, defaultWidth, extraFields=[], alignment='l'):
+            CCol.__init__(self, title, fields, defaultWidth, alignment)
+            self.extraFields = extraFields
+            self._cache = CRecordCache()
+
+        def format(self, values):
+            eventId = forceRef(values[0])
+            self.weakFetch([eventId])
+            result = self._cache.get(eventId)
+            return result
+
+        def weakFetch(self, listId):
+            listId = [i for i in listId if not self._cache.has_key(i)]
+            if listId:
+                db = QtGui.qApp.db
+                tableEvent = db.table('Event')
+                cols = [tableEvent['id'],
+                '''(
+                    SELECT GROUP_CONCAT(DISTINCT ec.CSGCode SEPARATOR '; ')
+                    FROM Event_CSG ec
+                    WHERE ec.master_id = Event.id 
+                ) AS CSGCodes''']
+                cond = [tableEvent['id'].inlist(listId)]
+                query = db.query(db.selectStmt(tableEvent, cols, cond))
+                while query.next():
+                    record = query.record()
+                    id = forceRef(record.value(0))
+                    text = forceString(record.value(1))
+                    self._cache.put(id, toVariant(text) if text else CCol.invalid)
+
+                for i in listId:
+                    if not self._cache.has_key(i):
+                        self._cache.put(i, CCol.invalid)
+
+        def invalidateRecordsCache(self):
+            self._cache.invalidate()
+
+
     def __init__(self, parent, clientCache):
         CTableModel.__init__(self, parent)
         clientCol   = CEventsTableModel.CLocClientColumn( u'Ф.И.О.', ['client_id'], 60, clientCache)
@@ -426,6 +465,7 @@ class CEventsTableModel(CTableModel):
         self.addColumn(CDesignationCol(u'Договор',         ['contract_id'],('vrbContract', 'code'), 20))
         self.addColumn(CRefBookCol(u'Тип',  ['eventType_id'], 'EventType', 15))
         self.addColumn(CRefBookCol(u'МЭС',  ['MES_id'], 'mes.MES', 15, CRBComboBox.showCode))
+        self.addColumn(CEventsTableModel.CCSGColumn(u'КСГ',  ['id'], 15))
         self.addColumn(CEventsTableModel.CLocEventMKBColumn(u'MKB', ['id'], 7, ['MKB']))
         self.addColumn(CEventsTableModel.CLocEventMKBExColumn(u'MKBEx', ['id'], 7, ['MKBEx']))
         self.addColumn(CRefBookCol(u'Врач', ['execPerson_id'], 'vrbPersonWithSpecialityAndOrgStr', 15))
@@ -460,6 +500,7 @@ class CEventsTableModel(CTableModel):
                                  'contract_id'        :'Event.contract_id',
                                  'eventType_id'       :'EventType.name',
                                  'MES_id'             :'mes.MES.code',
+                                 'id'                 :'Event_CSG.CSGCode',
                                  'MKB'                :'Diagnosis.MKB',
                                  'MKBEx'              :'Diagnosis.MKBEx',
                                  'execPerson_id'      :'Event.execPerson_id',

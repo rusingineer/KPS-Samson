@@ -48,7 +48,7 @@ from F001.PreF001Dialog         import CPreF001Dialog, CPreF001DagnosticAndActio
 from Orgs.Utils                 import getOrgStructureActionTypeIdSet
 from Registry.Utils             import CClientInfo
 from TissueJournal.TissueInfo   import CTissueTypeInfo, CTakenTissueJournalInfo
-from Users.Rights                import urAccessF001planner, urAccessF090planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination
+from Users.Rights                import urAccessF001planner, urAccessF090planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination, urRegTabReadLocationCard, urEditLocationCard
 
 from F001.Ui_F001               import Ui_F001Dialog
 
@@ -87,6 +87,7 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnPrint', getPrintButton(self, ''))
         # self.addObject('btnMedicalCommission', QtGui.QPushButton(u'ВК', self))
         self.createSaveAndCreateAccountButton()
@@ -201,6 +202,7 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.actOpenClientVaccinationCard.setEnabled(QtGui.qApp.userHasAnyRight([urCanReadClientVaccination, urCanEditClientVaccination]))
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
 
@@ -931,6 +933,7 @@ class CF001Dialog(CEventEditDialog, Ui_F001Dialog, CActionTypesSelectionManager,
         self.setIsDirty(False)
         self.protectClosedEvent()
         iniExportEvent(self)
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.btnRelatedEventHighlight()
 
 

@@ -15,15 +15,18 @@ from PyQt4 import QtGui
 from PyQt4.QtCore import QVariant
 from library.DialogBase import CDialogBase
 from library.Utils import forceInt
+from JobTicketProbeModel import ORDER_NUMBER_COLUMN
 
 from Ui_JobTicketProbesDialog import Ui_JobTicketProbesDialog
 
 class CJobTicketProbesDialog(CDialogBase, Ui_JobTicketProbesDialog):
-    def __init__(self, parent, probeModel=None):
+    def __init__(self, parent, probeModel=None, showOrderNumber=False):
         CDialogBase.__init__(self, parent)
         self.setupUi(self)
         self._probeModel = probeModel
+        self._probeModel.showOrderNumber = showOrderNumber
         self.setModels(self.tblTreeProbe, self._probeModel)
+        self.tblTreeProbe.setColumnHidden(ORDER_NUMBER_COLUMN, not showOrderNumber)
         prefs=QtGui.qApp.preferences.appPrefs
         expand = forceInt(prefs.get('probesTreeExpand',  QVariant()))
         if expand == 1:

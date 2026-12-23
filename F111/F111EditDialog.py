@@ -98,6 +98,8 @@ from Registry.Utils import getClientInfo, getClientBanner, CCheckNetMixin
 from Users.Rights import (urAdmin,
                         urRegTabWriteRegistry,
                         urRegTabReadRegistry,
+                        urRegTabReadLocationCard,
+                        urEditLocationCard
                         )
 
 from F111.Ui_F111 import Ui_F111Dialog
@@ -169,6 +171,7 @@ class CF111EditDialog(CItemEditorBaseDialog, CCheckNetMixin, Ui_F111Dialog):
         self.addObject('actPortal_Doctor', QtGui.QAction(u'Перейти на портал врача', self))
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('btnPrint', getPrintButton(self, ''))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnAttachedFiles', CAttachButton(self, u'Прикреплённые файлы'))
         self.addObject('btnApply', QtGui.QPushButton(u'Применить', self))
         self.addObject('actEditAction', QtGui.QAction(u'Редактировать Действие', self))
@@ -197,6 +200,7 @@ class CF111EditDialog(CItemEditorBaseDialog, CCheckNetMixin, Ui_F111Dialog):
         self.buttonBox.addButton(self.btnApply, QtGui.QDialogButtonBox.ApplyRole)
         self.txtClientInfoBrowser.actions.append(self.actEditClient)
         self.txtClientInfoBrowser.actions.append(self.actPortal_Doctor)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
@@ -900,6 +904,7 @@ class CF111EditDialog(CItemEditorBaseDialog, CCheckNetMixin, Ui_F111Dialog):
         if self.recordEvent:
             self.tabNotes.setNotes(self.recordEvent)
             self.tabNotes.setEventEditor(self)
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.on_btnBoxPregnancyRetrospect_apply()
 
 

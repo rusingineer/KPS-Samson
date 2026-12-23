@@ -3454,7 +3454,9 @@ class CTransferModel(CMonitoringModel):
 
 
 class CLeavedModel(CMonitoringModel):
-    column = [u'С', u'И', u'Д', u'Номер', u'Код', u'Карта', u'ФИО', u'Пол', u'Дата рождения', u'Госпитализирован', u'Поступил', u'Выбыл', u'МЭС', u'MKB', u'Профиль', u'Подразделение', u'Лечащий врач', u'Гражданство', u'М', u'Койко-дни', u'Направитель']
+    column = [u'С', u'И', u'Д', u'Номер', u'Код', u'Карта', u'ФИО', u'Пол', u'Дата рождения', u'Госпитализирован', u'Поступил',
+              u'Выбыл', u'МЭС', u'MKB', u'КСГ', u'Профиль', u'Подразделение', u'Исполнитель', 
+              u'Гражданство', u'М', u'Койко-дни', u'Направитель']
     statusObservationCol = 0
     financeCol = 1
     clientColumn = 3
@@ -3468,13 +3470,13 @@ class CLeavedModel(CMonitoringModel):
     profileCol = 14
     documentLocationCol = 18
     bedDaysCol = 19
-    codeFinanceCol = 21
-    bedNameCol = 22
-    statusObservationNameCol = 24
-    colorStatusObservationCol = 25
-    docLocalColorCol = 26
-    colorFinanceCol = 27
-    ageCol = 28
+    codeFinanceCol = 22
+    bedNameCol = 23
+    statusObservationNameCol = 25
+    colorStatusObservationCol = 26
+    docLocalColorCol = 27
+    colorFinanceCol = 28
+    ageCol = 29
 
     def __init__(self, parent):
         CMonitoringModel.__init__(self, parent)
@@ -3544,27 +3546,28 @@ class CLeavedModel(CMonitoringModel):
         return self.items[row][3]
 
     def cols(self):
-        self._cols = [CCol(u'Статус наблюдения',                   ['statusObservation'], 20, 'l'),
-                      CCol(u'Код ИФ',                              ['nameFinance'], 20, 'l'),
-                      CCol(u'Договор',                             ['contract'], 20, 'l'),
-                      CCol(u'Номер',                               ['client_id'], 20, 'l'),
-                      CCol(u'Код события',                         ['event_id'], 20, 'l'),
-                      CCol(u'Карта',                               ['externalId'], 20, 'l'),
-                      CCol(u'ФИО',                                 ['lastName', 'firstName', 'patrName'], 30, 'l'),
-                      CCol(u'Пол',                                 ['sex'], 15, 'l'),
-                      CCol(u'Дата рождения',                       ['birthDate'], 20, 'l'),
-                      CCol(u'Госпитализирован',                    ['begDateReceived'], 20, 'l'),
-                      CCol(u'Поступил',                            ['begDate'], 20, 'l'),
-                      CCol(u'Выбыл',                               ['endDate'], 20, 'l'),
-                      CCol(u'МЭС',                                 ['mes'], 20, 'l'),
-                      CCol(u'MKB',                                 ['MKB'], 20, 'l'),
-                      CCol(u'Профиль',                             ['profileName'], 30, 'l'),
-                      CCol(u'Подразделение',                       ['nameOS'], 30, 'l'),
-                      CCol(u'Лечащий врач',                        ['namePerson'], 30, 'l'),
-                      CCol(u'Гражданство',                         ['citizenship'], 30, 'l'),
+        self._cols = [CCol(u'Статус наблюдения', ['statusObservation'], 20, 'l'),
+                      CCol(u'Код ИФ', ['nameFinance'], 20, 'l'),
+                      CCol(u'Договор', ['contract'], 20, 'l'),
+                      CCol(u'Номер', ['client_id'], 20, 'l'),
+                      CCol(u'Код события', ['event_id'], 20, 'l'),
+                      CCol(u'Карта', ['externalId'], 20, 'l'),
+                      CCol(u'ФИО', ['lastName', 'firstName', 'patrName'], 30, 'l'),
+                      CCol(u'Пол', ['sex'], 15, 'l'),
+                      CCol(u'Дата рождения', ['birthDate'], 20, 'l'),
+                      CCol(u'Госпитализирован', ['begDateReceived'], 20, 'l'),
+                      CCol(u'Поступил', ['begDate'], 20, 'l'),
+                      CCol(u'Выбыл', ['endDate'], 20, 'l'),
+                      CCol(u'МЭС', ['mes'], 20, 'l'),
+                      CCol(u'MKB', ['MKB'], 20, 'l'),
+                      CCol(u'КСГ', ['CSGCodes'], 30, 'l'),
+                      CCol(u'Профиль', ['profileName'], 30, 'l'),
+                      CCol(u'Подразделение', ['nameOS'], 30, 'l'),
+                      CCol(u'Исполнитель', ['namePerson'], 30, 'l'),
+                      CCol(u'Гражданство', ['citizenship'], 30, 'l'),
                       CCol(u'Место нахождение учетного документа', ['hospDocumentLocation'], 30, 'l'),
-                      CCol(u'Койко-дни',                           ['bedDays'], 20, 'l'),
-                      CCol(u'Направитель',                         ['relegateOrg'], 30, 'l')
+                      CCol(u'Койко-дни', ['bedDays'], 20, 'l'),
+                      CCol(u'Направитель', ['relegateOrg'], 30, 'l')
                       ]
         return self._cols
 
@@ -3608,6 +3611,7 @@ class CLeavedModel(CMonitoringModel):
         leavedIndex = dialogParams.get('leavedIndex', 0)
         eventClosedType = dialogParams.get('eventClosedType', 0)
         filterMES = dialogParams.get('filterMES', u'')
+        filterCSG = dialogParams.get('filterCSG', u'')
         documentTypeForTracking = dialogParams.get('documentTypeForTracking', None)
         documentLocation = dialogParams.get('documentLocation', None)
         scheduleId = dialogParams.get('scheduleId', None)
@@ -3679,7 +3683,12 @@ class CLeavedModel(CMonitoringModel):
                 getOSHBP(),
                 getStatusObservation(),
                 getHospDocumentLocationInfo(),
-                """getClientCitizenshipTitle(Client.id, Action.begDate) as citizenship"""
+                """getClientCitizenshipTitle(Client.id, Action.begDate) as citizenship""",
+                '''(
+                    SELECT GROUP_CONCAT(DISTINCT ec.CSGCode SEPARATOR '; ')
+                    FROM Event_CSG ec
+                    WHERE ec.master_id = Event.id 
+                ) AS CSGCodes'''
                 ]
 
         queryTable = tableAction.leftJoin(tableActionType, tableActionType['id'].eq(tableAction['actionType_id']))
@@ -3709,6 +3718,13 @@ class CLeavedModel(CMonitoringModel):
             cond.append(tableEvent['eventType_id'].eq(eventTypeId))
         if filterMES:
             cond.append(tableMes['code'].eq(filterMES))
+        if filterCSG:
+            cond.append('''EXISTS (
+            SELECT 1
+            FROM Event_CSG ec
+            WHERE ec.master_id = Event.id
+            AND ec.CSGCode LIKE '%{}%'
+            )'''.format(filterCSG))
 
         if eventClosedType == 1:
             cond.append(tableEvent['execDate'].isNotNull())
@@ -3945,6 +3961,7 @@ class CLeavedModel(CMonitoringModel):
                     forceDateTime(record.value('endDate')),
                     forceString(record.value('code')),
                     forceString(record.value('MKB')),
+                    forceString(record.value('CSGCodes')),
                     forceString(record.value('profileName')),
                     forceString(record.value('nameOrgStructure')),
                     forceString(record.value('namePerson')),
@@ -4152,6 +4169,7 @@ class CReabyToLeaveModel(CMonitoringModel):
         filterEventId = dialogParams.get('filterEventId', None)
         statusObservation = dialogParams.get('statusObservation', None)
         filterMES = dialogParams.get('filterMES', u'')
+        filterCSG = dialogParams.get('filterCSG', u'')
         MKBFilter = dialogParams['MKBFilter']
         MKBFrom   = dialogParams['MKBFrom']
         MKBTo     = dialogParams['MKBTo']
@@ -4278,6 +4296,10 @@ class CReabyToLeaveModel(CMonitoringModel):
             tableMes = db.table('mes.MES')
             queryTable = queryTable.leftJoin(tableMes, tableMes['id'].eq(tableEvent['MES_id']))
             cond.append(tableMes['code'].eq(filterMES))
+        if filterCSG:
+            tableCSG = db.table('Event_CSG')
+            queryTable = queryTable.leftJoin(tableCSG, tableCSG['master_id'].eq(tableEvent['id']))
+            cond.append(tableMes['CSGCode'].like(filterCSG))
         tableEventType = db.table('EventType')
         queryTable = queryTable.innerJoin(tableEventType, tableEvent['eventType_id'].eq(tableEventType['id']))
 
@@ -5550,6 +5572,7 @@ class CRenunciationModel(CMonitoringModel):
         index = dialogParams.get('renunciationActionIndex', 0)
         deliverBy = dialogParams.get('deliverBy', None)
         filterMES = dialogParams.get('filterMES', u'')
+        filterCSG = dialogParams.get('filterCSG', u'')
         MKBFilter = dialogParams['MKBFilter']
         MKBFrom   = dialogParams['MKBFrom']
         MKBTo     = dialogParams['MKBTo']
@@ -5655,6 +5678,11 @@ class CRenunciationModel(CMonitoringModel):
             queryTable = queryTable.innerJoin(tableAPT, tableAPT['actionType_id'].eq(tableActionType['id']))
             queryTable = queryTable.innerJoin(tableAP, tableAP['type_id'].eq(tableAPT['id']))
             queryTable = queryTable.innerJoin(tableAPS, tableAPS['id'].eq(tableAP['id']))
+            
+            if filterCSG:
+                tableCSG = db.table('Event_CSG')
+                queryTable = queryTable.leftJoin(tableCSG, tableCSG['master_id'].eq(tableEvent['id']))
+                cond.append(tableMes['CSGCode'].like(filterCSG))
 
             if QtGui.qApp.userHasAnyRight([urHBVisibleOwnEventsParentOrgStructureOnly, urHBVisibleOwnEventsOrgStructureOnly]):
                 tableExecPerson = db.table('Person')
@@ -5984,7 +6012,9 @@ class CRenunciationModel(CMonitoringModel):
 
 
 class CDeathModel(CMonitoringModel):
-    column = [u'С', u'И', u'Д', u'Номер', u'Код', u'Карта', u'ФИО', u'Пол', u'Дата рождения', u'Госпитализирован', u'Выбыл', u'Подразделение',  u'Ответственный', u'MKB', u'Профиль', u'Гражданство', u'М', u'Койко-дни', u'Направитель']
+    column = [u'С', u'И', u'Д', u'Номер', u'Код', u'Карта', u'ФИО', u'Пол', u'Дата рождения', u'Госпитализирован', 
+              u'Выбыл', u'Подразделение',  u'Ответственный', u'MKB', u'КСГ', u'Профиль', u'Гражданство', 
+              u'М', u'Койко-дни', u'Направитель']
     statusObservationCol = 0
     financeCol = 1
     clientColumn = 3
@@ -5997,12 +6027,12 @@ class CDeathModel(CMonitoringModel):
     profileCol = 14
     documentLocationCol = 16
     bedDaysCol = 17
-    codeFinanceCol = 19
-    statusObservationNameCol = 20
-    colorStatusObservationCol = 21
-    docLocalColorCol = 23
-    colorFinanceCol = 24
-    ageCol = 25
+    codeFinanceCol = 20
+    statusObservationNameCol = 21
+    colorStatusObservationCol = 22
+    docLocalColorCol = 24
+    colorFinanceCol = 25
+    ageCol = 26
 
     def __init__(self, parent):
         CMonitoringModel.__init__(self, parent)
@@ -6056,25 +6086,26 @@ class CDeathModel(CMonitoringModel):
         return QVariant()
 
     def cols(self):
-        self._cols = [CCol(u'Статус наблюдения',                   ['statusObservation'], 20, 'l'),
-                      CCol(u'Код ИФ',                              ['nameFinance'], 20, 'l'),
-                      CCol(u'Договор',                             ['contract'], 20, 'l'),
-                      CCol(u'Номер',                               ['client_id'], 20, 'l'),
-                      CCol(u'Код события',                         ['event_id'], 20, 'l'),
-                      CCol(u'Карта',                               ['externalId'], 20, 'l'),
-                      CCol(u'ФИО',                                 ['lastName', 'firstName', 'patrName'], 30, 'l'),
-                      CCol(u'Пол',                                 ['sex'], 15, 'l'),
-                      CCol(u'Дата рождения',                       ['birthDate'], 20, 'l'),
-                      CCol(u'Госпитализирован',                    ['begDateReceived'], 20, 'l'),
-                      CCol(u'Выбыл',                               ['endDate'], 20, 'l'),
-                      CCol(u'Подразделение',                       ['nameOS'], 30, 'l'),
-                      CCol(u'Ответственный',                       ['namePerson'], 30, 'l'),
-                      CCol(u'MKB',                                 ['MKB'], 20, 'l'),
-                      CCol(u'Профиль',                             ['profileName'], 20, 'l'),
-                      CCol(u'Гражданство',                         ['citizenship'], 50, 'l'),
+        self._cols = [CCol(u'Статус наблюдения', ['statusObservation'], 20, 'l'),
+                      CCol(u'Код ИФ', ['nameFinance'], 20, 'l'),
+                      CCol(u'Договор', ['contract'], 20, 'l'),
+                      CCol(u'Номер', ['client_id'], 20, 'l'),
+                      CCol(u'Код события', ['event_id'], 20, 'l'),
+                      CCol(u'Карта', ['externalId'], 20, 'l'),
+                      CCol(u'ФИО', ['lastName', 'firstName', 'patrName'], 30, 'l'),
+                      CCol(u'Пол', ['sex'], 15, 'l'),
+                      CCol(u'Дата рождения', ['birthDate'], 20, 'l'),
+                      CCol(u'Госпитализирован', ['begDateReceived'], 20, 'l'),
+                      CCol(u'Выбыл', ['endDate'], 20, 'l'),
+                      CCol(u'Подразделение', ['nameOS'], 30, 'l'),
+                      CCol(u'Ответственный', ['namePerson'], 30, 'l'),
+                      CCol(u'MKB', ['MKB'], 20, 'l'),
+                      CCol(u'КСГ', ['CSGCodes'], 30, 'l'),
+                      CCol(u'Профиль', ['profileName'], 20, 'l'),
+                      CCol(u'Гражданство', ['citizenship'], 50, 'l'),
                       CCol(u'Место нахождения учетного документа', ['hospDocumentLocation'], 20, 'l'),
-                      CCol(u'Койко-дни',                           ['bedDays'], 20, 'l'),
-                      CCol(u'Направитель',                         ['relegateOrg'], 30, 'l')
+                      CCol(u'Койко-дни', ['bedDays'], 20, 'l'),
+                      CCol(u'Направитель', ['relegateOrg'], 30, 'l')
                       ]
         return self._cols
 
@@ -6113,6 +6144,7 @@ class CDeathModel(CMonitoringModel):
         reason = dialogParams.get('reason', 0)
         profile = dialogParams.get('treatmentProfile', None)
         filterMES = dialogParams.get('filterMES', u'')
+        filterCSG = dialogParams.get('filterCSG', u'')
         MKBFilter = dialogParams['MKBFilter']
         MKBFrom   = dialogParams['MKBFrom']
         MKBTo     = dialogParams['MKBTo']
@@ -6187,7 +6219,12 @@ class CDeathModel(CMonitoringModel):
                     tableContract['date'].alias('dateContract'),
                     tableContract['resolution'].alias('resolutionContract'),
                     tablePWS['name'].alias('namePerson'),
-                    tableOrg['shortName'].alias('relegateOrg')
+                    tableOrg['shortName'].alias('relegateOrg'),
+                    '''(
+                        SELECT GROUP_CONCAT(DISTINCT ec.CSGCode SEPARATOR '; ')
+                        FROM Event_CSG ec
+                        WHERE ec.master_id = Event.id
+                    ) AS CSGCodes'''
                     ]
             cols.append(getMKB())
             cols.append(getReceivedBegDate(self.receivedActionTypeIdList))
@@ -6229,6 +6266,13 @@ class CDeathModel(CMonitoringModel):
                 tableMes = db.table('mes.MES')
                 queryTable = queryTable.leftJoin(tableMes, tableMes['id'].eq(tableEvent['MES_id']))
                 cond.append(tableMes['code'].eq(filterMES))
+            if filterCSG:
+                cond.append('''EXISTS (
+                SELECT 1
+                FROM Event_CSG ec
+                WHERE ec.master_id = Event.id
+                AND ec.CSGCode LIKE '%{}%'
+                )'''.format(filterCSG))
             tableEventType = db.table('EventType')
             queryTable = queryTable.innerJoin(tableEventType, tableEvent['eventType_id'].eq(tableEventType['id']))
 
@@ -6386,6 +6430,7 @@ class CDeathModel(CMonitoringModel):
                     forceString(record.value('nameOrgStructure')),
                     forceString(record.value('namePerson')),
                     forceString(record.value('MKB')),
+                    forceString(record.value('CSGCodes')),
                     forceString(record.value('profileName')),
                     forceString(record.value('citizenship')),
                     hospDocumentLocation,

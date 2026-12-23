@@ -46,7 +46,7 @@ from Orgs.PersonInfo            import CPersonInfo
 from Orgs.Utils                 import COrgStructureInfo
 from Registry.ClientHousesList  import CClientHousesList
 from Registry.Utils             import getAddress, getAddressId
-from Users.Rights                import urAccessF110planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination
+from Users.Rights                import urAccessF110planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination, urRegTabReadLocationCard, urEditLocationCard
 
 from F110.Ui_F110               import Ui_Dialog
 
@@ -121,6 +121,7 @@ class CF110Dialog(CEventEditDialog, Ui_Dialog, CEmergencyCallEditDialog):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.setupActionsMenu()
         self.addObject('btnPrint', getPrintButton(self, ''))
         # self.addObject('btnMedicalCommission', QtGui.QPushButton(u'ВК', self))
@@ -184,6 +185,7 @@ class CF110Dialog(CEventEditDialog, Ui_Dialog, CEmergencyCallEditDialog):
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.actOpenClientVaccinationCard.setEnabled(QtGui.qApp.userHasAnyRight([urCanReadClientVaccination, urCanEditClientVaccination]))
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
         self.tblFinalDiagnostics.addPopupDelRow()
@@ -575,6 +577,7 @@ class CF110Dialog(CEventEditDialog, Ui_Dialog, CEmergencyCallEditDialog):
         self.cmbNumberBrigade.setEnabled(False)
         self.initFocus()
         self.blankMovingIdList = []
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.protectClosedEvent()
         self.btnRelatedEventHighlight()
 

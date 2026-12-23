@@ -450,6 +450,7 @@ class CEventTypeEditor(CItemEditorBaseDialog, Ui_ItemEditorDialog):
 
         self.setupUi(self)
 
+        self.on_chkRelegationRequired_toggled(self.chkRelegationRequired.isChecked())
         self.setWindowTitleEx(u'Тип события')
         self.cmbPurpose.setTable('rbEventTypePurpose')
         self.cmbFinance.setTable('rbFinance')
@@ -597,6 +598,7 @@ class CEventTypeEditor(CItemEditorBaseDialog, Ui_ItemEditorDialog):
         setCheckBoxValue(   self.chkHasAssistant,                      record, 'hasAssistant')
         setCheckBoxValue(   self.chkHasCurator,                        record, 'hasCurator')
         setCheckBoxValue(   self.chkRelegationRequired,                      record, 'relegationRequired')
+        setCheckBoxValue(   self.chkRelegationRequiredCheckSpeciality, record, 'relegationRequiredCheckSpeciality')
         setCheckBoxValue(   self.chkHasVisitAssistant,                 record, 'hasVisitAssistant')
         setComboBoxValue(   self.cmbEnableUnfinishedActions,           record, 'unfinishedAction')
         setComboBoxValue(   self.cmbEnableActionsBeyondEvent,          record, 'actionsBeyondEvent')
@@ -745,6 +747,7 @@ class CEventTypeEditor(CItemEditorBaseDialog, Ui_ItemEditorDialog):
         getCheckBoxValue(   self.chkHasAssistant,                      record, 'hasAssistant')
         getCheckBoxValue(   self.chkHasCurator,                        record, 'hasCurator')
         getCheckBoxValue(   self.chkRelegationRequired,                      record, 'relegationRequired')
+        getCheckBoxValue(   self.chkRelegationRequiredCheckSpeciality, record, 'relegationRequiredCheckSpeciality')
         getCheckBoxValue(   self.chkHasVisitAssistant,                 record, 'hasVisitAssistant')
         getComboBoxValue(   self.cmbEnableUnfinishedActions,           record, 'unfinishedAction')
         getComboBoxValue(   self.cmbEnableActionsBeyondEvent,          record, 'actionsBeyondEvent')
@@ -1036,6 +1039,13 @@ class CEventTypeEditor(CItemEditorBaseDialog, Ui_ItemEditorDialog):
         self.cmbDefaultPayer.setEnabled(checked)
         if not checked:
             self.cmbDefaultPayer.setCurrentIndex(0)
+    
+    
+    @pyqtSignature('bool')
+    def on_chkRelegationRequired_toggled(self, checked):
+        self.chkRelegationRequiredCheckSpeciality.setEnabled(checked)
+        if not checked:
+            self.chkRelegationRequiredCheckSpeciality.setChecked(False)
     
     
     @pyqtSignature('QString')
@@ -1340,7 +1350,7 @@ class CDiagnosticsModel(CInDocTableModel):
         self.addCol(CEnumInDocTableCol( u'Пол',            'sex',  5, ('', u'М', u'Ж')))
         self.addCol(CInDocTableCol(     u'Возраст',        'age',  12))
         self.addCol(CEnumInDocTableCol( u'Период контроля','controlPeriod', 5, (u'', u'начало События', u'начало года', u'конец года')))
-        self.addCol(CInDocTableCol(     u'Код МКБ по умолчанию',  'defaultMKB', 5))
+        # self.addCol(CInDocTableCol(     u'Код МКБ по умолчанию',  'defaultMKB', 5))
         self.addCol(CRBInDocTableCol(   u'ДН по умолчанию','defaultDispanser_id', 10, 'rbDispanser')).setToolTip(u'Диспансерное наблюдение')
         self.addCol(CRBInDocTableCol(   u'ГЗ по умолчанию','defaultHealthGroup_id', 10, 'rbHealthGroup')).setToolTip(u'Группа здоровья')
         self.addCol(CRBInDocTableCol(   u'Услуга визита',  'service_id', 20, 'rbService', showFields=CRBComboBox.showCodeAndName))

@@ -1866,12 +1866,11 @@ class CPlanningSurveillanceModel(CInDocTableModel):
                         periodEnded = True
                 if dispanserBegDate:
                     self._items[self._items.index(item)].setValue('takenDate', dispanserBegDate)
-                if MKB and MKB[:3] not in MKBs and not periodEnded and (
-                        (takenDate and setDate and takenDate >= setDate) or observed == 1 or dispanserId or self.clientDeathDate):
-                    MKB3 = MKB
-                    if len(MKB) >= 3:
-                        MKB3 = MKB[:3]
-                    MKBs[MKB3] = observed
+                if MKB and not periodEnded and (
+                        (takenDate and setDate and takenDate >= setDate)
+                        or observed == 1 or dispanserId or self.clientDeathDate):
+                    MKB3 = MKB[:3] if len(MKB) >= 3 else MKB
+                    MKBs[MKB3] = max(MKBs.get(MKB3, 0), observed)
             for MKB in self.MKBs:
                 MKBFind = MKB
                 if len(MKB) >= 3:

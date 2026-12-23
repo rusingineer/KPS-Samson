@@ -1390,14 +1390,6 @@ class CNomenclatureExpenseDialog(CDialogBase, Ui_NomenclatureExpenseDialog):
                     recordActuality = db.getRecordEx(table, cols, cond, 'EventType_Action.eventType_id')
                     if recordActuality:
                         actuality = forceInt(recordActuality.value(0))
-                if not actuality and actionTypeId:
-                    recordExpirationDate = db.getRecordEx(tableActionType, [tableActionType['expirationDate']],
-                                                          [tableActionType['id'].eq(actionTypeId),
-                                                           tableActionType['deleted'].eq(0)])
-                    if recordExpirationDate:
-                        expirationDate = forceInt(recordExpirationDate.value(0))
-                        if expirationDate and not actuality:
-                            actuality = expirationDate
                 if actuality:
                     if endDate:
                         nextDate = endDate.addMonths(+actuality)
@@ -1415,6 +1407,8 @@ class CNomenclatureExpenseDialog(CDialogBase, Ui_NomenclatureExpenseDialog):
                             result = result and self._eventEditor.checkValueMessage(
                                 u'Дата выполнения должна быть не раньше %s( с учетом срока "годности" данных)' % forceString(
                                     lowDate), False, self.tblNomenclatureExpense, row, PLAN_END_DATE, None)
+                elif actionTypeId:
+                    result = result and self._eventEditor.checkActionExpirationDate(action, record, self.tblNomenclatureExpense, row, PLAN_END_DATE, None)
         return result
 
 

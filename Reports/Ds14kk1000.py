@@ -109,7 +109,7 @@ class CDs14kkHelpers():
         cursor.insertHtml(html % {u'fio': orgChief, u'phone': orgPhone, u'data': QDate.currentDate().toString('dd.MM.yyyy')})
 
     @staticmethod
-    def getCond(params, dateType = 1, permanentBeds = False):
+    def getCond(params, dateType = 1, permanentBeds = False, useExecDate = False):
         #type: (dict, int) -> None
         cond = []
         if params.get('orgStructureId', None):
@@ -126,7 +126,10 @@ class CDs14kkHelpers():
                     '(OrgStructure_HospitalBed.endDate >= "%s" or OrgStructure_HospitalBed.endDate is null)' % params[
                         'begDate'].toString('yyyy-MM-dd hh:mm:ss')) #койка закончила работать после начала периода формы
             else:
-                cond.append('Event.setDate >= "%s"' % params['begDate'].toString('yyyy-MM-dd hh:mm:ss'))
+                if useExecDate:
+                    cond.append('Event.execDate >= "%s"' % params['begDate'].toString('yyyy-MM-dd hh:mm:ss'))
+                else:
+                    cond.append('Event.setDate >= "%s"' % params['begDate'].toString('yyyy-MM-dd hh:mm:ss'))
 
         if params.get('endDate', None):
             if dateType == 1:
@@ -136,7 +139,11 @@ class CDs14kkHelpers():
 
 
             else:
-                cond.append('Event.setDate <= "%s"' % params['endDate'].toString('yyyy-MM-dd hh:mm:ss'))
+                if useExecDate:
+                    cond.append('Event.execDate <= "%s"' % params['endDate'].toString('yyyy-MM-dd hh:mm:ss'))
+                else:
+                    cond.append('Event.setDate <= "%s"' % params['endDate'].toString('yyyy-MM-dd hh:mm:ss'))
+
         if permanentBeds and not params.get('notIsPermanent', True):
             cond.append('OrgStructure_HospitalBed.isPermanent = true')
 
@@ -193,7 +200,7 @@ class CReportDs14kk1000(CReport):
             date = params["endDate"]
         date = date.toString("yyyy-MM-dd")
 
-        st = stmt % {'date': date, 'cond': CDs14kkHelpers.getCond(params)}
+        st = stmt % {'date': date, 'cond': CDs14kkHelpers.getCond(params, useExecDate=True)}
         return db.query(st)
 
     def selectData2(self, params):
@@ -226,7 +233,7 @@ class CReportDs14kk1000(CReport):
             ) q
         '''
         db = QtGui.qApp.db
-        st = stmt % {'cond': CDs14kkHelpers.getCond(params)}
+        st = stmt % {'cond': CDs14kkHelpers.getCond(params, useExecDate=True)}
         return db.query(st)
 
 

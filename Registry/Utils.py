@@ -7244,3 +7244,15 @@ def formatClientMobilePhoneContact(contact, returnFormat=u'{c}{o}{p1}{p2}{p3}'):
     part2 = digits[countryCodeLen + 6: countryCodeLen + 8]
     part3 = digits[countryCodeLen + 8:]
     return returnFormat.format(c=country, o=operator, p1=part1, p2=part2, p3=part3)
+
+
+def decodeQueueNumber(number):
+    number = str(number)
+    if not number.isdigit() or len(number) < 5:
+        return False, None, None
+    charCode = int(number[:4])
+    numberPart = int(number[4:])
+    if charCode < ord(u'А') or charCode > ord(u'Я'):
+        return False, None, None
+    letter = unichr(charCode)
+    return True, letter, numberPart

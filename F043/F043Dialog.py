@@ -55,7 +55,7 @@ from F043.PreF043Dialog                 import CPreF043Dialog, CPreF043Dagnostic
 from Orgs.PersonComboBoxEx              import CPersonFindInDocTableCol
 from RefBooks.Tables                    import rbDispanser, rbHealthGroup, rbTraumaType
 from Users.Rights import urAccessF043planner, urAdmin, urEditEndDateEvent, urRegTabWriteRegistry, urRegTabReadRegistry, urCanReadClientVaccination, urCanEditClientVaccination, \
-    urCanSaveF043WithoutStom
+    urCanSaveF043WithoutStom, urRegTabReadLocationCard, urEditLocationCard
 
 from F043.Ui_F043                       import Ui_F043Dialog
 
@@ -103,6 +103,7 @@ class CF043Dialog(CEventEditDialog, Ui_F043Dialog, CTableSummaryActionsMenuMixin
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('actShowContingentsClient', QtGui.QAction(u'Показать все наблюдаемые контингенты', self))
         self.addObject('actOpenClientVaccinationCard', QtGui.QAction(u'Открыть прививочную карту', self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.setupDiagnosticsMenu()
         self.addObject('btnPrint', getPrintButton(self, ''))
         # self.addObject('btnMedicalCommission', QtGui.QPushButton(u'ВК', self))
@@ -186,6 +187,7 @@ class CF043Dialog(CEventEditDialog, Ui_F043Dialog, CTableSummaryActionsMenuMixin
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
         self.txtClientInfoBrowser.actions.append(self.actShowContingentsClient)
         self.txtClientInfoBrowser.actions.append(self.actOpenClientVaccinationCard)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.actOpenClientVaccinationCard.setEnabled(QtGui.qApp.userHasAnyRight([urCanReadClientVaccination, urCanEditClientVaccination]))
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
         self.tblVisits.setEventEditor(self)
@@ -872,6 +874,7 @@ class CF043Dialog(CEventEditDialog, Ui_F043Dialog, CTableSummaryActionsMenuMixin
         self.blankMovingIdList = []
         self.protectClosedEvent()
         iniExportEvent(self)
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.btnRelatedEventHighlight()
         self.setOrgStructAndPersonsInCmbPersons(self.eventTypeId)
 

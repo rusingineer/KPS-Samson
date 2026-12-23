@@ -61,6 +61,7 @@ class CAttachOnlineServiceDialog(CDialogBase, Ui_AttachOnlineServiceDialog):
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setStretchFactor(1, 0)
         self.btnDetachClient.setVisible(False)
+        self.edtStatementInfo.setReadOnly(True)
 
     def applyStatement(self):
         """Кнопка Выполнить заявку"""
@@ -78,7 +79,7 @@ class CAttachOnlineServiceDialog(CDialogBase, Ui_AttachOnlineServiceDialog):
                     QtGui.QMessageBox.warning(None, u'Внимание!',
                                                     u'Невозможно выполнить заявление на прикрепление, так как гражданин отозвал свое заявление!')
                     ReasonComment = u"Невозможно выполнить заявление на прикрепление, так как гражданин отозвал свое заявление"
-                    ReasonCode = 1
+                    ReasonCode = 10
                     self.AttachMO_Reject(taskId, ReasonComment, ReasonCode)
                     self.updateData(model, row, taskId)
                     return
@@ -476,6 +477,8 @@ class CAttachOnlineServiceDialog(CDialogBase, Ui_AttachOnlineServiceDialog):
         clientLocAddress = forceString(model.value(row, 'locAddress'))
         clientLocAddressPostCode = forceString(model.value(row, 'locAddressPostCode'))
 
+        practitioner_FIO_dolg = forceString(model.value(row, 'practitioner_fio_dolg'))
+
         personFullname = forceString(model.value(row, 'person_fullName'))
         personBirthdate = forceString(model.value(row, 'birthDateP'))
         personSex = u'мужской' if forceString(model.value(row, 'sexP')) == 'male' else u'женский'
@@ -514,10 +517,11 @@ class CAttachOnlineServiceDialog(CDialogBase, Ui_AttachOnlineServiceDialog):
         <b>Участковый врач: </b> {11}<br>
         <b>СНИЛС врача: </b> {12}<br>
         <b>Специальность врача: </b> {13}<br>
+        <b>Врач, к которому прикреплен пациент: </b> {14}<br>
         """.format(taskMisId, taskServerId, taskNumber, taskType, attachReasonInfo, taskStatus, 
         orderCreateDate, createDate,
         reasonReject, statusComment, practitionerArea, PractitionerFullname, PractitionerSNILS, 
-        PractitionerSpecialityName)
+        PractitionerSpecialityName, practitioner_FIO_dolg)
         if relatedTaskServerId:
             statementInfo += u"""
         -----------------------------------------------------------------
@@ -582,6 +586,10 @@ class CAttachOnlineServiceDialog(CDialogBase, Ui_AttachOnlineServiceDialog):
                    personDocumentTypeCode, personDocumentSerial, personDocumentNumber, personDocumentOriginCode,
                    personDocumentOrigin, personDocumentIssuedDate)
         self.edtStatementInfo.setHtml(statementInfo)
+
+        self.btnApplyStatement.setText(u'Просмотреть') if taskType == '2' else \
+            self.btnApplyStatement.setText(u'Выполнить заявку')
+        self.btnCancelStatement.setDisabled(taskType == '2')
 
     def contextMenuEvent(self, event):
         model = self.tblStatements.model()
@@ -815,7 +823,6 @@ class CAttachOnlineReasonRejectDialog(CDialogBase, Ui_ReasonRejectDialog):
         self.close()
 
 
-
 class CStatementsModel(CRecordListModel):
     def __init__(self, parent):
         CRecordListModel.__init__(self, parent)
@@ -835,6 +842,18 @@ class CStatementsModel(CRecordListModel):
         self.addCol(CInDocTableCol(u'Дата выполнения', 'dateCompleted', 20)).setReadOnly()
         self.loadData()
         self.countItems = len(self._items)
+
+    # Чтоб не "падало" при нажатии Ctrl+C
+    def idList(self):
+        return []
+
+    def table(self):
+        class table_cls:
+            def __init__(self):
+                self.tableName = ''
+
+        return table_cls()
+    # # #
 
     def updateData(self, _id, row):
         db = QtGui.qApp.db
@@ -903,6 +922,7 @@ class CStatementsModel(CRecordListModel):
             tableAttachTask['PractitionerSpecialityName'],
             tableAttachTask['PractitionerArea'],
             tableAttachTask['dateCompleted'],
+            tableAttachTask['practitioner_fio_dolg'],
 
             tableAttachReason['name'].alias('ReasonName'),
             tableAttachReasonReject['name'].alias('RejectName'),
@@ -1041,6 +1061,8 @@ class CStatementsModel(CRecordListModel):
                 return col.toCheckState(record.value(col.fieldName()), record)
 
             record = self._items[row]
+            if role == Qt.BackgroundRole and forceString(record.value('order_type')) == '2':
+                return QtCore.QVariant(QtGui.QColor('#55aaff'))
             if role == Qt.BackgroundRole and forceString(record.value('status')) == 'completed':
                 return QtCore.QVariant(QtGui.QColor('#9ACD32'))
             if role == Qt.BackgroundRole and forceString(record.value('status')) == 'rejected':

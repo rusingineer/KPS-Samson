@@ -9,12 +9,11 @@ from datetime import datetime
 from collections import OrderedDict
 
 from PyQt4 import QtGui
-from library.Utils import forceDate, forceDateTime
+from library.DialogBase import CDialogBase
 from Reports.Report import CReport, CVoidSetupDialog
 from Reports.ReportBase import CReportBase, createTable
-from library.DialogBase import CDialogBase
-from PyQt4.QtCore import Qt, pyqtSignature, QVariant, QAbstractTableModel
-from library.Utils import forceString
+from PyQt4.QtCore import Qt, pyqtSignature, QVariant, QAbstractTableModel, QDate
+from library.Utils import forceDate, forceString, forceDateTime, getPref, setPref
 
 from Ui_TMKInfo import Ui_tmkInfo
 from Ui_TMKReports import Ui_tmkReports
@@ -53,6 +52,10 @@ def columnValidator(colName, values):
         val = DateTimeValidate.getDate(val, DateTimeValidate.FDDMMYYY_HHMM)
     elif val and colName == u'col_kz1npipauuoxfhwdzi43za':
         val = DateTimeValidate.getDate(val, DateTimeValidate.FDDMMYYYY)
+
+    if colName == u'workflow_name':
+        if val == u'Телемедицинская консультация':
+            val = u'Телемедицинская консультация врач-врач'
 
     return val
 
@@ -149,6 +152,14 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
         self.cmbOrganisation._popupView.lblFilterName.setVisible(False)
         self.cmbOrganisation._popupView.edtFilterName.setVisible(False)
 
+        self.cmbWorkFlowName._popupView.lblFilterCode.setText(u'Наименование')
+        self.cmbWorkFlowName._popupView.lblFilterName.setVisible(False)
+        self.cmbWorkFlowName._popupView.edtFilterName.setVisible(False)
+
+        # _filter = getPref(QtGui.qApp.preferences.windowPrefs, 'CTMKReportWindow_filter', {})
+        self.edtBegDate.setDate(QDate().currentDate())
+        self.edtEndDate.setDate(QDate().currentDate())
+
         self.btnFilterApply.setFocus()
 
     def setCmbTemplates(self):
@@ -172,7 +183,7 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
                 else:
                     self.listDescription.append(u'Отчет без описания.')
 
-        self.setDescription(self.listDescription[0])
+        self.setDescription(self.listDescription)
 
         self.cmbTemplatesId.addItems(listName)
 
@@ -252,6 +263,20 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
                 {
                     "name": "take",
                     "valuePositiveInt": getCount()  # 10
+                },
+                {
+                    "name": "filter",
+                    "valueString": str([
+                        {
+                            "jsonPath":"$.created",
+                            "sign":"Between",
+                            "values":
+                                [
+                                    "{0}T00:00:00.000Z".format(str(self.edtBegDate.date().toString("yyyy-MM-dd"))),
+                                    "{0}T23:59:59.999Z".format(str(self.edtEndDate.date().toString("yyyy-MM-dd")))
+                                ],
+                            "valueType":"Date"
+                        }])
                 }
             ]}
 
@@ -302,9 +327,10 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
                 self.tableData.append(row)
 
             self.setValuesCmb(self.tableData)
+            self.setWorkFlow(self.tableData)
             self.setLenRecord(len(self.tableData))
             if self.setFilter:
-                self.setFilterParametrs()
+                self.setFilterUpdateDate()
                 self.setFilter = False
             self.modelReport.setHeader(self.tableName)
             self.modelReport.setHeaderEn(self.tableTitle)
@@ -342,11 +368,21 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
         for val in cmbOrganisation:
             self.cmbOrganisation.addItem(val)
 
-    def setFilterParametrs(self):
+    def setWorkFlow(self, values):
+        workFlowName = []
+
+        for val in values:
+            if val[self.tableTitle.index('workflow_name')] not in workFlowName:
+                workFlowName.append(val[self.tableTitle.index('workflow_name')])
+
+        for val in workFlowName:
+            self.cmbWorkFlowName.addItem(val)
+
+    def setFilterUpdateDate(self):
         maxDate = None
         minDate = None
 
-        idxDate = self.tableTitle.index(u'create_time')
+        idxDate = self.tableTitle.index(u'update_time')
 
         for values in self.tableData:
             parmDate = forceDate(datetime.strptime(values[idxDate], '%d.%m.%Y %H:%M'))
@@ -363,24 +399,31 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
             else:
                 minDate = parmDate
 
-        self.edtBegDate.setMaximumDate(maxDate)
-        self.edtBegDate.setMinimumDate(minDate)
+        self.edtBegDateUpdate.setMaximumDate(maxDate)
+        self.edtBegDateUpdate.setMinimumDate(minDate)
 
-        self.edtEndDate.setMaximumDate(maxDate)
-        self.edtEndDate.setMinimumDate(minDate)
+        self.edtEndDateUpdate.setMaximumDate(maxDate)
+        self.edtEndDateUpdate.setMinimumDate(minDate)
 
-        self.edtBegDate.setDate(minDate)
-        self.edtEndDate.setDate(maxDate)
+        self.edtBegDateUpdate.setDate(minDate)
+        self.edtEndDateUpdate.setDate(maxDate)
 
     @pyqtSignature('')
     def on_btnFilterApply_clicked(self):
+        preferences = self.tblReport.savePreferences()
+        if len(preferences.keys()) > 1:
+            setPref(QtGui.qApp.preferences.windowPrefs, 'CTMKReportWindow', preferences)
+
+        # self.cmbStatusName.clear()
+        # self.cmbOrganisation.clear()
+        # self.cmbWorkFlowName.clear()
+
         if not self.token or not self.userId:
             QtGui.QMessageBox.information(
                 self,
         u'Ошибка',
         u'Для работы сервиса, в настройках - предпочтениях - глобальные настройки, нужно указать userID для сервиса ТМК',
                 QtGui.QMessageBox.Close, QtGui.QMessageBox.Close)
-
         else:
             fileId = self.cmbTemplatesId.currentIndex()
             if self.chkGetData.isChecked():
@@ -388,12 +431,13 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
                 self.chkGetData.setChecked(False)
 
             reportFilter = {}
-            if self.chkBegDate.isChecked():
-                begDate = self.edtBegDate.date()
-                reportFilter['begDate'] = ['create_time', begDate]
-            if self.chkEndDate.isChecked():
-                endDate = self.edtEndDate.date()
-                reportFilter['endDate'] = ['create_time', endDate]
+
+            if self.chkBegDateUpdate.isChecked():
+                begDateUpdate = self.edtBegDateUpdate.date()
+                reportFilter['begDateUpdate'] = ['update_time', begDateUpdate]
+            if self.chkEndDateUpdate.isChecked():
+                endDateUpdate = self.edtEndDateUpdate.date()
+                reportFilter['endDateUpdate'] = ['update_time', endDateUpdate]
 
             directions = self.cmbDirections.currentIndex()
             reportFilter['directions'] = ['col_odvlnsmwikqcp4dxsmoq', directions]
@@ -408,15 +452,29 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
             if splOrg != [u'']:
                 reportFilter['organisation'] = ['col_pkm3viuqkam8fvren9ska', splOrg]
 
+            workFlowName = self.cmbWorkFlowName.value()
+            wfName = workFlowName.replace(u'‚ ', u'‚').split(u'‚')
+            if wfName != [u'']:
+                reportFilter['workFlowName'] = ['workflow_name', wfName]
+
             self.modelReport.filter(reportFilter)
             self.setLenRecord(self.modelReport.getLen())
 
+            preferences = getPref(QtGui.qApp.preferences.windowPrefs, 'CTMKReportWindow', {})
+            self.tblReport.loadPreferences(preferences)
+
     @pyqtSignature('')
     def on_btnFilterReset_clicked(self):
-        self.chkBegDate.setChecked(False)
-        self.chkEndDate.setChecked(False)
+        self.chkBegDateUpdate.setChecked(False)
+        self.chkEndDateUpdate.setChecked(False)
+
+        self.cmbStatusName._popupView.on_btnClearAllClicked()
+        self.cmbWorkFlowName._popupView.on_btnClearAllClicked()
+        self.cmbOrganisation._popupView.on_btnClearAllClicked()
+
         self.cmbDirections.setCurrentIndex(0)
         self.modelReport.filter()
+        self.setLenRecord(self.modelReport.getLen())
 
     @pyqtSignature('')
     def on_btnPrint_clicked(self):
@@ -456,6 +514,25 @@ class CTMKReports(CDialogBase, Ui_tmkReports):
         fileId = self.cmbTemplatesId.currentIndex()
         self.setDescription(self.listDescription[fileId])
         self.chkGetData.setChecked(True)
+
+    @pyqtSignature('QDate')
+    def on_edtBegDate_dateChanged(self, date):
+        self.chkGetData.setChecked(True)
+
+    @pyqtSignature('QDate')
+    def on_edtEndDate_dateChanged(self, date):
+        self.chkGetData.setChecked(True)
+
+    def closeEvent(self, event):
+        _filter = {}
+        preferences = self.tblReport.savePreferences()
+        if len(preferences.keys()) > 1:
+            setPref(QtGui.qApp.preferences.windowPrefs, 'CTMKReportWindow', preferences)
+
+        _filter['edtBegDate'] = QVariant(self.edtBegDate.date())
+        _filter['edtEndDate'] = QVariant(self.edtEndDate.date())
+        setPref(QtGui.qApp.preferences.windowPrefs, 'CTMKReportWindow_filter', _filter)
+        CDialogBase.closeEvent(self, event)
 
 
 class ReportInfo(QtGui.QDialog, Ui_tmkInfo):
@@ -563,16 +640,17 @@ class CTMKReportModel(QAbstractTableModel):
 
             for values in self._items:
                 status = True
-                if 'begDate' in filters and status:
-                    idx = self.headerEn.index(filters['begDate'][0])
+
+                if 'begDateUpdate' in filters and status:
+                    idx = self.headerEn.index(filters['begDateUpdate'][0])
                     begDate = forceDate(datetime.strptime(values[idx], "%d.%m.%Y %H:%M"))
-                    if begDate < filters['begDate'][1]:
+                    if begDate < filters['begDateUpdate'][1]:
                         status = False
 
-                if 'endDate' in filters and status:
-                    idx = self.headerEn.index(filters['endDate'][0])
+                if 'endDateUpdate' in filters and status:
+                    idx = self.headerEn.index(filters['endDateUpdate'][0])
                     begDate = forceDate(datetime.strptime(values[idx], "%d.%m.%Y %H:%M"))
-                    if begDate > filters['endDate'][1]:
+                    if begDate > filters['endDateUpdate'][1]:
                         status = False
 
                 if 'directions' in filters and status:
@@ -600,6 +678,12 @@ class CTMKReportModel(QAbstractTableModel):
                     if filters['organisation'][1]:
                         idx = self.headerEn.index(filters['organisation'][0])
                         if values[idx] not in filters['organisation'][1]:
+                            status = False
+
+                if 'workFlowName' in filters and status:
+                    if filters['workFlowName'][1]:
+                        idx = self.headerEn.index(filters['workFlowName'][0])
+                        if values[idx] not in filters['workFlowName'][1]:
                             status = False
 
                 if status:

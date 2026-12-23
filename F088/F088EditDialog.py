@@ -94,7 +94,9 @@ from Users.Rights                    import (
                                               urEditOtherpeopleAction,
                                               urRegTabWriteRegistry,
                                               urRegTabReadRegistry,
-                                              urSaveActionTemplate
+                                              urSaveActionTemplate,
+                                              urRegTabReadLocationCard,
+                                              urEditLocationCard
                                             )
 
 from F088.Ui_F088 import Ui_F088Dialog
@@ -151,6 +153,7 @@ class CF088EditDialog(CItemEditorBaseDialog, Ui_F088Dialog):
         self.addObject('actShowAttachedToClientFiles', getAttachAction('Client_FileAttach',  self))
         self.addObject('btnPrint', getPrintButton(self, ''))
         self.addObject('btnLoadTemplate', CActionTemplateSelectButton(self))
+        self.addObject('actOpenClientDocumentTrackingHistory', QtGui.QAction(u'Открыть журнал хранения учетных документов', self))
         self.addObject('btnAttachedFiles', CAttachButton(self, u'Прикреплённые файлы'))
         self.btnLoadTemplate.setText(u'Загрузить шаблон')
         self.addObject('btnSaveAsTemplate', QtGui.QPushButton(u'Сохранить шаблон', self))
@@ -192,6 +195,7 @@ class CF088EditDialog(CItemEditorBaseDialog, Ui_F088Dialog):
         self.tblAmbCardDiagnosticActions_29.createPopupMenu([self.actAmbCardPrintDiagnosticActions])
         self.txtClientInfoBrowser.actions.append(self.actEditClient)
         self.txtClientInfoBrowser.actions.append(self.actShowAttachedToClientFiles)
+        self.txtClientInfoBrowser.actions.append(self.actOpenClientDocumentTrackingHistory)
         self.actEditClient.setEnabled(QtGui.qApp.userHasAnyRight([urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry]))
         self.tabTempInvalidAndAegrotat.setCurrentIndex(1 if QtGui.qApp.tempInvalidDoctype() == '2' else 0)
         self.grpTempInvalid.setEventEditor(self)
@@ -843,6 +847,7 @@ class CF088EditDialog(CItemEditorBaseDialog, Ui_F088Dialog):
             actionExportIdList = db.getDistinctIdList(tableActionExport, [tableActionExport['id']], [tableActionExport['master_id'].inlist(actionExportId)])
         self.modelExport.setIdList(actionExportIdList)
         lpu_guid = forceString(db.translate('Organisation', 'id', QtGui.qApp.currentOrgId(), 'usishCode'))
+        self.actOpenClientDocumentTrackingHistory.setEnabled(bool(self.clientId) and QtGui.qApp.userHasAnyRight([urRegTabReadLocationCard, urEditLocationCard]))
         self.tabExtendedMSE.setClientInfo({'clientId': self.clientId, 'lpuGuid': lpu_guid, 'actionId': actionId})
 
 

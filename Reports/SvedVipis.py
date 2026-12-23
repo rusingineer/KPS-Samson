@@ -119,7 +119,7 @@ LEFT JOIN ClientDocument cd ON e.client_id=cd.client_id AND cd.deleted=0 AND
   cd.id=(SELECT MAX(cli.id) FROM ClientDocument cli 
   LEFT JOIN rbDocumentType dt ON cli.documentType_id = dt.id
   LEFT JOIN rbDocumentTypeGroup dtg ON dt.group_id = dtg.id
-  WHERE dtg.code='1')
+  WHERE dtg.code='1' and cli.client_id = e.client_id and cli.deleted =0)
 LEFT JOIN ClientAddress ca ON ca.id = getClientRegAddressId(e.client_id) AND ca.deleted = 0
 LEFT JOIN Contract ON e.contract_id = Contract.id
 LEFT JOIN rbHospitalBedProfile hbp ON oshb.profile_id = hbp.id

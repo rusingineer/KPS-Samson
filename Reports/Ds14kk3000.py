@@ -34,83 +34,225 @@ class CReportDs14kk3000(CReport):
 
     def selectData(self, params):
         stmt = u'''
- select cat.id as catId, reportlines.*,
-        count(distinct case when Event.isClosed and Event.orgtype = 0 then Event.id else null end) as ambClosed,
-        count(distinct case when Event.isClosed and Event.orgtype = 1 then Event.id else null end) as stacClosed,
-        sum(case when Event.orgtype = 0 then Event.pd else 0 end) as ambpd,
-        sum(case when Event.orgtype = 1 then Event.pd else 0 end) as stacpd,
-        sum(case when Event.orgtype = 0 then Event.isDeath else 0 end) as ambdeath,
-        sum(case when Event.orgtype = 1 then Event.isDeath else 0 end) as stacdeath
- from (
-    select 1 as id, "взрослые" as ctitle union all select 2, "дети"
- ) cat
- cross join (
-     select "Всего, в том числе" as title, 1 as number, "A00" as start, "T98" as end union all
-     select "некоторые инфекционные и паразитарные болезни", 2, "A00", "B99" union all
-     select "новообразования", 3, "C00", "D48" union all
-     select "болезни крови и кроветворных органов и отдельные нарушения, вовлекающие иммунный механизм", 4, "D50", "D89" union all
-     select "Болезни эндокринной системы, расстройства питания и нарушения обмена веществ", 5, "E00", "E90" union all
-     select "Психические расстройства и расстройства поведения", 6, "F00", "F99" union all
-     select "Болезни нервной системы", 7, "G00", "G99" union all
-     select "Болезни глаза и его придаточного аппарата", 8, "H00", "H59" union all
-     select "Болезни уха и сосцевидного отростка", 9, "H60", "H95" union all
-     select "Болезни системы кровообращения", 10, "I00", "I99" union all
-     select "Болезни органов дыхания", 11, "J00", "J99" union all
-     select "Болезни органов пищеварения", 12, "K00", "K93" union all
-     select "Болезни кожи и подкожной клетчатки", 13, "L00", "L98" union all
-     select "Болезни костно-мышечной системы и соединительной ткани", 14, "M00", "M99" union all
-     select "Болезни мочеполовой системы", 15, "N00", "N99" union all
-     select "Беременность, роды и послеродовой период", 16, "O00", "O99" union all
-     select "Врождённые аномалии, пороки развития, деформации и хромосомные нарушения", 17, "Q00", "Q99" union all
-     select "Симптомы, признаки и отклонения от нормы, выявленные при клинических и лабораторных исследованиях, не классифицированные в других рубриках", 18, "R00", "R99" union all
-     select "Травмы, отравления и некоторые другие последствия воздействия внешних причин", 19, "S00", "T98" union all
-     select "Кроме того факторы, влияющие на состояние здоровья населения и обращения в учреждения здравоохранения", 20, "Z00", "Z99"
- ) reportlines
- left join (
-   select Event.id,
-          Event.isClosed, Diagnosis.MKB, OrgStructure.type as orgtype,
-          max(isSexAndAgeSuitable(0, DATE_SUB(NOW(),INTERVAL 18 YEAR), 0, OrgStructure_HospitalBed.age, now())) as profileAdult,
-          max(isSexAndAgeSuitable(0, DATE_SUB(NOW(),INTERVAL 17 YEAR), 0, OrgStructure_HospitalBed.age, now())) as profileChild,
-          WorkDays(Event.setDate, Event.execDate, EventType.weekProfileCode, mt.regionalCode) as pd,
-          (Event.isClosed and (rbResult.name LIKE 'умер' or rbResult.name like 'умер в приемном покое')) as isDeath
-    from Diagnosis
-    left join Diagnostic on Diagnostic.diagnosis_id = Diagnosis.id
-    left join Event on Event.id = Diagnostic.event_id
-    left join EventType on EventType.id = Event.eventType_id
-    left join rbMedicalAidType mt ON mt.id = EventType.medicalAidType_id
-    left join rbResult on rbResult.id = Event.result_id
-    left join OrgStructure_HospitalBed on OrgStructure_HospitalBed.id = (
-        select ActionProperty_HospitalBed.value
-        from Action as HospitalAction
-        left join ActionPropertyType on ActionPropertyType.name = 'койка'
-        and ActionPropertyType.actionType_id = HospitalAction.actionType_id and ActionPropertyType.deleted = 0
-        left join ActionProperty on ActionProperty.type_id = ActionPropertyType.id
-            and ActionProperty.action_id = HospitalAction.id and ActionProperty.deleted = 0
-        left join ActionProperty_HospitalBed on ActionProperty_HospitalBed.id = ActionProperty.id
-        where HospitalAction.id = (SELECT MAX(A.id) FROM Action A
-                    WHERE A.event_id = Event.id AND A.deleted = 0 AND A.actionType_id IN (
-                                    SELECT AT.id
-                                    FROM ActionType AT
-                                    WHERE AT.flatCode ='moving'
-                                        AND AT.deleted = 0)
-                                    )
+SELECT
+    cat.id AS catId,
+    reportlines.*,
+    COUNT(DISTINCT CASE
+        WHEN Event.isClosed AND Event.orgtype = 0
+        THEN Event.id
+    END) AS ambClosed,
+    COUNT(DISTINCT CASE
+        WHEN Event.isClosed AND Event.orgtype = 1
+        THEN Event.id
+    END) AS stacClosed,
+    SUM(CASE
+        WHEN Event.orgtype = 0
+        THEN Event.pd ELSE 0
+    END) AS ambpd,
+    SUM(CASE
+        WHEN Event.orgtype = 1
+        THEN Event.pd ELSE 0
+    END) AS stacpd,
+    SUM(CASE
+        WHEN Event.orgtype = 0
+        THEN Event.isDeath ELSE 0
+    END) AS ambdeath,
+    SUM(CASE
+        WHEN Event.orgtype = 1
+        THEN Event.isDeath ELSE 0
+    END) AS stacdeath
 
+FROM (
+    SELECT 1 AS id, 'взрослые' AS ctitle
+    UNION ALL
+    SELECT 2, 'дети'
+) cat
+
+CROSS JOIN (
+    SELECT 'Всего, в том числе' AS title,
+           1 AS number, 'A00' AS start, 'T98' AS end
+    UNION ALL
+    SELECT 'некоторые инфекционные и паразитарные болезни',
+           2, 'A00', 'B99'
+    UNION ALL
+    SELECT 'новообразования',
+           3, 'C00', 'D48'
+    UNION ALL
+    SELECT 'болезни крови и кроветворных органов и отдельные нарушения, вовлекающие иммунный механизм',
+           4, 'D50', 'D89'
+    UNION ALL
+    SELECT 'Болезни эндокринной системы, расстройства питания и нарушения обмена веществ',
+           5, 'E00', 'E90'
+    UNION ALL
+    SELECT 'Психические расстройства и расстройства поведения',
+           6, 'F00', 'F99'
+    UNION ALL
+    SELECT 'Болезни нервной системы',
+           7, 'G00', 'G99'
+    UNION ALL
+    SELECT 'Болезни глаза и его придаточного аппарата',
+           8, 'H00', 'H59'
+    UNION ALL
+    SELECT 'Болезни уха и сосцевидного отростка',
+           9, 'H60', 'H95'
+    UNION ALL
+    SELECT 'Болезни системы кровообращения',
+           10, 'I00', 'I99'
+    UNION ALL
+    SELECT 'Болезни органов дыхания',
+           11, 'J00', 'J99'
+    UNION ALL
+    SELECT 'Болезни органов пищеварения',
+           12, 'K00', 'K93'
+    UNION ALL
+    SELECT 'Болезни кожи и подкожной клетчатки',
+           13, 'L00', 'L98'
+    UNION ALL
+    SELECT 'Болезни костно-мышечной системы и соединительной ткани',
+           14, 'M00', 'M99'
+    UNION ALL
+    SELECT 'Болезни мочеполовой системы',
+           15, 'N00', 'N99'
+    UNION ALL
+    SELECT 'Беременность, роды и послеродовой период',
+           16, 'O00', 'O99'
+    UNION ALL
+    SELECT 'Врождённые аномалии, пороки развития, деформации и хромосомные нарушения',
+           17, 'Q00', 'Q99'
+    UNION ALL
+    SELECT 'Симптомы, признаки и отклонения от нормы, выявленные при клинических и лабораторных исследованиях, не классифицированные в других рубриках',
+           18, 'R00', 'R99'
+    UNION ALL
+    SELECT 'Травмы, отравления и некоторые другие последствия воздействия внешних причин',
+           19, 'S00', 'T98'
+    UNION ALL
+    SELECT 'Кроме того факторы, влияющие на состояние здоровья населения и обращения в учреждения здравоохранения',
+           20, 'Z00', 'Z99'
+) reportlines
+
+LEFT JOIN (
+    SELECT
+        Event.id,
+        Event.isClosed,
+        MainDiagnosis.MKB,
+        OrgStructure.type AS orgtype,
+        CASE
+            WHEN TIMESTAMPDIFF(
+                YEAR,
+                Client.birthDate,
+                Event.execDate
+            ) >= 18 THEN 1
+            WHEN TIMESTAMPDIFF(
+                YEAR,
+                Client.birthDate,
+                Event.execDate
+            ) < 18 THEN 2
+        END AS ageCategory,
+        WorkDays(
+            Event.setDate,
+            Event.execDate,
+            EventType.weekProfileCode,
+            mt.regionalCode
+        ) AS pd,
+        CASE
+            WHEN Event.isClosed
+                AND rbResult.name IN (
+                    'умер',
+                    'умер в приемном покое'
+                )
+            THEN 1
+            ELSE 0
+        END AS isDeath
+    FROM Event
+    INNER JOIN (
+        SELECT
+            Diagnostic.event_id,
+            MIN(Diagnosis.MKB) AS MKB
+        FROM Diagnostic
+        INNER JOIN Diagnosis
+            ON Diagnosis.id = Diagnostic.diagnosis_id
+            AND Diagnosis.deleted = 0
+        INNER JOIN rbDiagnosisType
+            ON rbDiagnosisType.id = Diagnostic.diagnosisType_id
+            AND rbDiagnosisType.code = '1'
+        WHERE Diagnostic.deleted = 0
+        GROUP BY Diagnostic.event_id
+
+    ) MainDiagnosis
+        ON MainDiagnosis.event_id = Event.id
+    INNER JOIN Client
+        ON Client.id = Event.client_id
+    LEFT JOIN EventType
+        ON EventType.id = Event.eventType_id
+    LEFT JOIN rbMedicalAidType mt
+        ON mt.id = EventType.medicalAidType_id
+    LEFT JOIN rbResult
+        ON rbResult.id = Event.result_id
+    LEFT JOIN OrgStructure_HospitalBed
+        ON OrgStructure_HospitalBed.id = (
+            SELECT ActionProperty_HospitalBed.value
+            FROM Action AS HospitalAction
+            INNER JOIN ActionPropertyType
+                ON ActionPropertyType.name = 'койка'
+                AND ActionPropertyType.actionType_id =
+                    HospitalAction.actionType_id
+                AND ActionPropertyType.deleted = 0
+            INNER JOIN ActionProperty
+                ON ActionProperty.type_id =
+                    ActionPropertyType.id
+                AND ActionProperty.action_id =
+                    HospitalAction.id
+                AND ActionProperty.deleted = 0
+            INNER JOIN ActionProperty_HospitalBed
+                ON ActionProperty_HospitalBed.id =
+                    ActionProperty.id
+            WHERE HospitalAction.id = (
+                SELECT MAX(A.id)
+                FROM Action A
+                INNER JOIN ActionType AT
+                    ON AT.id = A.actionType_id
+                    AND AT.flatCode = 'moving'
+                    AND AT.deleted = 0
+                WHERE A.event_id = Event.id
+                    AND A.deleted = 0
+            )
+            ORDER BY ActionProperty.id DESC
+            LIMIT 1
         )
-    left join OrgStructure on OrgStructure_HospitalBed.master_id = OrgStructure.id
-    left join rbHospitalBedShedule on rbHospitalBedShedule.id = OrgStructure_HospitalBed.schedule_id
-    left join Contract on  Contract.id = Event.contract_id
-   where
-    OrgStructure.type in (0,1) and rbHospitalBedShedule.code = 2 and Event.deleted = 0
-    and %(cond)s
-   group by Event.id
+    LEFT JOIN OrgStructure
+        ON OrgStructure.id =
+            OrgStructure_HospitalBed.master_id
 
- ) Event on (Event.MKB between reportlines.start and reportlines.end) and ((cat.id = 1 and Event.profileAdult) or (cat.id = 2 and Event.profileChild))
- group by cat.id, reportlines.number
- order by cat.id asc, reportlines.number asc
+    LEFT JOIN rbHospitalBedShedule
+        ON rbHospitalBedShedule.id =
+            OrgStructure_HospitalBed.schedule_id
+    LEFT JOIN Contract on Contract.id = Event.contract_id
+    
+    WHERE Event.deleted = 0
+        AND OrgStructure.type IN (0, 1)
+        AND rbHospitalBedShedule.code = 2 and
+        %(cond)s
+
+) Event
+    ON LEFT(Event.MKB, 3)
+        BETWEEN reportlines.start AND reportlines.end
+
+    AND cat.id = Event.ageCategory
+
+GROUP BY
+    cat.id,
+    reportlines.number,
+    reportlines.title,
+    reportlines.start,
+    reportlines.end
+
+ORDER BY
+    cat.id ASC,
+    reportlines.number ASC;
 
         '''
         db = QtGui.qApp.db
-        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2)}
+        st = stmt % {'cond': CDs14kkHelpers.getCond(params, 2, useExecDate=True)}
         return db.query(st)
 
 

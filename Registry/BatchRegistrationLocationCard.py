@@ -21,7 +21,7 @@ from Registry.Ui_BatchRegLocationCardDialog import Ui_BatchRegLocationCardDialog
 
 
 class CSetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocationCardDialog):
-    def __init__(self,  parent):
+    def __init__(self, parent, data = None):
         QtGui.QDialog.__init__(self, parent)
         self.setupUi(self)
         self.setWindowFlags(self.windowFlags() | Qt.WindowMaximizeButtonHint)
@@ -32,8 +32,12 @@ class CSetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
         self.cmbDocumentLocation.setShowFields(CRBComboBox.showCodeAndName)
         self.cmbPerson.setSpecialityIndependents()
         self.cmbPerson.setChkSpecialityDefaultStatus(False)
-        self.parent = parent
         self.setParams()
+        if data:
+            self._tableView = data['tableView']
+            self._statusLabel = data['statusLabel']
+            self._resetFiltersFunc = data['resetFiltersFunc']
+            self._barcodeScanFunc = data['barcodeScanFunc']
 
 
     def setParams(self):
@@ -108,12 +112,12 @@ class CSetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
     def on_btnStart_clicked(self):
         if self.checkDataEntered():
             self.saveParams()
-            self.parent.on_buttonBoxClient_reset()
-            self.parent.tblClients.setIdList([])
-            self.parent.on_actClientIdBarcodeScan_triggered()
+            self._resetFiltersFunc()
+            self._tableView.setIdList([])
+            self._barcodeScanFunc()
             self.getFontInfoLabel(True)
             QtGui.qApp.batchRegLocatCardProcess = True
-            self.parent.lblClientsCount.setText(u'ВЫ НАХОДИТЕСЬ В РЕЖИМЕ ИЗМЕНЕНИЯ МЕСТА НАХОЖДЕНИЯ КАРТЫ! ДЛЯ ВЫХОДА ИЗ РЕЖИМА НАЖМИТЕ F5.')
+            self._statusLabel.setText(u'ВЫ НАХОДИТЕСЬ В РЕЖИМЕ ИЗМЕНЕНИЯ МЕСТА НАХОЖДЕНИЯ КАРТЫ! ДЛЯ ВЫХОДА ИЗ РЕЖИМА НАЖМИТЕ F5.')
             self.close()
 
 
@@ -123,7 +127,7 @@ class CSetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
         font.setWeight(75 if maxSize else 50)
         font.setItalic(True if maxSize else False)
         font.setBold(True if maxSize else False)
-        self.parent.lblClientsCount.setFont(font)
+        self._statusLabel.setFont(font)
 
 
     @pyqtSignature('')
@@ -169,17 +173,16 @@ class CSetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
         batchRegLocatCardProcess = QtGui.qApp.batchRegLocatCardProcess
         if batchRegLocatCardProcess:
             self.getFontInfoLabel()
-            self.parent.lblClientsCount.setText('')
+            self._statusLabel.setText('')
             self.saveParams(not batchRegLocatCardProcess)
-            self.parent.on_buttonBoxClient_reset()
-            self.parent.on_buttonBoxClient_apply()
         self.close()
 
 
 class CGetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocationCardDialog):
-    def __init__(self,  parent, clientId):
+    def __init__(self,  parent, clientId, eventId=None):
         QObject.__init__(self, parent)
         self.clientId = clientId
+        self.eventId = eventId
         self.record = None
         self.preferences = 'BatchRegLocatCardParams'
         self.clientUpdateInfo = []
@@ -222,8 +225,22 @@ class CGetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
             cond = [table['deleted'].eq(0), table['client_id'].eq(self.clientId),table['documentTypeForTracking_id'].eq(self.params.get('documentTypeForTrackingId', None))]
             numberPreferences = self.params.get('numberPreferences', None)
             order = 'Client_DocumentTracking.id DESC'
+            docNumber = None
             if numberPreferences == 1:
-                cond.append(table['documentNumber'].eq(self.clientId))
+                docNumber = self.clientId
+            elif numberPreferences == 2:
+                if self.eventId:
+                    docNumber = forceString(db.translate('Event', 'id', self.eventId, 'externalId'))
+                else:
+                    rec = db.getRecordEx('Event', 'externalId',
+                                        'client_id=%d AND deleted=0' % self.clientId,
+                                        'id DESC')
+                    docNumber = forceString(rec.value('externalId')) if rec else None
+                docNumber = docNumber or None
+
+            if numberPreferences in (1, 2) and docNumber:
+                cond.append(table['documentNumber'].eq(docNumber))
+                
             self.record = db.getDistinctRecordList(resultTable,'Client_DocumentTracking.*', cond, order)
             if not self.record:
                 # numberPreferences = self.params.get('numberPreferences', None)
@@ -234,10 +251,7 @@ class CGetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
                     self.record[0].setValue('client_id', toVariant(self.clientId))
                     self.record[0].setValue('documentTypeForTracking_id', toVariant(self.params.get('documentTypeForTrackingId', None)))
                     self.record[0].setValue('documentDate', toVariant(QDate.currentDate()))
-                    if numberPreferences==1:
-                        self.record[0].setValue('documentNumber', toVariant(self.clientId))
-                    else:
-                        self.record[0].setValue('documentNumber', toVariant(None))
+                    self.record[0].setValue('documentNumber', toVariant(docNumber))
                 self.updateMainTable = True
             return self.record
         return None
@@ -298,7 +312,6 @@ class CGetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
                             id = db.insertOrUpdate('Client_DocumentTracking', record)
                             recordItem = self.getRecordItem(id)
                             itemId = db.insertRecord('Client_DocumentTrackingItem', recordItem)
-                            db.commit()
                             # self.params['lastMasterId'] = id if self.updateMainTable else None
                             if self.updateMainTable:
                                 if not 'lastMasterIdList' in self.params.keys():
@@ -320,6 +333,7 @@ class CGetParamsBatchRegistrationLocationCard(QtGui.QDialog, Ui_BatchRegLocation
                                     self.params['lastItemIdList'] = self.params['lastItemIdList']+ "'"+forceString(itemId)+"',"
                             self.saveDefaultParams(self.params)
                             idList.append(id)
+                        db.commit()
                     except:
                         db.rollback()
                         raise

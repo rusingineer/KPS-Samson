@@ -686,7 +686,7 @@ class UISComCallHistoryDialog(QtGui.QDialog):
         # phones - один номер или список  храним списком
         self._phones = list(phones) if isinstance(phones, (list, tuple)) else ([phones] if phones else [])
         self.setWindowTitle('История звонков: {0}'.format(', '.join(self._phones) or ''))
-        self.resize(900, 500)
+        self.resize(1200, 500)
 
         _today = QtCore.QDate.currentDate()
         _minDateBeg = _today.addDays(-89)
@@ -698,7 +698,7 @@ class UISComCallHistoryDialog(QtGui.QDialog):
             w.setCalendarPopup(True)
             w.setDisplayFormat('dd.MM.yyyy')
 
-        self._reloadBtn = QtGui.QPushButton('Обновить')
+        self._reloadBtn = QtGui.QPushButton('Поиск')
         self._reloadBtn.clicked.connect(self._reload)
         self._status = QtGui.QLabel('')
 
@@ -728,10 +728,12 @@ class UISComCallHistoryDialog(QtGui.QDialog):
         dateEnd = forceString(self._dateEnd.date().toString('yyyy-MM-dd')) + ' 23:59:59'
         self._table.setRowCount(0)
         self._status.setText('Загрузка...')
+        self._reloadBtn.setText('Обновить')
         QtGui.qApp.setWaitCursor()
         try:
             result = self._client.callsHistory(dateBeg, dateEnd, limit=100, offset=0, phone=self._phones)
             rows = (result or {}).get('data') or []
+            self._table.clearContents()
             self._fill(rows)
             self._status.setText('Найдено записей: {0}'.format(len(rows)))
         except UISComError as e:
@@ -745,7 +747,7 @@ class UISComCallHistoryDialog(QtGui.QDialog):
         self._table.setRowCount(len(rows))
         for r, row in enumerate(rows):
             status = 'Пропущен' if row.get('is_lost') else 'Отвечен'
-            record = 'есть' if forceString(row.get('full_record_file_link')) else ''
+            record = forceString(row.get('full_record_file_link'))
             direction = forceString(row.get('direction'))
             callDisconnectReason = forceString(row.get('finish_reason'))
             values = [
@@ -762,4 +764,14 @@ class UISComCallHistoryDialog(QtGui.QDialog):
                 record,
             ]
             for c, val in enumerate(values):
-                self._table.setItem(r, c, QtGui.QTableWidgetItem(val))
+                if c == len(values) - 1 and val:
+                    lbl = QtGui.QLabel(u'<a href="{0}">Запись разговора</a>'.format(val))
+                    lbl.setOpenExternalLinks(True)
+                    lbl.setAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+                    self._table.setCellWidget(r, c, lbl)
+                elif c == len(values) - 1 and not val:
+                    item = QtGui.QTableWidgetItem('Отсутствует')
+                    item.setTextAlignment(QtCore.Qt.AlignHCenter | QtCore.Qt.AlignVCenter)
+                    self._table.setItem(r, c, item)
+                else:
+                    self._table.setItem(r, c, QtGui.QTableWidgetItem(val))

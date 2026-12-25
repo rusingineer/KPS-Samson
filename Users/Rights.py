@@ -197,6 +197,7 @@ urAccessCashBook       = 'accCashBook'        # имеет доступ к жу�
 urAccessCashBookOnlyJournal = 'accCashJournal' # имеет доступ только к журналу кассовых операций
 
 urAccessFPUMP          = 'accFPUMP'           # имеет доступ к ФПУМП
+urAccessPreAccountError = 'accPreAccountError' # имеет доступ к режиму работы с ошибками АВТОМЭК
 
 # Справочники
 urAccessRefBooks          =       'ref'                # имеет доступ к справочнику
@@ -455,6 +456,7 @@ urEditThermalSheetPastDate = 'editThermalSheetPastDate'# Имеет право �
 urRegEditClientDeathDate   = 'regEditClientDeathDate'  # Имеет право редактировать дату смерти пациента
 urEditProphylaxisPlanning  = 'editProphylaxisPlanning' # Имеет право редактировать "Журнал планирования профилактического наблюдения"
 urEditIssueDateTempInvalid = 'editIssueDateTempInvalid'# Имеет право редактировать дату выдачи документа ВУТ (issueDate)
+urEditEventExecPerson = 'editEventExecPerson'# Имеет право редактировать ответственного за событие
 
 urCanAttachFile            = 'canAttachFile'            # Право прикреплять файлы
 urCanOpenOwnAttachedFile   = 'canOpenOwnAttachedFile'   # Право открывать свои прикреплённые файлы

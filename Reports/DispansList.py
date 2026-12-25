@@ -48,14 +48,21 @@ def getQuery(params):
             tableClient['deathDate'].isNull(),
             tableDiagnosis['mod_id'].isNull()
             ]
-    cond.append(u'''NOT EXISTS(SELECT DC.id
-                              FROM Diagnostic AS DC
-                              INNER JOIN rbDispanser AS rbDP ON rbDP.id = DC.dispanser_id
-                              WHERE DC.diagnosis_id = Diagnosis.id AND DC.endDate <= %s AND DC.deleted = 0 AND rbDP.name LIKE '%s')
-                       OR EXISTS(SELECT DC.id
-                              FROM Diagnostic AS DC
-                              INNER JOIN rbDispanser AS rbDP ON rbDP.id = DC.dispanser_id
-                              WHERE DC.diagnosis_id = Diagnosis.id AND DC.endDate <= %s AND DC.deleted = 0 AND rbDP.name LIKE '%s')''' % (db.formatDate(date), u'%снят%', db.formatDate(date), u'%взят повторно%'))
+    cond.append(u'''IFNULL((
+                        SELECT 
+                            CASE 
+                                WHEN rbDP.name LIKE '{0}' THEN 0 
+                                ELSE 1 
+                            END
+                        FROM Diagnostic AS DC
+                        INNER JOIN rbDispanser AS rbDP ON rbDP.id = DC.dispanser_id
+                        WHERE DC.diagnosis_id = Diagnosis.id
+                        AND DC.endDate <= {1}
+                        AND DC.deleted = 0
+                        AND (rbDP.name LIKE '{0}' OR rbDP.name LIKE '{2}') 
+                        ORDER BY DC.endDate DESC, DC.id DESC 
+                        LIMIT 1
+                    ), 1) = 1'''.format(u'%снят%', db.formatDate(date), u'%взят повторно%'))
 
     if date:
         cond.append(tableDiagnostic['endDate'].le(date))

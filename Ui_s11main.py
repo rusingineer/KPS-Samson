@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'D:\projects\Samson\UP_s11\client\s11main.ui'
+# Form implementation generated from reading ui file 'D:\projects\Samson\UP_s11\client_pre_release\s11main.ui'
 #
 # Created by: PyQt4 UI code generator 4.11.4
 #
@@ -2306,8 +2306,20 @@ class Ui_MainWindow(object):
         self.actEPGUOrderSprHandling.setObjectName(_fromUtf8("actEPGUOrderSprHandling"))
         self.actFPUMP = QtGui.QAction(MainWindow)
         self.actFPUMP.setObjectName(_fromUtf8("actFPUMP"))
+        self.actRegisterOfAssignedPopulation = QtGui.QAction(MainWindow)
+        self.actRegisterOfAssignedPopulation.setObjectName(_fromUtf8("actRegisterOfAssignedPopulation"))
         self.actRSOSZService = QtGui.QAction(MainWindow)
         self.actRSOSZService.setObjectName(_fromUtf8("actRSOSZService"))
+        self.actCheckPersonFPUMPIdentify = QtGui.QAction(MainWindow)
+        self.actCheckPersonFPUMPIdentify.setObjectName(_fromUtf8("actCheckPersonFPUMPIdentify"))
+        self.actPreAccountError = QtGui.QAction(MainWindow)
+        self.actPreAccountError.setObjectName(_fromUtf8("actPreAccountError"))
+        self.actReportScheduleHistory = QtGui.QAction(MainWindow)
+        self.actReportScheduleHistory.setObjectName(_fromUtf8("actReportScheduleHistory"))
+        self.actCheckOrgStructureIdentify = QtGui.QAction(MainWindow)
+        self.actCheckOrgStructureIdentify.setObjectName(_fromUtf8("actCheckOrgStructureIdentify"))
+        self.actReportSanatoriumRegister = QtGui.QAction(MainWindow)
+        self.actReportSanatoriumRegister.setObjectName(_fromUtf8("actReportSanatoriumRegister"))
         self.mnuMruEvents.addSeparator()
         self.mnuMruEvents.addAction(self.actClearMruEvents)
         self.menuFile.addAction(self.actLogin)
@@ -2330,6 +2342,7 @@ class Ui_MainWindow(object):
         self.mnuAccounting.addAction(self.actAccounting)
         self.mnuAccounting.addAction(self.actCashBook)
         self.mnuAccounting.addAction(self.actContract)
+        self.mnuAccounting.addAction(self.actPreAccountError)
         self.mnuAccounting.addAction(self.actMunicipalOrderPlan)
         self.mnuAccounting.addSeparator()
         self.mnuAccounting.addAction(self.actFPUMP)
@@ -2747,6 +2760,7 @@ class Ui_MainWindow(object):
         self.mnuContingent.addAction(self.actForm13dChildPopulation)
         self.mnuContingent.addAction(self.actForm25dNumberChildrenByAgeAndSocStatus)
         self.mnuContingent.addAction(self.actFerzlAttach)
+        self.mnuContingent.addAction(self.actRegisterOfAssignedPopulation)
         self.mnuRequestedBySMO.addAction(self.actRequestedBySMOOnko)
         self.mnuRequestedBySMO.addAction(self.actRequestedBySMOCilculatory)
         self.mnuRequestedBySMO.addAction(self.actRequestedBySMOMKB)
@@ -3191,6 +3205,7 @@ class Ui_MainWindow(object):
         self.mnuTimelineReports.addAction(self.actReportVisitBySchedule)
         self.mnuTimelineReports.addAction(self.actReportVisitByNextEventDate)
         self.mnuTimelineReports.addAction(self.actReportScheduleRegisteredCount)
+        self.mnuTimelineReports.addAction(self.actReportScheduleHistory)
         self.mnuDD2007.addAction(self.actStatReportF12_D_1_07)
         self.mnuDD2007.addAction(self.actStatReportF12_D_2_07)
         self.mnuDD2009.addAction(self.actStatReportF12_D_2_09)
@@ -3293,8 +3308,11 @@ class Ui_MainWindow(object):
         self.mnuReportSanstorium.addAction(self.actReportTreatedPatientsForComorbidities)
         self.mnuReportSanstorium.addAction(self.actReportTreatedPatientsForMajorDiseases)
         self.mnuReportSanstorium.addAction(self.actReportDiseasesResult)
+        self.mnuReportSanstorium.addAction(self.actReportSanatoriumRegister)
         self.mnuAdministrator.addAction(self.actAdminTemplate)
         self.mnuAdministrator.addAction(self.actAdminTemplate_YEARS)
+        self.mnuAdministrator.addAction(self.actCheckOrgStructureIdentify)
+        self.mnuAdministrator.addAction(self.actCheckPersonFPUMPIdentify)
         self.mnuUserTemplate.addAction(self.actNotTemplate)
         self.mnuHealthCenter.addAction(self.actHealthCenterForm68)
         self.mnuHealthCenter.addAction(self.actHealthCenterAnaliz)
@@ -4451,7 +4469,13 @@ class Ui_MainWindow(object):
         self.actFerzlAttach.setText(_translate("MainWindow", "Данные прикреплённого населения ФЕРЗЛ", None))
         self.actEPGUOrderSprHandling.setText(_translate("MainWindow", "Сервис обработки заказов справок с ЕПГУ", None))
         self.actFPUMP.setText(_translate("MainWindow", "ГИС ОМС ФПУМП", None))
+        self.actRegisterOfAssignedPopulation.setText(_translate("MainWindow", "Журнал приписанного населения", None))
         self.actRSOSZService.setText(_translate("MainWindow", "Сервис РСОСЗ (ГИР ВУ)", None))
+        self.actCheckPersonFPUMPIdentify.setText(_translate("MainWindow", "Проверка данных врачей в МИС и РС ФРМР", None))
+        self.actPreAccountError.setText(_translate("MainWindow", "Работа с ошибками АВТОМЭК", None))
+        self.actReportScheduleHistory.setText(_translate("MainWindow", "История изменения записи", None))
+        self.actCheckOrgStructureIdentify.setText(_translate("MainWindow", "Проверка идентификации подразделений", None))
+        self.actReportSanatoriumRegister.setText(_translate("MainWindow", "Журнал регистрации пациентов по подразделению за период", None))
 
 from library.MdiArea import CMdiArea
 import s11main_rc

@@ -49,7 +49,8 @@ from Events.Utils import (
     getEventTypeRelOrg,
     getEventMesCodeMask,
     getEventMesNameMask,
-    getEventMesRequired
+    getEventMesRequired, 
+    getClientReferralForPeriodDays
 )
 
 from Orgs.Orgs import selectOrganisation
@@ -91,6 +92,7 @@ class CPreCreateEventDialog(CDialogBase, Ui_PreCreateEventDialog):
         personId                       = params.get('personId', None)
         eventType_Form                       = params.get('eventType_Form', None)
         externalId                     = params.get('externalId', '')
+        srcEventTypeId                 = params.get('srcEventTypeId', None)
 #        relegateOrgId                  = params.get('relegateOrgId', None)
 #        relegatePersonId               = params.get('relegatePersonId', None)
         self.dateTime                  = params.get('dateTime', None)
@@ -141,7 +143,7 @@ class CPreCreateEventDialog(CDialogBase, Ui_PreCreateEventDialog):
         self.cmbMes.setVisible(False)
         self.cmbSrcRegion.setEnabled(True)
         self.cmbOrg.setValue(CPreCreateEventDialog._orgId)
-        self.cmbEventType.setValue(CPreCreateEventDialog._eventTypeId)
+        self.cmbEventType.setValue(srcEventTypeId or CPreCreateEventDialog._eventTypeId)
         self.cmbDirectedProfileId.setTable('rbHospitalBedProfile', addNone=True, order='code')
         self.cmbClientRelationId.setClientId(self.clientId)
         self.cmbAssistantId.setValue(CPreCreateEventDialog._assistantId)
@@ -203,6 +205,13 @@ class CPreCreateEventDialog(CDialogBase, Ui_PreCreateEventDialog):
             relegateOrgId    = params.get('relegateOrgId', None)
             relegatePersonId = params.get('relegatePersonId', None)
             srcMKB           = params.get('srcMKB', '')
+            if not (srcOrgId and (srcPerson or relegatePersonId) and srcNumber and srcDate) and QtGui.qApp.checkGlobalPreference('23:AutomaticCopyingDirection', u'да') and self.clientId:
+                referral = getClientReferralForPeriodDays(self.clientId)
+                if referral is not None:
+                    srcOrgId = referral['srcOrgId']
+                    srcPerson = referral['srcPerson']
+                    srcNumber = referral['srcNumber']
+                    srcDate = referral['srcDate']
             CPreCreateEventDialog._relegateOrgId = getEventTypeRelOrg(eventTypeId)
             if not relegateOrgId:
                 relegateOrgId = CPreCreateEventDialog._relegateOrgId if CPreCreateEventDialog._relegateOrgId else srcOrgId

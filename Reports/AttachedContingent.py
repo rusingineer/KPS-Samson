@@ -150,10 +150,10 @@ class CAttachedContingent(CReport):
             ( '5%', [u'', u'', u'', u'Ж'], CReportBase.AlignRight),
             ( '5%', [u'', u'', u'15-17 лет', u'М'], CReportBase.AlignRight),
             ( '5%', [u'', u'', u'', u'Ж'], CReportBase.AlignRight),
-            ( '5%', [u'', u'взрослые', u'трудосп. возраста', u'М, 18-59 лет'], CReportBase.AlignRight),
-            ( '5%', [u'', u'', u'', u'Ж, 18-54 лет'], CReportBase.AlignRight),
-            ( '5%', [u'', u'', u'нетрудосп. возраста', u'М, 60 и ст.'], CReportBase.AlignRight),
-            ( '5%', [u'', u'', u'', u'Ж, 55 и ст.'], CReportBase.AlignRight),
+            ( '5%', [u'', u'взрослые', u'трудосп. возраста', u'М, 18-62 года'], CReportBase.AlignRight),
+            ( '5%', [u'', u'', u'', u'Ж, 18-57 лет'], CReportBase.AlignRight),
+            ( '5%', [u'', u'', u'нетрудосп. возраста', u'М, 63 и ст.'], CReportBase.AlignRight),
+            ( '5%', [u'', u'', u'', u'Ж, 58 и ст.'], CReportBase.AlignRight),
             ( '5%', [u'Всего', ], CReportBase.AlignRight),
             ]
 
@@ -193,7 +193,7 @@ class CAttachedContingent(CReport):
                     colBase = 6
                 elif age <= 17:
                     colBase = 8
-                elif (sex==1 and age < 60) or (sex != 1 and age < 55):
+                elif (sex==1 and age < 63) or (sex != 1 and age < 58):
                     colBase = 10
                 else:
                     colBase = 12
@@ -242,7 +242,7 @@ class CAttachedContingent(CReport):
                         colBase = 6
                     elif age <= 17:
                         colBase = 8
-                    elif (sex == 1 and age < 60) or (sex != 1 and age < 55):
+                    elif (sex == 1 and age < 63) or (sex != 1 and age < 58):
                         colBase = 10
                     else:
                         colBase = 12
@@ -269,7 +269,7 @@ class CAttachedContingent(CReport):
                                 row[7] += cnt
                             elif age <= 17:
                                 row[9] += cnt
-                            elif sex == 1 and age < 60:
+                            elif sex == 1 and age < 63:
                                 row[11] += cnt
                             else:
                                 row[13] += cnt
@@ -284,7 +284,7 @@ class CAttachedContingent(CReport):
                                 row[8] += cnt
                             elif age <= 17:
                                 row[10] += cnt
-                            elif sex != 1 and age < 55:
+                            elif sex != 1 and age < 58:
                                 row[12] += cnt
                             else:
                                 row[14] += cnt

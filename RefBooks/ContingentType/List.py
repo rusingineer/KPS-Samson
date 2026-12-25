@@ -235,7 +235,7 @@ class CContingentTypeEventTypeModel(CFreePeriodModelMixin, CInDocTableModel):
     def __init__(self, parent):
         CInDocTableModel.__init__(self, 'rbContingentType_EventType', 'id', 'master_id', parent)
         self.addCol(CRBInDocTableCol(u'Тип события',         'eventType_id',  6,  'EventType'))
-        self.addCol(CEnumInDocTableCol( u'Период контроля',  'controlPeriod', 15, [u'В текущем году', u'Произвольный период в днях', u'Произвольный период в неделях',  u'Произвольный период в месяцах', u'Произвольный период в годах']))
+        self.addCol(CEnumInDocTableCol( u'Период контроля',  'controlPeriod', 15, [u'В текущем году', u'Произвольный период в днях от текущей даты', u'Произвольный период в неделях от текущей даты',  u'Произвольный период в месяцах от текущей даты', u'Произвольный период в годах от текущей даты']))
 
         CFreePeriodModelMixin.__init__(self)
 
@@ -244,7 +244,7 @@ class CContingentTypeActionTypeModel(CFreePeriodModelMixin, CInDocTableModel):
     def __init__(self, parent):
         CInDocTableModel.__init__(self, 'rbContingentType_ActionType', 'id', 'master_id', parent)
         self.addCol(CActionTypeTableCol(u'Тип действия',   'actionType_id', 15, None, classesVisible=True))
-        self.addCol(CEnumInDocTableCol( u'Период контроля',  'controlPeriod',  15, [u'В текущем году', u'Произвольный период в днях', u'Произвольный период в неделях',  u'Произвольный период в месяцах', u'Произвольный период в годах']))
+        self.addCol(CEnumInDocTableCol( u'Период контроля',  'controlPeriod',  15, [u'В текущем году', u'Произвольный период в днях от текущей даты', u'Произвольный период в неделях от текущей даты',  u'Произвольный период в месяцах от текущей даты', u'Произвольный период в годах от текущей даты']))
 
         CFreePeriodModelMixin.__init__(self)
 
@@ -263,7 +263,7 @@ class CContingentTypeMESModel(CFreePeriodModelMixin, CInDocTableModel):
     def __init__(self, parent):
         CInDocTableModel.__init__(self, 'rbContingentType_MES', 'id', 'master_id', parent)
         self.addCol(CContingentTypeMESModel.CMesCol())
-        self.addCol(CEnumInDocTableCol( u'Период контроля', 'controlPeriod', 15, [u'В текущем году', u'Произвольный период в днях', u'Произвольный период в неделях',  u'Произвольный период в месяцах', u'Произвольный период в годах']))
+        self.addCol(CEnumInDocTableCol( u'Период контроля', 'controlPeriod', 15, [u'В текущем году', u'Произвольный период в днях от текущей даты', u'Произвольный период в неделях от текущей даты',  u'Произвольный период в месяцах от текущей даты', u'Произвольный период в годах от текущей даты']))
 
         CFreePeriodModelMixin.__init__(self)
 
@@ -273,7 +273,7 @@ class CContingentTypeHealthGroupModel(CFreePeriodModelMixin, CInDocTableModel):
     def __init__(self, parent):
         CInDocTableModel.__init__(self, 'rbContingentType_HealthGroup', 'id', 'master_id', parent)
         self.addCol(CRBInDocTableCol(u'ГрЗд', 'healthGroup_id', 7, 'rbHealthGroup', addNone=True, showFields=CRBComboBox.showCode, preferredWidth=150)).setToolTip(u'Группа здоровья')
-        self.addCol(CEnumInDocTableCol(u'Период контроля', 'controlPeriod', 15, [u'В текущем году', u'Произвольный период в днях', u'Произвольный период в неделях',  u'Произвольный период в месяцах', u'Произвольный период в годах']))
+        self.addCol(CEnumInDocTableCol(u'Период контроля', 'controlPeriod', 15, [u'В текущем году', u'Произвольный период в днях от текущей даты', u'Произвольный период в неделях от текущей даты',  u'Произвольный период в месяцах от текущей даты', u'Произвольный период в годах от текущей даты']))
 
         CFreePeriodModelMixin.__init__(self)
 
@@ -471,23 +471,20 @@ class CContingentTypeTranslator(object):
 
     @classmethod
     def getETMControlDates(cls, controlPeriod, freePeriod):
-        controlBegDate = controlEndDate = None
+        controlBegDate = None
         currentDate = QDate.currentDate()
+        controlEndDate = currentDate
         if controlPeriod == 0:
             tmpDate = currentDate.addYears(1)
             controlEndDate = tmpDate.addDays(-tmpDate.dayOfYear())
             controlBegDate = controlEndDate.addDays(-controlEndDate.dayOfYear()+1)
         elif controlPeriod == 1:
-            controlEndDate = QDate(currentDate.year(), 12, 31)
             controlBegDate = controlEndDate.addDays(-(freePeriod-1))
         elif controlPeriod == 2:
-            controlEndDate = QDate(currentDate.year(), 12, 31)
             controlBegDate = controlEndDate.addDays(-(7*freePeriod-1))
         elif controlPeriod == 3:
-            controlEndDate = QDate(currentDate.year(), 12, 31)
             controlBegDate = controlEndDate.addMonths(-freePeriod).addDays(-1)
         elif controlPeriod == 4:
-            controlEndDate = QDate(currentDate.year(), 12, 31)
             controlBegDate = controlEndDate.addYears(-freePeriod).addDays(-1)
         return controlBegDate, controlEndDate
 
@@ -732,7 +729,49 @@ class CContingentTypeTranslator(object):
 
         tableAction  = db.table('Action').alias('ContingentAction')
 
-        if status != 1:
+        if status == 1:
+            result.append(tableAction['id'].isNull())
+        else:
+            result.append(tableAction['id'].isNotNull())
+        if status == 2:
+            result.append(tableAction['endDate'].isNull())
+        elif status == 3:
+            result.append(tableAction['endDate'].isNotNull())
+
+        return result
+
+
+    @classmethod
+    def getEventStatusSubCond(cls, status):
+        result = []
+
+        db = QtGui.qApp.db
+
+        tableEvent  = db.table('Event').alias('CE')
+
+        if status == 1:
+            result.append(tableEvent['id'].isNull())
+        else:
+            result.append(tableEvent['id'].isNotNull())
+        if status == 2:
+            result.append(tableEvent['execDate'].isNull())
+        elif status == 3:
+            result.append(tableEvent['execDate'].isNotNull())
+
+        return result
+
+
+    @classmethod
+    def getActionStatusSubCond(cls, status):
+        result = []
+
+        db = QtGui.qApp.db
+
+        tableAction  = db.table('Action').alias('CA')
+
+        if status == 1:
+            result.append(tableAction['id'].isNull())
+        else:
             result.append(tableAction['id'].isNotNull())
         if status == 2:
             result.append(tableAction['endDate'].isNull())

@@ -14,6 +14,8 @@
 #############################################################################
 from ctypes.util import find_library
 import library.patches
+from Reports.RegisterOfAssignedPopulation import CRegisterOfAssignedPopulation
+from Registry.RSOSZService import CRSOSZServiceDialog
 
 assert library.patches  # затыкаем pyflakes
 
@@ -179,6 +181,7 @@ from preferences.PreferencesDialog                      import CPreferencesDialo
 
 from Accounting.AccountingDialog                        import CAccountingDialog
 from Accounting.CashBookDialog                          import CCashBookDialog
+from Accounting.EventPreAccountErrorDialog import CEventPreAccountErrorDialog
 from Accounting.MunicipalOrderPlan                      import CMunicipalOrderPlan
 from Accounting.FpumpDialog                             import CFpumpDialog
 
@@ -496,6 +499,8 @@ from Reports.AttachedContingent                         import CAttachedContinge
 from Reports.AttachmentList                             import CAttachmentListReport
 from Reports.AttachmentBySmo                            import CAttachmentBySmoReport
 from Reports.BySMOContingent                            import CBySMOContingent
+from Reports.CheckOrgStructureIdentify                  import CCheckOrgStructureIdentify
+from Reports.CheckPersonFPUMPIdentify                   import CCheckPersonFPUMPIdentify
 from Reports.ClientNomenclatureActionReport             import CClientNomenclatureActionReport
 from Reports.ClientNomenclatureInvoiceReport            import CClientNomenclatureInvoiceReport
 from Reports.CountByOms                                 import CCountByOms
@@ -722,7 +727,9 @@ from Reports.ReportRoadMap                              import CReportRoadMap
 from Reports.ReportSanatoriumArrivalDiary               import CReportSanatoriumArrivalDiary
 from Reports.ReportSanatoriumArrived                    import CReportSanatoriumArrived
 from Reports.ReportSanatoriumResidents                  import CReportSanatoriumResidents
+from Reports.ReportSanatoriumRegister                   import CReportSanatoriumRegister
 from Reports.ReportScheduleRegisteredCount              import CReportScheduleRegisteredCount
+from Reports.ReportScheduleHistory                      import CReportScheduleHistory
 from Reports.ReportsBeingInStationary                   import CReportsBeingInStationary
 from Reports.ReportServicesMonitoredContingent          import CReportServicesMonitoredContingent
 from Reports.ReportSMOClients                           import CReportSMOClients
@@ -1087,6 +1094,7 @@ from Users.Rights import (urAccessAccountInfo,
                           urPersonSubstitution, urAccessEconomicAnalysis, urAccessCashBookOnlyJournal,
                           urStreetCorrect,
                           urAccessFPUMP,
+                          urAccessPreAccountError,
                           urUserTemplate
                           )
 from Users.Tables import demoUserName, tblUser, usrLogin, usrRetired, tblLogin
@@ -3886,7 +3894,8 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
                                                                             urAccessAccountingTargeted,
                                                                             urAccessContract,
                                                                             urAccessCashBook,
-                                                                            urAccessCashBookOnlyJournal
+                                                                            urAccessCashBookOnlyJournal,
+                                                                            urAccessPreAccountError
                                                                            )
                                                                           )
                                                    )
@@ -3906,6 +3915,7 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
         self.actCashBook.setEnabled(orgIdSet and (isAccountant or app.userHasAnyRight((urAccessCashBook, urAccessCashBookOnlyJournal))))
         self.actMunicipalOrderPlan.setEnabled(self.actAccounting.isEnabled())
         self.actFPUMP.setEnabled(app.userHasRight(urAccessFPUMP))
+        self.actPreAccountError.setEnabled(app.userHasRight(urAdmin) or app.userHasRight(urAccessPreAccountError))
 
         # Меню Обмен
         self.mnuExchange.setEnabled(exchangeEnabled)
@@ -5448,6 +5458,10 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     def on_actReportScheduleRegisteredCount_triggered(self):
         CReportScheduleRegisteredCount(self).exec_()
 
+    @pyqtSignature('')
+    def on_actReportScheduleHistory_triggered(self):
+        CReportScheduleHistory(self).exec_()
+
 
     @pyqtSignature('')
     def on_actReportOutgoingDirections_triggered(self):
@@ -6081,6 +6095,9 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     def on_actReportSanatoriumArrivalDiary_triggered(self):
         CReportSanatoriumArrivalDiary(self).exec_()
 
+    @pyqtSignature('')
+    def on_actReportSanatoriumRegister_triggered(self):
+        CReportSanatoriumRegister(self).exec_()
 
     @pyqtSignature('')
     def on_actReportHRAnalysisUsePlacesRegions_triggered(self):
@@ -7813,6 +7830,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
 
 
     @pyqtSignature('')
+    def on_actPreAccountError_triggered(self):
+        CEventPreAccountErrorDialog(self).exec_()
+
+
+    @pyqtSignature('')
     def on_actContract_triggered(self):
         CContractsList(self).exec_()
 
@@ -8364,6 +8386,14 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
         data = {'client': clientInfo}
         data['clientId'] = clientId
         QtGui.qApp.call(self, applyTemplate, (self, templateId[1], data, None))
+
+    @pyqtSignature('')
+    def on_actCheckOrgStructureIdentify_triggered(self):
+        CCheckOrgStructureIdentify(self).exec_()
+
+    @pyqtSignature('')
+    def on_actCheckPersonFPUMPIdentify_triggered(self):
+        CCheckPersonFPUMPIdentify(self).exec_()
 
     @pyqtSignature('')
     def on_actRBReasonOfAbsence_triggered(self):
@@ -9036,6 +9066,11 @@ class CS11MainWindow(QtGui.QMainWindow, Ui_MainWindow, CConstructHelperMixin):
     @pyqtSignature('')
     def on_actUserRightProfile_triggered(self):
         CUserRightProfileListDialog(self).exec_()
+
+    @pyqtSignature('')
+    def on_actRegisterOfAssignedPopulation_triggered(self):
+        CRegisterOfAssignedPopulation(self).exec_()
+
 
 
     @pyqtSignature('')

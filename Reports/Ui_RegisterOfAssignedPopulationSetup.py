@@ -1,0 +1,162 @@
+# -*- coding: utf-8 -*-
+
+# Form implementation generated from reading ui file 'E:\projects\Samson\UP_s11\client_pre_release\Reports\RegisterOfAssignedPopulationSetup.ui'
+#
+# Created by: PyQt4 UI code generator 4.11.4
+#
+# WARNING! All changes made in this file will be lost!
+
+from PyQt4 import QtCore, QtGui
+
+try:
+    _fromUtf8 = QtCore.QString.fromUtf8
+except AttributeError:
+    def _fromUtf8(s):
+        return s
+
+try:
+    _encoding = QtGui.QApplication.UnicodeUTF8
+    def _translate(context, text, disambig):
+        return QtGui.QApplication.translate(context, text, disambig, _encoding)
+except AttributeError:
+    def _translate(context, text, disambig):
+        return QtGui.QApplication.translate(context, text, disambig)
+
+class Ui_RegisterOfAssignedPopulationSetupDialog(object):
+    def setupUi(self, RegisterOfAssignedPopulationSetupDialog):
+        RegisterOfAssignedPopulationSetupDialog.setObjectName(_fromUtf8("RegisterOfAssignedPopulationSetupDialog"))
+        RegisterOfAssignedPopulationSetupDialog.setWindowModality(QtCore.Qt.ApplicationModal)
+        RegisterOfAssignedPopulationSetupDialog.resize(409, 225)
+        RegisterOfAssignedPopulationSetupDialog.setSizeGripEnabled(True)
+        self.gridLayout = QtGui.QGridLayout(RegisterOfAssignedPopulationSetupDialog)
+        self.gridLayout.setObjectName(_fromUtf8("gridLayout"))
+        spacerItem = QtGui.QSpacerItem(75, 20, QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Minimum)
+        self.gridLayout.addItem(spacerItem, 4, 6, 1, 1)
+        self.edtEndDate = CDateEdit(RegisterOfAssignedPopulationSetupDialog)
+        self.edtEndDate.setCalendarPopup(True)
+        self.edtEndDate.setObjectName(_fromUtf8("edtEndDate"))
+        self.gridLayout.addWidget(self.edtEndDate, 0, 1, 1, 3)
+        spacerItem1 = QtGui.QSpacerItem(89, 20, QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Minimum)
+        self.gridLayout.addItem(spacerItem1, 5, 3, 1, 2)
+        self.lblAge = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.lblAge.sizePolicy().hasHeightForWidth())
+        self.lblAge.setSizePolicy(sizePolicy)
+        self.lblAge.setObjectName(_fromUtf8("lblAge"))
+        self.gridLayout.addWidget(self.lblAge, 4, 0, 1, 1)
+        self.buttonBox = QtGui.QDialogButtonBox(RegisterOfAssignedPopulationSetupDialog)
+        self.buttonBox.setOrientation(QtCore.Qt.Horizontal)
+        self.buttonBox.setStandardButtons(QtGui.QDialogButtonBox.Cancel|QtGui.QDialogButtonBox.Ok)
+        self.buttonBox.setObjectName(_fromUtf8("buttonBox"))
+        self.gridLayout.addWidget(self.buttonBox, 7, 0, 1, 2)
+        spacerItem2 = QtGui.QSpacerItem(80, 21, QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Expanding)
+        self.gridLayout.addItem(spacerItem2, 6, 0, 1, 1)
+        spacerItem3 = QtGui.QSpacerItem(61, 20, QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Minimum)
+        self.gridLayout.addItem(spacerItem3, 0, 4, 1, 3)
+        self.cmbSocStatusClass = CSocStatusComboBox(RegisterOfAssignedPopulationSetupDialog)
+        self.cmbSocStatusClass.setObjectName(_fromUtf8("cmbSocStatusClass"))
+        self.gridLayout.addWidget(self.cmbSocStatusClass, 2, 1, 2, 6)
+        self.lblAgeTo = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        self.lblAgeTo.setObjectName(_fromUtf8("lblAgeTo"))
+        self.gridLayout.addWidget(self.lblAgeTo, 4, 2, 1, 1)
+        self.horizontalLayout = QtGui.QHBoxLayout()
+        self.horizontalLayout.setObjectName(_fromUtf8("horizontalLayout"))
+        self.chkClientArea = QtGui.QCheckBox(RegisterOfAssignedPopulationSetupDialog)
+        self.chkClientArea.setMaximumSize(QtCore.QSize(20, 16777215))
+        self.chkClientArea.setText(_fromUtf8(""))
+        self.chkClientArea.setObjectName(_fromUtf8("chkClientArea"))
+        self.horizontalLayout.addWidget(self.chkClientArea)
+        self.cmbClientArea = CAreaComboBox(RegisterOfAssignedPopulationSetupDialog)
+        self.cmbClientArea.setEnabled(False)
+        self.cmbClientArea.setObjectName(_fromUtf8("cmbClientArea"))
+        self.horizontalLayout.addWidget(self.cmbClientArea)
+        self.gridLayout.addLayout(self.horizontalLayout, 1, 1, 1, 6)
+        self.lblSocStatusClass = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.lblSocStatusClass.sizePolicy().hasHeightForWidth())
+        self.lblSocStatusClass.setSizePolicy(sizePolicy)
+        self.lblSocStatusClass.setObjectName(_fromUtf8("lblSocStatusClass"))
+        self.gridLayout.addWidget(self.lblSocStatusClass, 3, 0, 1, 1)
+        self.lblClientArea = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.lblClientArea.sizePolicy().hasHeightForWidth())
+        self.lblClientArea.setSizePolicy(sizePolicy)
+        self.lblClientArea.setObjectName(_fromUtf8("lblClientArea"))
+        self.gridLayout.addWidget(self.lblClientArea, 1, 0, 1, 1)
+        self.lblSex = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.lblSex.sizePolicy().hasHeightForWidth())
+        self.lblSex.setSizePolicy(sizePolicy)
+        self.lblSex.setObjectName(_fromUtf8("lblSex"))
+        self.gridLayout.addWidget(self.lblSex, 5, 0, 1, 1)
+        self.edtAgeTo = QtGui.QSpinBox(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.edtAgeTo.sizePolicy().hasHeightForWidth())
+        self.edtAgeTo.setSizePolicy(sizePolicy)
+        self.edtAgeTo.setMaximum(150)
+        self.edtAgeTo.setObjectName(_fromUtf8("edtAgeTo"))
+        self.gridLayout.addWidget(self.edtAgeTo, 4, 4, 1, 1)
+        self.lblEndDate = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Preferred)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.lblEndDate.sizePolicy().hasHeightForWidth())
+        self.lblEndDate.setSizePolicy(sizePolicy)
+        self.lblEndDate.setObjectName(_fromUtf8("lblEndDate"))
+        self.gridLayout.addWidget(self.lblEndDate, 0, 0, 1, 1)
+        self.lblAgeYears = QtGui.QLabel(RegisterOfAssignedPopulationSetupDialog)
+        self.lblAgeYears.setObjectName(_fromUtf8("lblAgeYears"))
+        self.gridLayout.addWidget(self.lblAgeYears, 4, 5, 1, 1)
+        self.cmbSex = QtGui.QComboBox(RegisterOfAssignedPopulationSetupDialog)
+        self.cmbSex.setObjectName(_fromUtf8("cmbSex"))
+        self.cmbSex.addItem(_fromUtf8(""))
+        self.cmbSex.setItemText(0, _fromUtf8(""))
+        self.cmbSex.addItem(_fromUtf8(""))
+        self.cmbSex.addItem(_fromUtf8(""))
+        self.gridLayout.addWidget(self.cmbSex, 5, 1, 1, 2)
+        self.edtAgeFrom = QtGui.QSpinBox(RegisterOfAssignedPopulationSetupDialog)
+        sizePolicy = QtGui.QSizePolicy(QtGui.QSizePolicy.Preferred, QtGui.QSizePolicy.Fixed)
+        sizePolicy.setHorizontalStretch(0)
+        sizePolicy.setVerticalStretch(0)
+        sizePolicy.setHeightForWidth(self.edtAgeFrom.sizePolicy().hasHeightForWidth())
+        self.edtAgeFrom.setSizePolicy(sizePolicy)
+        self.edtAgeFrom.setMaximum(150)
+        self.edtAgeFrom.setObjectName(_fromUtf8("edtAgeFrom"))
+        self.gridLayout.addWidget(self.edtAgeFrom, 4, 1, 1, 1)
+        self.lblAge.setBuddy(self.edtAgeFrom)
+        self.lblAgeTo.setBuddy(self.edtAgeTo)
+        self.lblSocStatusClass.setBuddy(self.cmbSocStatusClass)
+        self.lblSex.setBuddy(self.cmbSex)
+        self.lblEndDate.setBuddy(self.edtEndDate)
+        self.lblAgeYears.setBuddy(self.edtAgeTo)
+
+        self.retranslateUi(RegisterOfAssignedPopulationSetupDialog)
+        QtCore.QObject.connect(self.buttonBox, QtCore.SIGNAL(_fromUtf8("accepted()")), RegisterOfAssignedPopulationSetupDialog.accept)
+        QtCore.QObject.connect(self.buttonBox, QtCore.SIGNAL(_fromUtf8("rejected()")), RegisterOfAssignedPopulationSetupDialog.reject)
+        QtCore.QMetaObject.connectSlotsByName(RegisterOfAssignedPopulationSetupDialog)
+
+    def retranslateUi(self, RegisterOfAssignedPopulationSetupDialog):
+        RegisterOfAssignedPopulationSetupDialog.setWindowTitle(_translate("RegisterOfAssignedPopulationSetupDialog", "параметры отчёта", None))
+        self.lblAge.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "Во&зраст с", None))
+        self.lblAgeTo.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "по", None))
+        self.lblSocStatusClass.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "Класс соц.статуса", None))
+        self.lblClientArea.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "Участок", None))
+        self.lblSex.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "По&л", None))
+        self.lblEndDate.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "Сформировать на дату", None))
+        self.lblAgeYears.setText(_translate("RegisterOfAssignedPopulationSetupDialog", "лет", None))
+        self.cmbSex.setItemText(1, _translate("RegisterOfAssignedPopulationSetupDialog", "М", None))
+        self.cmbSex.setItemText(2, _translate("RegisterOfAssignedPopulationSetupDialog", "Ж", None))
+
+from Orgs.OrgStructComboBoxes import CAreaComboBox
+from Registry.SocStatusComboBox import CSocStatusComboBox
+from library.DateEdit import CDateEdit

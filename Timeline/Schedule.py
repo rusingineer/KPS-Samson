@@ -95,6 +95,7 @@ class CScheduleItem(CSqlRecordWrapper):
     srcOrgId       = field('srcOrg_id',       forceRef)
     srcPerson      = field('srcPerson',       forceString)
     srcSpecialityId= field('srcSpeciality_id',forceRef)
+    srcEventTypeId = field('srcEventType_id', forceRef)
     srcDate        = field('srcDate',         forceDate)
     srcNumber      = field('srcNumber',       forceString)
     recordClass    = field('recordClass',     forceInt)

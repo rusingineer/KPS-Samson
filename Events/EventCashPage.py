@@ -334,6 +334,8 @@ class CEventCashPage(QtGui.QWidget, Ui_EventCashPageWidget, CConstructHelperMixi
         self.modelAccActions.addExtColsFields()
         self.modelAccActions.setCountFlag()
         self.modelAccActions.updatePricesAndSums(0, len(self.modelAccActions.items())-1)
+        for item in self.modelAccActions.items():
+            item.setIsDirty(False)
 
 
     def loadLocalContract(self, eventId):

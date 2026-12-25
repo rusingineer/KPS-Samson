@@ -72,6 +72,7 @@
     <addaction name="actAccounting"/>
     <addaction name="actCashBook"/>
     <addaction name="actContract"/>
+    <addaction name="actPreAccountError"/>
     <addaction name="actMunicipalOrderPlan"/>
     <addaction name="separator"/>
     <addaction name="actFPUMP"/>
@@ -703,6 +704,7 @@
      <addaction name="actForm13dChildPopulation"/>
      <addaction name="actForm25dNumberChildrenByAgeAndSocStatus"/>
      <addaction name="actFerzlAttach"/>
+     <addaction name="actRegisterOfAssignedPopulation"/>
     </widget>
     <widget class="QMenu" name="mnuDispObservation">
      <property name="enabled">
@@ -1505,6 +1507,7 @@
      <addaction name="actReportVisitBySchedule"/>
      <addaction name="actReportVisitByNextEventDate"/>
      <addaction name="actReportScheduleRegisteredCount"/>
+     <addaction name="actReportScheduleHistory"/>
     </widget>
     <widget class="QMenu" name="mnuStatReports">
      <property name="title">
@@ -1727,6 +1730,7 @@
      <addaction name="actReportTreatedPatientsForComorbidities"/>
      <addaction name="actReportTreatedPatientsForMajorDiseases"/>
      <addaction name="actReportDiseasesResult"/>
+     <addaction name="actReportSanatoriumRegister"/>
     </widget>
     <widget class="QMenu" name="mnuReportsChief">
      <property name="title">
@@ -1739,6 +1743,8 @@
      </property>
      <addaction name="actAdminTemplate"/>
      <addaction name="actAdminTemplate_YEARS"/>
+     <addaction name="actCheckOrgStructureIdentify"/>
+     <addaction name="actCheckPersonFPUMPIdentify"/>
     </widget>
     <widget class="QMenu" name="mnuUserTemplate">
      <property name="title">
@@ -6756,9 +6762,39 @@
     <string>ГИС ОМС ФПУМП</string>
    </property>
   </action>
+  <action name="actRegisterOfAssignedPopulation">
+   <property name="text">
+    <string>Журнал приписанного населения</string>
+   </property>
+  </action>
   <action name="actRSOSZService">
    <property name="text">
     <string>Сервис РСОСЗ (ГИР ВУ)</string>
+   </property>
+  </action>
+  <action name="actCheckPersonFPUMPIdentify">
+   <property name="text">
+    <string>Проверка данных врачей в МИС и РС ФРМР</string>
+   </property>
+  </action>
+  <action name="actPreAccountError">
+   <property name="text">
+    <string>Работа с ошибками АВТОМЭК</string>
+   </property>
+  </action>
+  <action name="actReportScheduleHistory">
+   <property name="text">
+    <string>История изменения записи</string>
+   </property>
+  </action>
+  <action name="actCheckOrgStructureIdentify">
+   <property name="text">
+    <string>Проверка идентификации подразделений</string>
+   </property>
+  </action>
+  <action name="actReportSanatoriumRegister">
+   <property name="text">
+    <string>Журнал регистрации пациентов по подразделению за период</string>
    </property>
   </action>
  </widget>

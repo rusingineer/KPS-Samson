@@ -442,7 +442,7 @@ class CHospitalBedsDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, CRecordLoc
         self.cmbFinancePlaning.setTable('rbFinance', addNone=True)
         self.cmbAttachTypePlaning.setTable('rbAttachType', addNone=True)
         self.cmbProfileDirections.setTable('rbHospitalBedProfile', addNone = False, specialValues = [(-1, u'-', u'не задано'), (0, u'0', u'не указан')])
-        self.cmbDiagnosisType.setTable('rbDiagnosisType')
+        self.cmbDiagnosisType.setTable(u"(select id, code, case code when '2' then 'заключительный основной' when '3' then 'осложнения заключительного' when '9' then 'заключительный сопутствующий' else name end as name from rbDiagnosisType)rbDiagnosisType", filter=" code in ('7','11','12','1','2','3','9')" )
         self.cmbActionTypePlaning.setFlatCode(u'planning%')
         self.edtFilterBegDate.canBeEmpty()
         self.edtFilterEndDate.canBeEmpty()

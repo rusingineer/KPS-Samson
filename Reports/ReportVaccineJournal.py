@@ -15,7 +15,8 @@
 from PyQt4 import QtGui
 from PyQt4.QtCore import QDate, pyqtSignature
 
-from library.Utils       import forceString, forceDouble, formatName, formatDate, formatDateTime
+from Orgs.Orgs import selectOrganisation
+from library.Utils import forceString, forceDouble, formatName, formatDate, formatDateTime, forceStringEx
 from library.DialogBase  import CDialogBase
 from Reports.Report      import CReport
 from Reports.ReportBase  import CReportBase, createTable
@@ -51,6 +52,8 @@ def selectData(params):
     vaccineType = params.get('vaccineType')
     orgStructureId = params.get('orgStructureId')
     orgStructureIdPacient = params.get('orgStructureIdPacient')
+    clientOrganisationId = params.get('clientOrganisationId', None)
+    freeInputWorkValue = params.get('freeInputWorkValue', '')
 
     tableClient = db.table('Client')
     tableCV = db.table('ClientVaccination')
@@ -59,6 +62,7 @@ def selectData(params):
     tableOrgStr = db.table('OrgStructure')
     tableVaccine = db.table('rbVaccine')
     tableOrgStrPac = db.table('OrgStructure').alias('OrgStrPac')
+    tableClientWork = db.table('ClientWork')
 
     table = tableClient
     table = table.innerJoin(tableCV, tableCV['client_id'].eq(tableClient['id']))
@@ -111,6 +115,22 @@ def selectData(params):
                 WHERE client_id = Client.id AND ClientAttach.deleted = 0 AND (ClientAttach.endDate is NULL OR ClientAttach.endDate>= '{date}') AND NOT rbAttachType.TEMPORARY)")
         table = table.leftJoin(tableOrgStrPac, tableCA['orgStructure_id'].eq(tableOrgStrPac['id']))
         cond.append(tableOrgStrPac['id'].inlist(getOrgStructureDescendants(orgStructureIdPacient)))
+    if clientOrganisationId or freeInputWorkValue:
+        workSubCond = []
+        if clientOrganisationId:
+            workSubCond.append(tableClientWork['org_id'].eq(clientOrganisationId))
+        if freeInputWorkValue:
+            workSubCond.append(tableClientWork['freeInput'].like(freeInputWorkValue))
+        workCond = [db.joinOr(workSubCond),
+                    'ClientWork.id = getClientWorkId(Client.id)'
+                    ]
+        cond.append(
+            '''EXISTS(
+            SELECT 1
+            FROM ClientWork
+            WHERE %s
+            )''' % db.joinAnd(workCond)
+        )
 
     stmt = db.selectStmt(table, cols, cond, order='1,2,3')
     stmt = stmt.format(date=db.formatDate(endDate)[1:11], cond=db.joinAnd(cond))
@@ -131,11 +151,14 @@ class CReportVaccineJournal(CReport):
 
 
     def getDescription(self, params):
+        db = QtGui.qApp.db
         rows = CReport.getDescription(self, params)
         vaccineType = params.get('vaccineType')
         vaccineId = params.get('vaccineId')
         infectionId = params.get('infectionId')
         orgStructureIdPacient = params.get('orgStructureIdPacient')
+        clientOrganisationId = params.get('clientOrganisationId', None)
+        freeInputWorkValue = params.get('freeInputWorkValue', '')
 
         if vaccineId:
             rows.insert(-1, u'вакцина: ' + forceString(
@@ -147,6 +170,11 @@ class CReportVaccineJournal(CReport):
                 QtGui.qApp.db.translate('rbInfection', 'id', infectionId, 'name')))
         if orgStructureIdPacient:
             rows.insert(-1, u'Прикрепление к участку: ' +  getOrgStructureFullName(orgStructureIdPacient))
+        if clientOrganisationId:
+            rows.append(u'Место работы: %s' % forceString(
+                db.translate('Organisation', 'id', clientOrganisationId, 'shortName')))
+        if freeInputWorkValue:
+            rows.append(u'Место работы по названию: %s' % forceString(freeInputWorkValue))
 
         return rows
 
@@ -220,6 +248,8 @@ class CReportVaccineJournalSetup(CDialogBase, Ui_ReportVaccineJournalSetup):
         result['orgStructureId'] = self.cmbOrgStructure.value()
         result['orgStructureIdPacient'] = self.cmbOrgStructurePacient.value()
         result['sex'] = self.cmbSex.currentIndex()
+        result['clientOrganisationId'] = self.cmbClientOrganisation.value()
+        result['freeInputWorkValue'] = forceStringEx(self.edtFreeInputWork.text())
         CReportVaccineJournalSetup.__params = result
         return result
 
@@ -241,6 +271,7 @@ class CReportVaccineJournalSetup(CDialogBase, Ui_ReportVaccineJournalSetup):
             index = self.cmbVaccineType.findText(vaccineType)
             self.cmbVaccineType.setCurrentIndex(index)
         self.cmbOrgStructurePacient.setValue(params.get('orgStructureIdPacient'))
+        self.cmbClientOrganisation.setValue(params.get('clientOrganisationId', None))
 
 
     @pyqtSignature('int')
@@ -248,3 +279,9 @@ class CReportVaccineJournalSetup(CDialogBase, Ui_ReportVaccineJournalSetup):
         self.cmbVaccineType.clear()
         self.cmbVaccineType.addItems(getVaccineTypes(self.cmbVaccine.value()))
 
+    @pyqtSignature('')
+    def on_btnSelectOrganisation_clicked(self):
+        orgId = selectOrganisation(self, self.cmbClientOrganisation.value(), False)
+        self.cmbClientOrganisation.updateModel()
+        if orgId:
+            self.cmbClientOrganisation.setValue(orgId)

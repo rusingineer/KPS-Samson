@@ -634,8 +634,8 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
             (self.chkFilterDocumentTypeForTracking,      [self.cmbFilterDocumentTypeForTracking]),
             (self.chkFilterDocumentTypeForTrackingNumber, [self.edtFilterDocumentTypeForTrackingNumber]),
             (self.chkFilterStatusObservationType, [self.cmbFilterStatusObservationType]),
-            (self.chkFilterContingentType,        [self.cmbFilterContingentType, self.cmbFilterContingentEventTypeStatus, self.chkFilterContingentMKB,
-                                                   self.cmbFilterContingentActionType, self.lblEventName, self.lblActionName,self.chkFilterContingentSpeciality ]),
+            (self.chkFilterContingentType,        [self.cmbFilterContingentType, self.chkFilterContingentMKB, 
+                                                   self.cmbFilterContingentTypeConditions,self.chkFilterContingentSpeciality ]),
             (self.chkFilterContingentSpeciality,  [self.cmbFilterContingentSpeciality]),
             (self.chkFilterContingentMKB,         [self.edtContingentMKBTo, self.edtContingentMKBFrom]),
             (self.chkFilterCreatePerson,          [self.cmbFilterCreatePerson]),
@@ -2035,12 +2035,7 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
     @pyqtSignature('int')
     def on_cmbFilterContingentType_currentIndexChanged(self, index):
         contingentTypeId = self.cmbFilterContingentType.value()
-        if contingentTypeId:
-            eventRecordList = CContingentTypeTranslator.getCondRecordList(CContingentTypeTranslator.CTETTName, contingentTypeId)
-            actionRecordList = CContingentTypeTranslator.getCondRecordList(CContingentTypeTranslator.CTATTName, contingentTypeId)
-            specialityRecordList = CContingentTypeTranslator.getCondRecordList(CContingentTypeTranslator.CTCKTName, contingentTypeId)
-            self.cmbFilterContingentEventTypeStatus.setEnabled(bool(eventRecordList))
-            self.cmbFilterContingentActionType.setEnabled(bool(actionRecordList))
+        self.cmbFilterContingentTypeConditions.setEnabled(bool(contingentTypeId))
 
 
     def getLeavedHospitalBeds(self, orgStructureIdList):
@@ -2850,7 +2845,32 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
 
             self.appendVaccinationClientCond(filter, cond)
   
-            table = self.appendContingentTypeCond(table, filter, cond, isEventJoined, isSocStatusJoined)
+            if 'contingentTypeId' in filter:
+                contingentTypeId = filter.get('contingentTypeId', None)
+                if contingentTypeId:
+                    tableContingentType = db.table('rbContingentType').alias('rbCT')
+                    condContingentType = [tableContingentType['id'].eq(contingentTypeId),
+                                          tableContingentType['priority'].gt(0),
+                                          'isClientContingentTypeId(%s, %s)' % (tableClient['id'], tableContingentType['id']),
+                                         ]
+                    if 'contingentEventTypeConditions' in filter:
+                        contingentEventTypeConditions = filter.get('contingentEventTypeConditions', 0)
+                        if contingentEventTypeConditions > 0:
+                            if contingentEventTypeConditions == 1:
+                                cond.append(db.joinAnd([db.existsStmt(tableContingentType, condContingentType),
+                                '(SELECT checkClientContingentTypeConditions(%s, %d)) IN (3, 0)' % (tableClient['id'], contingentTypeId)])) #3 - зеленый - попадает в контингент, имеет Закрытое Событие
+                            elif contingentEventTypeConditions == 2:
+                                cond.append(db.joinAnd([db.existsStmt(tableContingentType, condContingentType),
+                                '(SELECT checkClientContingentTypeConditions(%s, %d)) = 1' % (tableClient['id'], contingentTypeId)])) #1 - красный - попадает в контингент и не имеет требуемых Событий
+                            elif contingentEventTypeConditions == 3:
+                                cond.append(db.joinAnd([db.existsStmt(tableContingentType, condContingentType),
+                                '(SELECT checkClientContingentTypeConditions(%s, %d)) = 2' % (tableClient['id'], contingentTypeId)])) #2 - желтый - попадает в контингент, имеет Открытое Событие
+                            else:
+                                cond.append(db.existsStmt(tableContingentType, condContingentType))
+                        else:
+                            cond.append(db.existsStmt(tableContingentType, condContingentType))
+                    else:
+                        cond.append(db.existsStmt(tableContingentType, condContingentType))
 
             if filter.get('excludeDead'):
                 cond.append(tableClient['deathDate'].isNull())
@@ -2918,13 +2938,17 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
                                tableClient['id'].name(),
                                cond,
                                sort,
-                               limit=clientsLimit)
+                               #limit=clientsLimit
+                               )
 
-            if len(idList) < clientsLimit:
-                clientCount = len(idList)
-            else:
-                getCount = db.getDistinctCount if table != tableClient else db.getCount
-                clientCount = getCount(table, tableClient['id'].name(), cond)
+            clientCount = len(idList)
+            if len(idList) > clientsLimit:
+                idList = idList[:clientsLimit]
+#            if len(idList) < clientsLimit:
+#                clientCount = len(idList)
+#            else:
+#                getCount = db.getDistinctCount if table != tableClient else db.getCount
+#                clientCount = getCount(table, tableClient['id'].name(), cond)
 
             self.tblClients.setIdList(idList, posToId, clientCount)
             self.focusClients()
@@ -2962,7 +2986,8 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
                     self.focusClients()
         elif clientCount == 1:
             clientId = idList[0]
-            self.focusClients()
+            if self.tabMain.currentIndex() == self.tabRegistry or  self.currentClientId() != clientId:
+                self.focusClients()
             if QtGui.qApp.userHasAnyRight([urBatchRegLocatCardProcess]):
                 prefs = getPref(QtGui.qApp.preferences.reportPrefs, 'BatchRegLocatCardParams', {})
                 batchRegLocatCardProcess = getPrefBool(prefs, 'BatchRegLocatCardProcess', False)
@@ -2983,7 +3008,8 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
             elif onSingleClientInSearchResult == 2:
                 openClientVaccinationCard(self, clientId)
         else:
-            self.focusClients()
+            if self.tabMain.currentIndex() == self.tabRegistry or self.currentClientId() not in idList:
+                self.focusClients()
 
         if not self.chkFilterPolicy.isChecked():
             self.edtFilterPolicyActualData.setDate(None)
@@ -3262,182 +3288,6 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
         elif medicalExemption == 3:  # постоянный
             cond.append(tableClientMedicalExemption['endDate'].isNull())
             clientCond.append(db.existsStmt(table, cond))
-
-
-    def appendContingentTypeCond(self, table, filter, cond, isEventJoined, isSocStatusJoined):
-        if 'contingentTypeId' not in filter.keys():
-            return table
-        db = QtGui.qApp.db
-        contingentTypeId = filter.get('contingentTypeId', None)
-        contingentEventTypeStatus = filter.get('contingentEventTypeStatus', 0)
-        contingentActionTypeStatus = filter.get('contingentActionTypeStatus', 0)
-        contingentMKBFrom = filter.get('contingentMKBFrom', None)
-        contingentMKBTo = filter.get('contingentMKBTo', None)
-        contingentSpeciality = filter.get('contingentSpeciality', 0)
-        tableContingentKind = None
-        contingentKindCond = ''
-
-        contingentOperation = forceInt(db.translate(CContingentTypeTranslator.CTTName, 'id',
-                                                    contingentTypeId, 'contingentOperation'))
-        observedOperation = forceInt(db.translate(CContingentTypeTranslator.CTTName, 'id',
-                                                    contingentTypeId, 'observedOperation'))
-        eventOrActionOperation = forceInt(db.translate(CContingentTypeTranslator.CTTName, 'id',
-                                                    contingentTypeId, 'eventOrActionOperation'))
-
-        tableClient = db.table('Client')
-
-        contingentTypeCond = []
-        if CContingentTypeTranslator.isSexAgeSocStatusEnabled(contingentOperation):
-            tmp = []
-            if not isSocStatusJoined:
-                tableClientSocStatus = db.table('ClientSocStatus')
-                table = table.leftJoin(tableClientSocStatus, tableClient['id'].eq(tableClientSocStatus['client_id']))
-            tableContingentKind = db.table('ClientContingentKind')
-            table = table.leftJoin(tableContingentKind, tableClient['id'].eq(tableContingentKind['client_id']))
-            sexAgeCond    = CContingentTypeTranslator.getSexAgeCond(contingentTypeId)
-            socStatusCond = CContingentTypeTranslator.getSocStatusCond(contingentTypeId)
-            contingentKindCond = CContingentTypeTranslator.getContingentKindCond(contingentTypeId)
-            if CContingentTypeTranslator.isSexAgeSocStatusOperationType_OR(contingentOperation):
-                if sexAgeCond:
-                    tmp.extend(sexAgeCond)
-                if socStatusCond:
-                    tmp.extend(socStatusCond)
-                if contingentKindCond:
-                    tmp.extend(contingentKindCond)
-                if tmp:
-                    contingentTypeCond.append(db.joinOr(tmp))
-            else:
-                if sexAgeCond:
-                    tmp.append(db.joinOr(sexAgeCond))
-                if socStatusCond:
-                    tmp.append(db.joinOr(socStatusCond))
-                if contingentKindCond:
-                    tmp.append(db.joinOr(contingentKindCond))
-                if tmp:
-                    contingentTypeCond.append(db.joinAnd(tmp))
-
-        if contingentEventTypeStatus and (CContingentTypeTranslator.isEventTypeMESEnabled(observedOperation) or CContingentTypeTranslator.isHealthGroupEnabled(observedOperation)):
-            tmp = []
-            tableEvent = db.table('Event').alias('ContingentEvent')
-            contingentEventJoinCond = [tableEvent['client_id'].eq(tableClient['id'])]
-            eventTypeCond = CContingentTypeTranslator.getEventTypeJoinCond(contingentTypeId)
-            MESCond       = CContingentTypeTranslator.getMESJoinCond(contingentTypeId)
-            healtGroupCond= CContingentTypeTranslator.getHealtGroupJoinCond(contingentTypeId)
-            if CContingentTypeTranslator.isEventTypeMESOperationType_OR(observedOperation):
-                if eventTypeCond:
-                    tmp.extend(eventTypeCond)
-                if MESCond:
-                    tmp.extend(MESCond)
-                if tmp:
-                    contingentEventJoinCond.append(db.joinOr(tmp))
-            else:
-                if eventTypeCond:
-                    tmp.append(db.joinOr(eventTypeCond))
-                if MESCond:
-                    tmp.append(db.joinOr(MESCond))
-                if tmp:
-                    contingentEventJoinCond.append(db.joinAnd(tmp))
-
-            if CContingentTypeTranslator.isHealthGroupOperationType_OR(observedOperation):
-                if eventTypeCond and not CContingentTypeTranslator.isEventTypeMESOperationType_OR(observedOperation):
-                    tmp.extend(eventTypeCond)
-                if healtGroupCond:
-                    tmp.extend(healtGroupCond)
-                if tmp:
-                    contingentEventJoinCond.append(db.joinOr(tmp))
-            else:
-                if eventTypeCond and not CContingentTypeTranslator.isEventTypeMESOperationType_OR(observedOperation):
-                    tmp.append(db.joinOr(eventTypeCond))
-                if healtGroupCond:
-                    tmp.append(db.joinOr(healtGroupCond))
-                if tmp:
-                    contingentEventJoinCond.append(db.joinAnd(tmp))
-            if contingentEventTypeStatus > 1:
-                table = table.innerJoin(tableEvent, contingentEventJoinCond)
-            else:
-                table = table.leftJoin(tableEvent, contingentEventJoinCond)
-
-            contingentEventCond = CContingentTypeTranslator.getEventStatusCond(contingentEventTypeStatus)
-            if contingentEventCond:
-                cond.extend(contingentEventCond)
-
-        if contingentActionTypeStatus and CContingentTypeTranslator.isEventTypeActionTypeEnabled(eventOrActionOperation):
-            tmp = []
-            isEventTypeMES = not contingentEventTypeStatus or not CContingentTypeTranslator.isEventTypeMESEnabled(observedOperation)
-            tableAction = db.table('Action').alias('ContingentAction')
-            contingentActionJoinCond = []
-            contingentEventActionCond = None
-            if CContingentTypeTranslator.isEventTypeActionTypeOperationType_OR(eventOrActionOperation):
-                if contingentActionTypeStatus == 1:
-                    eventTypeCond = CContingentTypeTranslator.getEventTypeSubQueryJoinCond(contingentTypeId)
-                    actionTypeCond = CContingentTypeTranslator.getActionTypeSubQueryJoinCond(contingentTypeId)
-                    if eventTypeCond and isEventTypeMES:
-                        tmp.extend(eventTypeCond)
-                    if actionTypeCond:
-                        tmp.extend(actionTypeCond)
-                    if tmp:
-                        contingentEventActionCond =  [u'''Client.`id` NOT IN (SELECT CE.client_id FROM Action AS CA INNER JOIN Event AS CE ON  CA.`event_id`=CE.`id` WHERE CE.`client_id`= Client.`id` AND  %s)'''%(db.joinOr(tmp))]
-                else:
-                    tableEvent = db.table('Event').alias('ContingentEvent')
-                    eventTypeCond = None
-                    if isEventTypeMES:
-                        eventTypeCond = CContingentTypeTranslator.getEventTypeJoinCond(contingentTypeId)
-                        table = table.innerJoin(tableEvent, tableEvent['client_id'].eq(tableClient['id']))
-                    actionTypeCond = CContingentTypeTranslator.getActionTypeJoinCond(contingentTypeId)
-                    if eventTypeCond and isEventTypeMES:
-                        tmp.extend(eventTypeCond)
-                    if actionTypeCond:
-                        tmp.extend(actionTypeCond)
-                    contingentActionJoinCond.append(tableEvent['id'].eq(tableAction['event_id']))
-                    if tmp:
-                        contingentActionJoinCond.append(db.joinOr(tmp))
-                    table = table.innerJoin(tableAction, contingentActionJoinCond)
-            else:
-                if contingentActionTypeStatus == 1:
-                    eventTypeCond = CContingentTypeTranslator.getEventTypeSubQueryJoinCond(contingentTypeId)
-                    actionTypeCond = CContingentTypeTranslator.getActionTypeSubQueryJoinCond(contingentTypeId)
-                    if eventTypeCond and isEventTypeMES:
-                        tmp.append(db.joinOr(eventTypeCond))
-                    if actionTypeCond:
-                        tmp.append(db.joinOr(actionTypeCond))
-                    contingentEventActionCond =  [u'''Client.`id` NOT IN (SELECT CE.client_id FROM Action AS CA INNER JOIN Event AS CE ON  CA.`event_id`=CE.`id` WHERE CE.`client_id`= Client.`id` AND  %s)'''%(db.joinAnd(tmp))]
-                else:
-                    eventTypeCond = None
-                    tableEvent = db.table('Event').alias('ContingentEvent')
-                    if isEventTypeMES:
-                        eventTypeCond = CContingentTypeTranslator.getEventTypeJoinCond(contingentTypeId)
-                        table = table.innerJoin(tableEvent, tableEvent['client_id'].eq(tableClient['id']))
-                    actionTypeCond = CContingentTypeTranslator.getActionTypeJoinCond(contingentTypeId)
-                    if eventTypeCond and isEventTypeMES:
-                        tmp.append(db.joinOr(eventTypeCond))
-                    if actionTypeCond:
-                        tmp.append(db.joinOr(actionTypeCond))
-                    contingentActionJoinCond.append(tableEvent['id'].eq(tableAction['event_id']))
-                    if tmp:
-                        contingentActionJoinCond.append(db.joinAnd(tmp))
-                    table = table.innerJoin(tableAction, contingentActionJoinCond)
-            if contingentActionTypeStatus != 1:
-                contingentEventActionCond = CContingentTypeTranslator.getActionStatusCond(contingentActionTypeStatus)
-            if contingentEventActionCond:
-                cond.extend(contingentEventActionCond)
-        if contingentMKBTo or contingentMKBFrom:
-            if not tableContingentKind:
-                tableContingentKind = db.table('ClientContingentKind')
-                table = table.leftJoin(tableContingentKind, tableClient['id'].eq(tableContingentKind['client_id']))
-            if contingentMKBFrom:
-                cond.append(tableContingentKind['MKB'].ge(contingentMKBFrom))
-            if contingentMKBTo:
-                cond.append(tableContingentKind['MKB'].le(contingentMKBTo))
-        if contingentSpeciality:
-            if not tableContingentKind:
-                tableContingentKind = db.table('ClientContingentKind')
-                table = table.leftJoin(tableContingentKind, tableClient['id'].eq(tableContingentKind['client_id']))
-            if 'speciality' not in contingentKindCond:
-                cond.append(tableContingentKind['speciality_id'].eq(contingentSpeciality))
-        if contingentTypeCond:
-            cond.extend(contingentTypeCond)
-        
-        return table
 
 
     def getClientFilterAsText(self):
@@ -8370,8 +8220,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
             filter['statusObservationType'] = self.cmbFilterStatusObservationType.value()
         if self.chkFilterContingentType.isChecked():
             filter['contingentTypeId'] = self.cmbFilterContingentType.value()
-            filter['contingentEventTypeStatus'] = self.cmbFilterContingentEventTypeStatus.currentIndex()
-            filter['contingentActionTypeStatus'] = self.cmbFilterContingentActionType.currentIndex()
+            filter['contingentEventTypeConditions'] = self.cmbFilterContingentTypeConditions.currentIndex()
             if self.chkFilterContingentMKB.isChecked():
                 contingentMKBFrom = forceString(self.edtContingentMKBFrom.text())
                 contingentMKBTo = forceString(self.edtContingentMKBTo.text())
@@ -8866,7 +8715,7 @@ AND TID.master_id = TempInvalid.id AND TID.electronic = %d)''' % (filter.get('el
         if eventId:
             self.updateEventListAfterEdit(eventId)
         self.focusEvents()
-    
+
 
     def on_btnEventEditTemplate_clicked(self, eventId):
         if eventId:
@@ -14005,9 +13854,14 @@ class CRegistryExpertPrintReport(CReport):
 
 
     def build(self, params):
+        tbl = self.__tblExpert
         model = self.__tblExpert.model()
         colNames = [u'Код пациента', u'Номер документа']
-        colNames.extend([forceString(model.headerData(i, Qt.Horizontal)) for i in xrange(model.columnCount())])
+
+        for i in xrange(model.columnCount()):
+            if not tbl.horizontalHeader().isSectionHidden(i):
+                colNames.extend([forceString(model.headerData(i, Qt.Horizontal))])
+        # colNames.extend([forceString(model.headerData(i, Qt.Horizontal)) for i in xrange(model.columnCount())])
         colNames.extend([u'Дата выдачи документа'])
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
@@ -14019,7 +13873,8 @@ class CRegistryExpertPrintReport(CReport):
         cursor.insertBlock()
         cursor.insertBlock()
 
-        table = cursor.insertTable(model.rowCount() + 1, model.columnCount() + 3)
+        # table = cursor.insertTable(model.rowCount() + 1, model.columnCount() + 3)
+        table = cursor.insertTable(model.rowCount() + 1, len(colNames))
         fmt = table.format()
         fmt.setWidth(QtGui.QTextLength(QtGui.QTextLength.PercentageLength, 100))
         fmt.setCellPadding(2)
@@ -14039,18 +13894,22 @@ class CRegistryExpertPrintReport(CReport):
             cursor = table.cellAt(row, 1).lastCursorPosition()
             cursor.insertText(self.getTempInvalidDocumentNumber(self.__tblExpert.itemId(index)))
 
+            cell = 0
             for col in xrange(model.columnCount()):
-                cursor = table.cellAt(row, col + 2).lastCursorPosition()
-                index = model.createIndex(row - 1, col)
-                cursor.insertText(forceString(model.data(index)))
+                if not tbl.horizontalHeader().isSectionHidden(col):
+                    cursor = table.cellAt(row, cell + 2).lastCursorPosition()
+                    index = model.createIndex(row - 1, col)
+                    cursor.insertText(forceString(model.data(index)))
+                    cell = cell + 1
             
-            cursor = table.cellAt(row, col + 3).lastCursorPosition()
+            cursor = table.cellAt(row, cell).lastCursorPosition()
             index = model.createIndex(row - 1, 0)
             cursor.insertText(self.getIssueDate(self.__tblExpert.itemId(index)))
 
         for i, show in reversed(list(enumerate(self.buildShowMask(params, colNames)))):
             if not show:
                 table.removeColumns(i, 1)
+
 
         return doc
 

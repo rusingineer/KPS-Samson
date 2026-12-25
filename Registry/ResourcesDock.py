@@ -1134,6 +1134,7 @@ class CResourcesDockContent(QtGui.QWidget,
                 scheduleItem.srcPerson       = referral.srcPerson
                 scheduleItem.srcSpecialityId = referral.srcSpecialityId
                 scheduleItem.srcNumber       = referral.srcNumber
+                scheduleItem.srcEventTypeId  = referral.srcEventTypeId
                 scheduleItem.srcDate         = referral.srcDate
             if idx:
                 scheduleItem.idx = idx
@@ -2289,6 +2290,7 @@ class CResourcesDockContent(QtGui.QWidget,
                   'srcPerson'          : scheduleItem.srcPerson,
                   'srcSpeciality'      : scheduleItem.srcSpecialityId,
                   'srcNumber'          : scheduleItem.srcNumber,
+                  'srcEventTypeId'     : scheduleItem.srcEventTypeId,
                   'srcDate'            : scheduleItem.srcDate,
                  }
         requestNewEvent(params)
@@ -3364,6 +3366,7 @@ ORDER BY cck.id LIMIT 1""".format(clientId=clientId, date=date)
             referral.srcPerson       = item.srcPerson
             referral.srcSpecialityId = item.srcSpecialityId
             referral.srcNumber       = item.srcNumber
+            referral.srcEventTypeId  = item.srcEventTypeId
             referral.srcDate         = item.srcDate
         return referral
 
@@ -3375,6 +3378,7 @@ ORDER BY cck.id LIMIT 1""".format(clientId=clientId, date=date)
             item.srcPerson       = referral.srcPerson
             item.srcSpecialityId = referral.srcSpecialityId
             item.srcNumber       = referral.srcNumber
+            item.srcEventTypeId  = referral.srcEventTypeId
             item.srcDate         = referral.srcDate
             item.save()
 

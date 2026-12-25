@@ -14,6 +14,7 @@
 
 from PyQt4.QtCore       import pyqtSignature
 
+from Events.Utils import getWorkEventTypeFilter
 from library.DialogBase import CDialogBase
 from Orgs.Orgs          import selectOrganisation
 from Orgs.OrgComboBox   import CPolyclinicComboBox
@@ -27,6 +28,7 @@ class CReferral:
         self.srcPerson = ''
         self.srcSpecialityId = None
         self.srcNumber = ''
+        self.srcEventTypeId = None
         self.srcDate   = None
 
 
@@ -43,6 +45,7 @@ class CReferralEditDialog(Ui_ReferralEditDialog, CDialogBase):
         CDialogBase.__init__(self, parent)
         self.setupUi(self)
         self.cmbSrcSpeciality.setTable('rbSpeciality')
+        self.cmbSrcEventType.setTable('EventType', True, filter=getWorkEventTypeFilter(isApplyActive=True))
         self.setupDirtyCather()
 
 
@@ -61,6 +64,7 @@ class CReferralEditDialog(Ui_ReferralEditDialog, CDialogBase):
         self.edtSrcPerson.setText(referral.srcPerson)
         self.cmbSrcSpeciality.setValue(referral.srcSpecialityId)
         self.edtSrcNumber.setText(referral.srcNumber)
+        self.cmbSrcEventType.setValue(referral.srcEventTypeId)
         self.edtSrcDate.setDate(referral.srcDate)
         self.setIsDirty(False)
 
@@ -96,6 +100,7 @@ class CReferralEditDialog(Ui_ReferralEditDialog, CDialogBase):
         result.srcPerson = unicode(self.edtSrcPerson.text())
         result.srcSpecialityId = self.cmbSrcSpeciality.value()
         result.srcNumber = unicode(self.edtSrcNumber.text())
+        result.srcEventTypeId = self.cmbSrcEventType.value()
         result.srcDate   = self.edtSrcDate.date()
         return result
 

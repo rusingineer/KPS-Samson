@@ -3138,4 +3138,3 @@ class CVisibleRowsSelectionModel(QtGui.QItemSelectionModel):
                                         model.index(bottom, right, parent))
                 selection = filtered
         QtGui.QItemSelectionModel.select(self, selection, command)
-

@@ -2,7 +2,7 @@
 #############################################################################
 ##
 ## Copyright (C) 2006-2012 Chuk&Gek and Vista Software. All rights reserved.
-## Copyright (C) 2012-2020 SAMSON Group. All rights reserved.
+## Copyright (C) 2012-2026 SAMSON Group. All rights reserved.
 ##
 #############################################################################
 ##
@@ -19,14 +19,14 @@ from library.database   import addDateInRange
 from library.MapCode    import createMapCodeToRowIdx
 from library.Utils      import forceBool, forceInt, forceString
 
+from Orgs.Utils         import getOrgStructureDescendants
 
 from Reports.Report     import CReport, normalizeMKB
-from Reports.ReportBase import CReportBase, createTable
 from Reports.ReportAcuteInfections import CReportAcuteInfectionsSetupDialog
+from Reports.ReportBase import CReportBase, createTable
+from Reports.ReportView import CPageFormat
 from Reports.StatReport import CStatReport
-from Orgs.Utils         import getOrgStructureDescendants
-from Reports.ReportView import CPageFormat
-from Reports.ReportView import CPageFormat
+
 
 MainRows = [
     (u'Всего,\nв том числе:', u'S00 - T98'),
@@ -186,7 +186,7 @@ LongDiagRanges = {
 def substituteDiagRanges(diagRanges):
     return [LongDiagRanges[diagRange] if diagRange in LongDiagRanges else diagRange for diagRange in diagRanges]
 
-def selectData(params, isSeniors = False):
+def selectData(params, isSeniors=False):
     stmt="""
 SELECT
    COUNT(*) AS sickCount,
@@ -318,7 +318,7 @@ GROUP BY MKB, sex, traumaType, adult
     return db.query(stmt % db.joinAnd(cond))
 
 
-def selectDataNew(params, isSeniors = False):
+def selectDataNew(params, isSeniors=False):
     stmt="""
 SELECT
    COUNT(*) AS sickCount,
@@ -424,12 +424,25 @@ GROUP BY MKB, MKBEx, traumaType
         cond.append(tableClient['sex'].eq(sex))
     if ageFrom <= ageTo:
         if isSeniors:
-            cond.append('Diagnosis.endDate >= ADDDATE(Client.birthDate, INTERVAL IF(Client.sex = 2 AND %d < 55, 55, IF(Client.sex = 1 AND %d < 60, 60, %d)) YEAR)'%(ageFrom, ageFrom, ageFrom))
-            cond.append(tableClient['sex'].ne(0))
-            cond.append('Diagnosis.endDate < SUBDATE(ADDDATE(Client.birthDate, INTERVAL %d YEAR),1)'%(ageTo+1))
+            # возраст отдельно для мужчин и для женщин (как в форме Э-17), используется в таблице 3000
+            addManAgeCondition   = forceBool(params.get('addManAgeCondition', False))
+            addWomanAgeCondition = forceBool(params.get('addWomanAgeCondition', False))
+            if addManAgeCondition or addWomanAgeCondition:
+                sexAgeCond = []
+                if addManAgeCondition:
+                    manAgeBeg = forceInt(params.get('manAgeBegValue', 60))
+                    manAgeEnd = forceInt(params.get('manAgeEndValue', 150))
+                    sexAgeCond.append(u'(Client.sex = 1 AND Diagnosis.endDate >= ADDDATE(Client.birthDate, INTERVAL %d YEAR) AND Diagnosis.endDate < SUBDATE(ADDDATE(Client.birthDate, INTERVAL %d YEAR),1))'
+                                      % (manAgeBeg, manAgeEnd + 1))
+                if addWomanAgeCondition:
+                    womanAgeBeg = forceInt(params.get('womanAgeBegValue', 55))
+                    womanAgeEnd = forceInt(params.get('womanAgeEndValue', 150))
+                    sexAgeCond.append(u'(Client.sex = 2 AND Diagnosis.endDate >= ADDDATE(Client.birthDate, INTERVAL %d YEAR) AND Diagnosis.endDate < SUBDATE(ADDDATE(Client.birthDate, INTERVAL %d YEAR),1))'
+                                      % (womanAgeBeg, womanAgeEnd + 1))
+                cond.append(u'(' + u' OR '.join(sexAgeCond) + u')')
         else:
-            cond.append('Diagnosis.endDate >= ADDDATE(Client.birthDate, INTERVAL %d YEAR)'%ageFrom)
-            cond.append('Diagnosis.endDate < SUBDATE(ADDDATE(Client.birthDate, INTERVAL %d YEAR),1)'%(ageTo+1))
+            cond.append('Diagnosis.endDate >= ADDDATE(Client.birthDate, INTERVAL %d YEAR)' % ageFrom)
+            cond.append('Diagnosis.endDate < SUBDATE(ADDDATE(Client.birthDate, INTERVAL %d YEAR),1)' % (ageTo + 1))
     if socStatusTypeId:
         subStmt = ('SELECT ClientSocStatus.id FROM ClientSocStatus WHERE '
                   +'ClientSocStatus.deleted=0 AND ClientSocStatus.client_id=Client.id AND '
@@ -899,7 +912,7 @@ class CStatReportF57_3000(CStatReport):
 
 
     def getSetupDialog(self, parent):
-        result = CReportAcuteInfectionsSetupDialog(parent)
+        result = CStatReportF57SeniorSetupDialog(parent)
         result.setAGE(55, 150)
         result.setMKBFilterEnabled(False)
         result.setAccountAccompEnabled(True)
@@ -918,7 +931,7 @@ class CStatReportF57_3000(CStatReport):
         mapCols3000 = createMapCodeToRowIdx(substituteDiagRanges( [col[0] for col in Columns3000] ))
         reportData3000 = [ [0]*rowSize3000 for _ in xrange(len(Rows3000)) ]
 
-        query = selectDataNew(params)
+        query = selectDataNew(params, isSeniors=True)
         while query.next():
             record   = query.record()
             sickCount = forceInt(record.value('sickCount'))
@@ -997,3 +1010,94 @@ class CStatReportF57_3000(CStatReport):
         ), Rows3000, reportData3000_2)
 
         return doc
+
+
+class CStatReportF57SeniorSetupDialog(CReportAcuteInfectionsSetupDialog):
+    u"""Настройки Ф57 таблица 3000: возраст отдельно для мужчин и для женщин (как в форме Э-17)"""
+
+    def __init__(self, parent=None):
+        CReportAcuteInfectionsSetupDialog.__init__(self, parent)
+
+        self.frmSexAge = QtGui.QFrame(self)
+        self.frmSexAge.setFrameShape(QtGui.QFrame.NoFrame)
+        hbox = QtGui.QHBoxLayout(self.frmSexAge)
+        hbox.setContentsMargins(0, 0, 0, 0)
+
+        self.chkManAge = QtGui.QCheckBox(u'Мужчины', self.frmSexAge)
+        self.spnManAgeBeg = QtGui.QSpinBox(self.frmSexAge)
+        self.spnManAgeBeg.setMaximum(150)
+        self.spnManAgeBeg.setValue(60)
+        self.spnManAgeEnd = QtGui.QSpinBox(self.frmSexAge)
+        self.spnManAgeEnd.setMaximum(150)
+        self.spnManAgeEnd.setValue(150)
+
+        self.chkWomanAge = QtGui.QCheckBox(u'Женщины', self.frmSexAge)
+        self.spnWomanAgeBeg = QtGui.QSpinBox(self.frmSexAge)
+        self.spnWomanAgeBeg.setMaximum(150)
+        self.spnWomanAgeBeg.setValue(55)
+        self.spnWomanAgeEnd = QtGui.QSpinBox(self.frmSexAge)
+        self.spnWomanAgeEnd.setMaximum(150)
+        self.spnWomanAgeEnd.setValue(150)
+
+        hbox.addWidget(self.chkManAge)
+        hbox.addWidget(QtGui.QLabel(u'с', self.frmSexAge))
+        hbox.addWidget(self.spnManAgeBeg)
+        hbox.addWidget(QtGui.QLabel(u'по', self.frmSexAge))
+        hbox.addWidget(self.spnManAgeEnd)
+        hbox.addSpacing(12)
+        hbox.addWidget(self.chkWomanAge)
+        hbox.addWidget(QtGui.QLabel(u'с', self.frmSexAge))
+        hbox.addWidget(self.spnWomanAgeBeg)
+        hbox.addWidget(QtGui.QLabel(u'по', self.frmSexAge))
+        hbox.addWidget(self.spnWomanAgeEnd)
+        hbox.addItem(QtGui.QSpacerItem(21, 20, QtGui.QSizePolicy.Expanding, QtGui.QSizePolicy.Minimum))
+
+        self.lblSexAge = QtGui.QLabel(u'Возраст по полу', self)
+        self.gridLayout.addWidget(self.lblSexAge, 25, 0, 1, 1)
+        self.gridLayout.addWidget(self.frmSexAge, 25, 1, 1, 4)
+
+        self.chkManAge.toggled.connect(self.spnManAgeBeg.setEnabled)
+        self.chkManAge.toggled.connect(self.spnManAgeEnd.setEnabled)
+        self.chkWomanAge.toggled.connect(self.spnWomanAgeBeg.setEnabled)
+        self.chkWomanAge.toggled.connect(self.spnWomanAgeEnd.setEnabled)
+        self.spnManAgeBeg.setEnabled(False)
+        self.spnManAgeEnd.setEnabled(False)
+        self.spnWomanAgeBeg.setEnabled(False)
+        self.spnWomanAgeEnd.setEnabled(False)
+
+
+    def setSexAgeEnabled(self, value):
+        self.lblSexAge.setVisible(value)
+        self.frmSexAge.setVisible(value)
+
+
+    def setSexAge(self, manBeg, manEnd, womanBeg, womanEnd, checkMan=False, checkWoman=False):
+        self.spnManAgeBeg.setValue(manBeg)
+        self.spnManAgeEnd.setValue(manEnd)
+        self.spnWomanAgeBeg.setValue(womanBeg)
+        self.spnWomanAgeEnd.setValue(womanEnd)
+        self.chkManAge.setChecked(checkMan)
+        self.chkWomanAge.setChecked(checkWoman)
+
+
+    def setParams(self, params):
+        CReportAcuteInfectionsSetupDialog.setParams(self, params)
+        self.spnManAgeBeg.setValue(params.get('manAgeBegValue', 60))
+        self.spnManAgeEnd.setValue(params.get('manAgeEndValue', 150))
+        self.spnWomanAgeBeg.setValue(params.get('womanAgeBegValue', 55))
+        self.spnWomanAgeEnd.setValue(params.get('womanAgeEndValue', 150))
+        self.chkManAge.setChecked(bool(params.get('addManAgeCondition', False)))
+        self.chkWomanAge.setChecked(bool(params.get('addWomanAgeCondition', False)))
+
+
+    def params(self):
+        result = CReportAcuteInfectionsSetupDialog.params(self)
+        if self.chkManAge.isChecked():
+            result['addManAgeCondition'] = 1
+        if self.chkWomanAge.isChecked():
+            result['addWomanAgeCondition'] = 1
+        result['manAgeBegValue'] = self.spnManAgeBeg.value()
+        result['manAgeEndValue'] = self.spnManAgeEnd.value()
+        result['womanAgeBegValue'] = self.spnWomanAgeBeg.value()
+        result['womanAgeEndValue'] = self.spnWomanAgeEnd.value()
+        return result

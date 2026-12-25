@@ -6,14 +6,27 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>485</width>
-    <height>319</height>
+    <width>603</width>
+    <height>376</height>
    </rect>
   </property>
   <property name="windowTitle">
    <string>Параметры отчета</string>
   </property>
   <layout class="QGridLayout" name="gridLayout">
+   <item row="1" column="1">
+    <widget class="CDateEdit" name="edtEndDate">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+     <property name="calendarPopup">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
    <item row="0" column="0">
     <widget class="QLabel" name="lblBegDate">
      <property name="sizePolicy">
@@ -43,33 +56,20 @@
      </property>
     </widget>
    </item>
-   <item row="1" column="0">
-    <widget class="QLabel" name="lblEndDate">
-     <property name="text">
-      <string>Дата &amp;окончания периода</string>
-     </property>
-     <property name="buddy">
-      <cstring>edtEndDate</cstring>
-     </property>
-    </widget>
-   </item>
-   <item row="1" column="1">
-    <widget class="CDateEdit" name="edtEndDate">
-     <property name="sizePolicy">
-      <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-       <horstretch>0</horstretch>
-       <verstretch>0</verstretch>
-      </sizepolicy>
-     </property>
-     <property name="calendarPopup">
-      <bool>true</bool>
-     </property>
-    </widget>
-   </item>
    <item row="2" column="0">
     <widget class="QLabel" name="lblSex">
      <property name="text">
       <string>Пол</string>
+     </property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QLabel" name="lblOrgStructure">
+     <property name="text">
+      <string>&amp;Подразделение</string>
+     </property>
+     <property name="buddy">
+      <cstring>cmbOrgStructure</cstring>
      </property>
     </widget>
    </item>
@@ -92,6 +92,16 @@
      </item>
     </widget>
    </item>
+   <item row="3" column="2">
+    <widget class="QLabel" name="lblAgeTo">
+     <property name="text">
+      <string>по</string>
+     </property>
+     <property name="alignment">
+      <set>Qt::AlignCenter</set>
+     </property>
+    </widget>
+   </item>
    <item row="3" column="0">
     <widget class="QLabel" name="lblAgeFrom">
      <property name="text">
@@ -109,36 +119,6 @@
      </property>
     </widget>
    </item>
-   <item row="3" column="2">
-    <widget class="QLabel" name="lblAgeTo">
-     <property name="text">
-      <string>по</string>
-     </property>
-     <property name="alignment">
-      <set>Qt::AlignCenter</set>
-     </property>
-    </widget>
-   </item>
-   <item row="3" column="3">
-    <widget class="QSpinBox" name="edtAgeTo">
-     <property name="maximum">
-      <number>150</number>
-     </property>
-     <property name="value">
-      <number>150</number>
-     </property>
-    </widget>
-   </item>
-   <item row="4" column="0">
-    <widget class="QLabel" name="lblOrgStructure">
-     <property name="text">
-      <string>&amp;Подразделение</string>
-     </property>
-     <property name="buddy">
-      <cstring>cmbOrgStructure</cstring>
-     </property>
-    </widget>
-   </item>
    <item row="5" column="0">
     <widget class="QLabel" name="lblVaccine">
      <property name="text">
@@ -146,31 +126,7 @@
      </property>
     </widget>
    </item>
-   <item row="6" column="0">
-    <widget class="QLabel" name="lblVaccineType">
-     <property name="text">
-      <string>Тип прививки</string>
-     </property>
-    </widget>
-   </item>
-   <item row="7" column="0">
-    <widget class="QLabel" name="lblInfection">
-     <property name="text">
-      <string>Инфекция</string>
-     </property>
-    </widget>
-   </item>
-   <item row="8" column="0">
-    <widget class="QLabel" name="lblOrgStructurePacient">
-     <property name="text">
-      <string>Прикрепление к участку</string>
-     </property>
-     <property name="buddy">
-      <cstring>cmbOrgStructure</cstring>
-     </property>
-    </widget>
-   </item>
-   <item row="9" column="0">
+   <item row="10" column="0">
     <spacer name="verticalSpacer">
      <property name="orientation">
       <enum>Qt::Vertical</enum>
@@ -183,7 +139,50 @@
      </property>
     </spacer>
    </item>
-   <item row="10" column="0" colspan="2">
+   <item row="3" column="3">
+    <widget class="QSpinBox" name="edtAgeTo">
+     <property name="maximum">
+      <number>150</number>
+     </property>
+     <property name="value">
+      <number>150</number>
+     </property>
+    </widget>
+   </item>
+   <item row="8" column="1" colspan="3">
+    <widget class="COrgStructureComboBox" name="cmbOrgStructurePacient"/>
+   </item>
+   <item row="6" column="0">
+    <widget class="QLabel" name="lblVaccineType">
+     <property name="text">
+      <string>Тип прививки</string>
+     </property>
+    </widget>
+   </item>
+   <item row="7" column="1" colspan="3">
+    <widget class="CRBComboBox" name="cmbInfection"/>
+   </item>
+   <item row="7" column="0">
+    <widget class="QLabel" name="lblInfection">
+     <property name="text">
+      <string>Инфекция</string>
+     </property>
+    </widget>
+   </item>
+   <item row="4" column="1" colspan="3">
+    <widget class="COrgStructureComboBox" name="cmbOrgStructure"/>
+   </item>
+   <item row="8" column="0">
+    <widget class="QLabel" name="lblOrgStructurePacient">
+     <property name="text">
+      <string>Прикрепление к участку</string>
+     </property>
+     <property name="buddy">
+      <cstring>cmbOrgStructure</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="12" column="0" colspan="2">
     <widget class="QDialogButtonBox" name="buttonBox">
      <property name="orientation">
       <enum>Qt::Horizontal</enum>
@@ -193,20 +192,48 @@
      </property>
     </widget>
    </item>
-   <item row="4" column="1" colspan="3">
-    <widget class="COrgStructureComboBox" name="cmbOrgStructure"/>
-   </item>
    <item row="5" column="1" colspan="3">
     <widget class="CRBComboBox" name="cmbVaccine"/>
+   </item>
+   <item row="11" column="1" colspan="3">
+    <widget class="QLineEdit" name="edtFreeInputWork"/>
    </item>
    <item row="6" column="1" colspan="3">
     <widget class="QComboBox" name="cmbVaccineType"/>
    </item>
-   <item row="7" column="1" colspan="3">
-    <widget class="CRBComboBox" name="cmbInfection"/>
+   <item row="9" column="0">
+    <widget class="QLabel" name="lblClientOrganisation">
+     <property name="text">
+      <string>Место работы</string>
+     </property>
+    </widget>
    </item>
-   <item row="8" column="1" colspan="3">
-    <widget class="COrgStructureComboBox" name="cmbOrgStructurePacient"/>
+   <item row="1" column="0">
+    <widget class="QLabel" name="lblEndDate">
+     <property name="text">
+      <string>Дата &amp;окончания периода</string>
+     </property>
+     <property name="buddy">
+      <cstring>edtEndDate</cstring>
+     </property>
+    </widget>
+   </item>
+   <item row="11" column="0">
+    <widget class="QLabel" name="lblFreeInputWork">
+     <property name="text">
+      <string>Место работы по названию</string>
+     </property>
+    </widget>
+   </item>
+   <item row="9" column="1" colspan="2">
+    <widget class="COrgComboBox" name="cmbClientOrganisation"/>
+   </item>
+   <item row="9" column="3">
+    <widget class="QToolButton" name="btnSelectOrganisation">
+     <property name="text">
+      <string>...</string>
+     </property>
+    </widget>
    </item>
   </layout>
  </widget>
@@ -225,6 +252,11 @@
    <class>CDateEdit</class>
    <extends>QDateEdit</extends>
    <header>library/DateEdit.h</header>
+  </customwidget>
+  <customwidget>
+   <class>COrgComboBox</class>
+   <extends>QComboBox</extends>
+   <header>Orgs/OrgComboBox.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

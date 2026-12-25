@@ -14,9 +14,10 @@
 
 from PyQt4 import QtGui
 from PyQt4.QtCore import QDate
+import copy
 
 from Reports.EconomicAnalisys import colPos, colObr, colEvent, colUET, colAmount, colSUM, getStmt, colPosType, \
-    colMKBCode, colUslSpec, colServiceEndDate, colMedicalTypeCode
+    colMKBCode, colUslSpec, colServiceEndDate, colMedicalTypeCode, colPersonWithSpeciality
 from Reports.EconomicAnalisysSetupDialog import CEconomicAnalisysSetupDialog
 from Reports.Report import CReport
 from Reports.ReportBase import CReportBase, createTable
@@ -27,11 +28,34 @@ class CReportSummaryPos(CReport):
     def __init__(self, parent):
         CReport.__init__(self, parent)
         self.setTitle(u'Основные показатели по посещениям')
+        self.detailList = [u'не задано', u'врачам']
+        self.detailId = None
 
     def selectData(self, params):
+        self.detailId = params.get('detailTo', 0)
+        if self.detailId == 1:
+            detailCol = colPersonWithSpeciality
+            detailColName = u"colPersonWithSpeciality"
+        else:
+            detailCol = None
+            detailColName = u"NULL"
         cols = [colPos, colObr, colPosType, colEvent, colMKBCode, colUslSpec, colUET, colAmount, colSUM, colServiceEndDate, colMedicalTypeCode]
-        colsStmt = u"""select colPos, colObr, case when colPosType = 3 then 1 else 0 end isProf, colEvent, colUslSpec, colMKBCode, colUET, colAmount, colSUM, colServiceEndDate, colMedicalTypeCode
-        """
+        if detailCol:
+            cols.append(detailCol)
+        colsStmt = u"""select 
+        %s as detailCol, 
+        colPos, 
+        colObr, 
+        case when colPosType = 3 then 1 else 0 end isProf, 
+        colEvent, 
+        colUslSpec, 
+        colMKBCode, 
+        colUET, 
+        colAmount,
+        colSUM, 
+        colServiceEndDate, 
+        colMedicalTypeCode
+        """ % detailColName
         groupCols = ''
         orderCols = ''
 
@@ -42,30 +66,23 @@ class CReportSummaryPos(CReport):
 
     def build(self, description, params):
 
-        reportData = {'keys' : []}
+        reportData = {}
+        reportDataTemplate = {}
         rowDict = {'singlePos': u'Разовое посещение по заболеванию', 'obr': u'Обращение по заболеванию (2 и более)',  'prof': u'Профилактический прием', 'otherPos': u'Посещения с иными целями', 'total': u'Итого'}
-
+        keysBase = ['singlePos', 'otherPos', 'obr', 'prof', 'total']
+        defaultVals = {
+            'cnt': 0,
+            'uet': 0,
+            'sum': 0,
+            'cntAll': 0,
+        }
         def processQuery(query):
-            defaultVals = {
-                        'cnt' : 0, 
-                        'uet' : 0, 
-                        'sum' : 0, 
-                        'cntAll' : 0, 
-                    }
-            reportData['keys'].append('singlePos')
-            reportData['keys'].append('otherPos')
-            reportData['keys'].append('obr')
-            reportData['keys'].append('prof')
-            reportData['keys'].append('total')
-
             obrDict = {}
             stomPosDict = {}
-            
-            for k in reportData['keys']:
-                reportData.setdefault(k, defaultVals.copy())
-                
-            total = reportData['total']
 
+            for k in keysBase:
+                reportDataTemplate.setdefault(k, copy.deepcopy(defaultVals))
+                
             recordList = []
 
             while query.next():
@@ -83,12 +100,12 @@ class CReportSummaryPos(CReport):
                 endDate = forceDate(record.value('colServiceEndDate'))
                 if VP in ['31', '32'] and endDate >= QDate(2018, 1, 1):
                     eventId = forceString(record.value('colEvent'))
+                    keyDetail = forceString(record.value('detailCol'))
                     uet = forceDouble(record.value('colUET'))
                     sum = forceDouble(record.value('colSUM'))
-                    item = stomPosDict.setdefault((eventId, pyDate(endDate)), [0.0, 0.0])
+                    item = stomPosDict.setdefault((keyDetail, eventId, pyDate(endDate)), [0.0, 0.0])
                     item[0] += sum
                     item[1] += uet
-
 
             for record in recordList:
                 pos = forceInt(record.value('colPos'))
@@ -101,8 +118,9 @@ class CReportSummaryPos(CReport):
                 eventId = forceString(record.value('colEvent'))
                 VP = forceString(record.value('colMedicalTypeCode'))
                 endDate = forceDate(record.value('colServiceEndDate'))
+                keyDetail = forceString(record.value('detailCol'))
                 if pos and VP in ['31', '32'] and endDate >= QDate(2018, 1, 1):
-                    sum, uet = stomPosDict[(eventId, pyDate(endDate))]
+                    sum, uet = stomPosDict[(keyDetail, eventId, pyDate(endDate))]
                 if obr:
                     key = 'obr'
                     cnt = obr
@@ -122,15 +140,18 @@ class CReportSummaryPos(CReport):
                     key = None
                     cnt = 0
                 if key:
-                    reportline = reportData[key]
-                    reportline['cnt'] += cnt
-                    reportline['uet'] += uet
-                    reportline['sum'] += sum
-                    reportline['cntAll'] += pos
-                    total['cnt'] += cnt
-                    total['uet'] += uet
-                    total['sum'] += sum
-                    total['cntAll'] += pos
+                    reportline = reportData.setdefault(keyDetail, copy.deepcopy(reportDataTemplate))
+                    reportlinekey = reportline[key]
+                    reportlinekey['cnt'] += cnt
+                    reportlinekey['uet'] += uet
+                    reportlinekey['sum'] += sum
+                    reportlinekey['cntAll'] += pos
+
+                    reportlineTotal = reportline['total']
+                    reportlineTotal['cnt'] += cnt
+                    reportlineTotal['uet'] += uet
+                    reportlineTotal['sum'] += sum
+                    reportlineTotal['cntAll'] += pos
 
         query = self.selectData(params)
         processQuery(query)
@@ -142,6 +163,7 @@ class CReportSummaryPos(CReport):
         cursor.insertText(self.title())
         cursor.insertBlock()
         cursor.setCharFormat(CReportBase.ReportBody)
+        cursor.insertText(u'по %s\n' % self.detailList[self.detailId])
         cursor.insertText(description)
         cursor.insertBlock()
 
@@ -154,17 +176,37 @@ class CReportSummaryPos(CReport):
             ]
 
         table = createTable(cursor, tableColumns)
-        for repRow in reportData['keys']:
-            row = table.addRow()
-            table.setText(row, 0, rowDict[repRow], blockFormat=CReportBase.AlignLeft)
-            if repRow == 'total':                
-                for i, key in enumerate(['uet', 'sum', 'cntAll']):
-                    table.setText(row, i+2, round(reportData[repRow][key], 2) if key != 'cntAll' else reportData[repRow][key], blockFormat=CReportBase.AlignRight)
-                table.mergeCells(row, 0, 1, 2)
-            else:
+
+        reportTotal = copy.deepcopy(defaultVals)
+        keysDetail = reportData.keys()
+        keysDetail.sort()
+        for keyDetail in keysDetail:
+            reportLineKey = reportData[keyDetail]
+            if self.detailId:
+                row = table.addRow()
+                table.setText(row, 1, keyDetail, CReportBase.TableHeader, CReportBase.AlignLeft)
+                table.mergeCells(row, 0, 1, 4)
+            for type in keysBase:
+                row = table.addRow()
+                if type != 'total':
+                    table.setText(row, 0, rowDict[type], blockFormat=CReportBase.AlignLeft)
+                else:
+                    table.setText(row, 0, u"Итого по: " + keyDetail if self.detailId else u'ИТОГО', CReportBase.TableHeader, CReportBase.AlignLeft)
+
                 for i, key in enumerate(['cnt', 'uet', 'sum', 'cntAll']):
-                    table.setText(row, i+1, round(reportData[repRow][key], 2) if key not in ['cnt', 'cntAll'] else reportData[repRow][key], blockFormat=CReportBase.AlignRight)
-                
+                    if not (type == 'total' and key == 'cnt'):
+                        table.setText(row, i+1, round(reportLineKey[type][key], 2) if key not in ['cnt', 'cntAll'] else reportLineKey[type][key], blockFormat=CReportBase.AlignRight)
+                    if type == 'total':
+                        reportTotal[key] += reportLineKey[type][key]
+        if self.detailId:
+            row = table.addRow()
+            table.setText(row, 1, u'ИТОГО', CReportBase.TableHeader, CReportBase.AlignLeft)
+            for i, key in enumerate(['uet', 'sum', 'cntAll']):
+                table.setText(row, i + 2,
+                              round(reportTotal[key], 2) if key != 'cntAll' else reportTotal[key],
+                              blockFormat=CReportBase.AlignRight)
+            table.mergeCells(row, 0, 1, 2)
+
         return doc
 
 
@@ -173,10 +215,12 @@ class CReportSummaryPosEx(CReportSummaryPos):
         self.accountIdList = accountIdList
         CReportSummaryPos.exec_(self)
 
-
     def getSetupDialog(self, parent):
         result = CEconomicAnalisysSetupDialog(parent)
         result.setTitle(self.title())
+        result.setDetailToVisible(True)
+        result.setListDetailTo(self.detailList)
+        result.shrink()
         result.loadPrefs()
         return result
 

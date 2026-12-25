@@ -16,8 +16,9 @@ from PyQt4 import QtGui
 from RefBooks.Service.Info import CServiceInfo
 from RefBooks.AccountExportFormat.Info import CAccountExportFormatInfo
 
-
+from Events.EventInfo import CEventInfo
 from Events.Utils          import CCSGInfo
+from Orgs.PersonInfo import CPersonInfo
 from Orgs.Utils            import COrgInfo, COrgStructureInfo
 from library.PrintInfo     import CInfo, CInfoList, CDateInfo, CRBInfo
 from library.Utils         import forceString, forceDouble, forceRef, forceDate, forceInt
@@ -281,3 +282,84 @@ class CAccountInfo(CInfo):
     format = property(lambda self: self.load()._format)
     items = property(lambda self: self.load()._items)
     selectedItems = property(lambda self: self.load()._selectedItems)
+    prepayments = property(lambda self: self.load()._prepayments)
+
+
+class CAccountPrepaymentInfoList(CInfoList):
+    def __init__(self, context, accountId):
+        CInfoList.__init__(self, context)
+        self._accountId = accountId
+
+    def _load(self):
+        db = QtGui.qApp.db
+        table = db.table('Prepayment')
+        cond = [
+            table['deleted'].eq(0),
+            table['account_id'].eq(self._accountId),
+        ]
+        idList = db.getIdList(table, 'id', cond)
+        self._items = [self.getInstance(CAccountPrepaymentInfo, id) for id in idList]
+        return True
+
+
+class CAccountPrepaymentInfo(CInfo):
+    def __init__(self, context, itemId):
+        CInfo.__init__(self, context)
+        self._id = itemId
+        self._sum = 0.0
+        self._typePayment = 0
+        self._operation = 0
+        self._note = ''
+        self._datetime = CDateTimeInfo()
+
+
+    def _load(self):
+        record = QtGui.qApp.db.getRecord('Prepayment', '*', self._id)
+        if record:
+            self._sum = forceDouble(record.value('sum'))
+            self._typePayment = forceInt(record.value('typePayment'))
+            self._operation = forceInt(record.value('operation'))
+            self._note = forceString(record.value('note'))
+            self._datetime = CDateTimeInfo(record.value('dt').toDateTime())
+            return True
+        return False
+
+    sum = property(lambda self: self.load()._sum)
+    typePayment = property(lambda self: self.load()._typePayment)
+    operation = property(lambda self: self.load()._operation)
+    note = property(lambda self: self.load()._note)
+    datetime = property(lambda self: self.load()._datetime)
+
+
+class CEventPreAccountErrorInfo(CInfo):
+    def __init__(self, context, id):
+        CInfo.__init__(self, context)
+        self.id = id
+        self._event = None
+        self._createDatetime = CDateTimeInfo()
+        self._createPerson = None
+        self._reason = ''
+        self._note = ''
+        self._errorCode = ''
+        self._datetime = CDateTimeInfo()
+
+    def _load(self):
+        record = QtGui.qApp.db.getRecord('soc_EventPreAccountError', '*', self.id)
+        if record:
+            self._event = self.getInstance(CEventInfo, forceRef(record.value('event_id')))
+            self._createDatetime = CDateTimeInfo(record.value('createDatetime').toDateTime())
+            self._createPerson = self.getInstance(CPersonInfo, forceRef(record.value('createPerson_id')))
+            self._reason = forceString(record.value('reason'))
+            self._note = forceString(record.value('note'))
+            self._errorCode = forceString(record.value('error_code'))
+            self._datetime = CDateTimeInfo(record.value('datetime').toDateTime())
+            return True
+        return False
+
+    event = property(lambda self: self.load()._event)
+    createDatetime = property(lambda self: self.load()._createDatetime)
+    createPerson = property(lambda self: self.load()._createPerson)
+    reason = property(lambda self: self.load()._reason)
+    note = property(lambda self: self.load()._note)
+    errorCode = property(lambda self: self.load()._errorCode)
+    datetime = property(lambda self: self.load()._datetime)

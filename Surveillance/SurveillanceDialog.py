@@ -551,7 +551,67 @@ class CSurveillanceDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, Ui_Surveil
         self.edtFilterDeathEndDate.setEnabled(bool(value == 2))
 
 
-    def execDispanserObservationReport(self, model, table, messag):
+    def getDiagnosisMKBMap(self, modelDiagnosis, clientIdList):
+        u"""Диагнозы ДН по каждому пациенту из списка: {clientId: [МКБ, ...]}.
+        Отбор диагнозов — теми же условиями, что и в гриде вкладки (модель диагнозов вкладки)."""
+        result = {}
+        if modelDiagnosis is None:
+            return result
+        clientDiagnosisIdMap = {}
+        diagnosisIdList = []
+        for clientId in clientIdList:
+            if not clientId:
+                continue
+            ids = modelDiagnosis.getDiagnosisIdList(clientId, self.filter)
+            clientDiagnosisIdMap[clientId] = ids
+            for diagnosisId in ids:
+                if diagnosisId not in diagnosisIdList:
+                    diagnosisIdList.append(diagnosisId)
+        mkbById = {}
+        if diagnosisIdList:
+            db = QtGui.qApp.db
+            tableDiagnosis = db.table('Diagnosis')
+            records = db.getRecordList(tableDiagnosis, [tableDiagnosis['id'], tableDiagnosis['MKB']],
+                                       [tableDiagnosis['id'].inlist(diagnosisIdList)])
+            for record in records:
+                mkbById[forceRef(record.value('id'))] = forceStringEx(record.value('MKB'))
+        for clientId, diagnosisIds in clientDiagnosisIdMap.items():
+            mkbList = []
+            for diagnosisId in diagnosisIds:
+                mkb = mkbById.get(diagnosisId)
+                if mkb and mkb not in mkbList:
+                    mkbList.append(mkb)
+            result[clientId] = mkbList
+        return result
+
+
+    def appendDiagnosisSummary(self, cursor, modelDiagnosis, clientIdList):
+        u"""Детальная таблица «диагноз (МКБ) — количество пациентов» в конце печатной формы"""
+        mkbMap = self.getDiagnosisMKBMap(modelDiagnosis, clientIdList)
+        counter = {}
+        for clientId in clientIdList:
+            for mkb in mkbMap.get(clientId, []):
+                counter[mkb] = counter.get(mkb, 0) + 1
+        if not counter:
+            return
+        mkbList = counter.keys()
+        mkbList.sort()
+        # выйти из предыдущей таблицы и начать новый блок
+        cursor.movePosition(QtGui.QTextCursor.End)
+        cursor.insertBlock()
+        cursor.setCharFormat(CReportBase.ReportTitle)
+        cursor.insertText(u'Детализация по диагнозам')
+        cursor.setCharFormat(CReportBase.ReportBody)
+        cursor.insertBlock()
+        table = createTable(cursor, [('20%', [u'Диагноз (МКБ)'], CReportBase.AlignLeft),
+                                     ('10%', [u'Количество'], CReportBase.AlignRight)])
+        for mkb in mkbList:
+            row = table.addRow()
+            table.setText(row, 0, mkb)
+            table.setText(row, 1, forceString(counter[mkb]))
+
+
+    def execDispanserObservationReport(self, model, table, messag, modelDiagnosis=None):
         doc = QtGui.QTextDocument()
         cursor = QtGui.QTextCursor(doc)
         cursor.setCharFormat(CReportBase.ReportTitle)
@@ -562,17 +622,21 @@ class CSurveillanceDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, Ui_Surveil
         cursor.insertBlock()
         colWidths  = [table.columnWidth(i) for i in xrange(model.columnCount())]
         totalWidth = sum(colWidths)
-        tableColumns = []
+        tableColumns = [('4%', [u'№'], CReportBase.AlignRight)]
         for iCol, colWidth in enumerate(colWidths):
             widthInPercents = str(max(1, colWidth*90/totalWidth)) + '%'
             tableColumns.append((widthInPercents, [forceString(model._cols[iCol].title())], CReportBase.AlignLeft))
         table = createTable(cursor, tableColumns)
+        clientIdList = []
         for iModelRow in xrange(model.rowCount()):
             iTableRow = table.addRow()
+            table.setText(iTableRow, 0, forceString(iModelRow+1))
+            clientIdList.append(forceInt(model.data(model.createIndex(iModelRow, 0))))
             for iModelCol in xrange(model.columnCount()):
                 index = model.createIndex(iModelRow, iModelCol)
                 text = forceString(model.data(index))
-                table.setText(iTableRow, iModelCol, text)
+                table.setText(iTableRow, iModelCol+1, text)
+        self.appendDiagnosisSummary(cursor, modelDiagnosis, clientIdList)
         html = doc.toHtml('utf-8')
         view = CReportViewDialog(self)
         view.setText(html)
@@ -588,7 +652,7 @@ class CSurveillanceDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, Ui_Surveil
         cursor.insertBlock()
         self.dumpParams(cursor, self.filter)
         cursor.insertBlock()
-        tableColumns = []
+        tableColumns = [('4%', [u'№'], CReportBase.AlignRight)]
         for iCol in xrange(model.columnCount()):
             tableColumns.append(('', [forceString(model._cols[iCol].title())], CReportBase.AlignLeft))
         tableColumns.append(('', [u'Контакты'], CReportBase.AlignLeft))
@@ -598,21 +662,25 @@ class CSurveillanceDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, Ui_Surveil
         tableColumns.append(('', [u'Врач'], CReportBase.AlignLeft))
         tableColumns.append(('', [u'Дата последнего осмотра'], CReportBase.AlignLeft))
         table = createTable(cursor, tableColumns)
+        clientIdList = []
         for iModelRow in xrange(model.rowCount()):
             iTableRow = table.addRow()
             clientId = forceInt(model.data(model.createIndex(iModelRow, 0)))
+            clientIdList.append(clientId)
             contacts, address, attach, mkb, person, date = modelDiagnosis.getPrintData(clientId, self.filter)
             cols = model.columnCount()
+            table.setText(iTableRow, 0, forceString(iModelRow+1))
             for iModelCol in xrange(cols):
                 index = model.createIndex(iModelRow, iModelCol)
                 text = forceString(model.data(index))
-                table.setText(iTableRow, iModelCol, text)
-            table.setText(iTableRow, cols,   contacts)
-            table.setText(iTableRow, cols+1, address)
-            table.setText(iTableRow, cols+2, attach)
-            table.setText(iTableRow, cols+3, mkb)
-            table.setText(iTableRow, cols+4, person)
-            table.setText(iTableRow, cols+5, date)
+                table.setText(iTableRow, iModelCol+1, text)
+            table.setText(iTableRow, cols+1, contacts)
+            table.setText(iTableRow, cols+2, address)
+            table.setText(iTableRow, cols+3, attach)
+            table.setText(iTableRow, cols+4, mkb)
+            table.setText(iTableRow, cols+5, person)
+            table.setText(iTableRow, cols+6, date)
+        self.appendDiagnosisSummary(cursor, modelDiagnosis, clientIdList)
         html = doc.toHtml('utf-8')
         view = CReportViewDialog(self)
         view.setText(html)
@@ -640,17 +708,19 @@ class CSurveillanceDialog(CDialogBase, CAmbCardMixin, CCheckNetMixin, Ui_Surveil
             tableClients = self.tblRemoveClients
             messag = u'Сняты'
             modelDiagnostic = self.modelRemoveMonitoring
+            modelDiagnosis = self.modelRemoveDiagnosis
         elif widgetIndex == 3:
             model = self.modelSubjectToSurveillanceClients
             tableClients = self.tblSubjectToSurveillanceClients
             messag = u'Подлежат'
             modelDiagnostic = self.modelSubjectToSurveillanceMonitoring
+            modelDiagnosis = self.modelSubjectToSurveillanceDiagnosis
 
         if templateId == -1:
             if widgetIndex == 0 or widgetIndex == 1:
                 self.execDispanserObservationReportEx(model, messag, modelDiagnosis)
             else:
-                self.execDispanserObservationReport(model, tableClients, messag)
+                self.execDispanserObservationReport(model, tableClients, messag, modelDiagnosis)
         else:
             db = QtGui.qApp.db
             death = self.cmbFilterDeath.currentIndex()

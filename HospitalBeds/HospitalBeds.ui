@@ -734,15 +734,15 @@
                      <verstretch>0</verstretch>
                     </sizepolicy>
                    </property>
-                   <property name="displayFormat">
-                    <string>HH:mm</string>
-                   </property>
                    <property name="time">
                     <time>
                      <hour>9</hour>
                      <minute>0</minute>
                      <second>0</second>
                     </time>
+                   </property>
+                   <property name="displayFormat">
+                    <string>HH:mm</string>
                    </property>
                   </widget>
                  </item>
@@ -840,15 +840,15 @@
                      <verstretch>0</verstretch>
                     </sizepolicy>
                    </property>
-                   <property name="displayFormat">
-                    <string>HH:mm</string>
-                   </property>
                    <property name="time">
                     <time>
                      <hour>9</hour>
                      <minute>0</minute>
                      <second>0</second>
                     </time>
+                   </property>
+                   <property name="displayFormat">
+                    <string>HH:mm</string>
                    </property>
                   </widget>
                  </item>
@@ -902,11 +902,11 @@
                  <property name="sizeConstraint">
                   <enum>QLayout::SetDefaultConstraint</enum>
                  </property>
-                 <property name="leftMargin">
-                  <number>9</number>
-                 </property>
                  <property name="horizontalSpacing">
                   <number>3</number>
+                 </property>
+                 <property name="leftMargin">
+                  <number>9</number>
                  </property>
                  <item row="6" column="0">
                   <widget class="QLabel" name="lblStatusObservationPlaning">
@@ -2078,9 +2078,6 @@
                    </property>
                   </widget>
                  </item>
-                 <item row="10" column="2">
-                  <widget class="CRBComboBox" name="cmbDiagnosisType"/>
-                 </item>
                  <item row="1" column="0">
                   <widget class="QLabel" name="lblEventType">
                    <property name="text">
@@ -2091,50 +2088,8 @@
                  <item row="11" column="2" colspan="6">
                   <widget class="CRBComboBox" name="cmbFilterDocumentTypeForTracking"/>
                  </item>
-                 <item row="10" column="3">
-                  <widget class="QComboBox" name="cmbMKBFilter">
-                   <item>
-                    <property name="text">
-                     <string>Игнор.</string>
-                    </property>
-                   </item>
-                   <item>
-                    <property name="text">
-                     <string>Интервал</string>
-                    </property>
-                   </item>
-                  </widget>
-                 </item>
                  <item row="1" column="2" colspan="6">
                   <widget class="CRBComboBox" name="cmbEventType"/>
-                 </item>
-                 <item row="10" column="4">
-                  <widget class="CICDCodeEdit" name="edtMKBFrom">
-                   <property name="enabled">
-                    <bool>false</bool>
-                   </property>
-                   <property name="sizePolicy">
-                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
-                     <horstretch>0</horstretch>
-                     <verstretch>0</verstretch>
-                    </sizepolicy>
-                   </property>
-                   <property name="maximumSize">
-                    <size>
-                     <width>70</width>
-                     <height>16777215</height>
-                    </size>
-                   </property>
-                   <property name="inputMask">
-                    <string>a00.00; </string>
-                   </property>
-                   <property name="text">
-                    <string>A.</string>
-                   </property>
-                   <property name="maxLength">
-                    <number>6</number>
-                   </property>
-                  </widget>
                  </item>
                  <item row="12" column="0">
                   <widget class="QLabel" name="lblResultSee">
@@ -2155,7 +2110,17 @@
                    </item>
                   </widget>
                  </item>
-                 <item row="10" column="5">
+                 <item row="9" column="0">
+                  <widget class="QLabel" name="lblCSG">
+                   <property name="text">
+                    <string>КСГ</string>
+                   </property>
+                  </widget>
+                 </item>
+                 <item row="9" column="2" colspan="6">
+                  <widget class="QLineEdit" name="edtCSG"/>
+                 </item>
+                 <item row="10" column="7">
                   <widget class="CICDCodeEdit" name="edtMKBTo">
                    <property name="enabled">
                     <bool>false</bool>
@@ -2183,15 +2148,50 @@
                    </property>
                   </widget>
                  </item>
-                 <item row="9" column="0">
-                  <widget class="QLabel" name="lblCSG">
+                 <item row="10" column="6">
+                  <widget class="CICDCodeEdit" name="edtMKBFrom">
+                   <property name="enabled">
+                    <bool>false</bool>
+                   </property>
+                   <property name="sizePolicy">
+                    <sizepolicy hsizetype="Fixed" vsizetype="Fixed">
+                     <horstretch>0</horstretch>
+                     <verstretch>0</verstretch>
+                    </sizepolicy>
+                   </property>
+                   <property name="maximumSize">
+                    <size>
+                     <width>70</width>
+                     <height>16777215</height>
+                    </size>
+                   </property>
+                   <property name="inputMask">
+                    <string>a00.00; </string>
+                   </property>
                    <property name="text">
-                    <string>КСГ</string>
+                    <string>A.</string>
+                   </property>
+                   <property name="maxLength">
+                    <number>6</number>
                    </property>
                   </widget>
                  </item>
-                 <item row="9" column="2" colspan="6">
-                  <widget class="QLineEdit" name="edtCSG"/>
+                 <item row="10" column="5">
+                  <widget class="QComboBox" name="cmbMKBFilter">
+                   <item>
+                    <property name="text">
+                     <string>Игнор.</string>
+                    </property>
+                   </item>
+                   <item>
+                    <property name="text">
+                     <string>Интервал</string>
+                    </property>
+                   </item>
+                  </widget>
+                 </item>
+                 <item row="10" column="2" colspan="3">
+                  <widget class="CRBComboBox" name="cmbDiagnosisType"/>
                  </item>
                 </layout>
                </widget>
@@ -3021,15 +3021,15 @@
                    </item>
                    <item row="3" column="3">
                     <widget class="QTimeEdit" name="edtFilterBegTimePlan">
-                     <property name="displayFormat">
-                      <string>HH:mm</string>
-                     </property>
                      <property name="time">
                       <time>
                        <hour>9</hour>
                        <minute>0</minute>
                        <second>0</second>
                       </time>
+                     </property>
+                     <property name="displayFormat">
+                      <string>HH:mm</string>
                      </property>
                     </widget>
                    </item>
@@ -3048,15 +3048,15 @@
                    </item>
                    <item row="3" column="6">
                     <widget class="QTimeEdit" name="edtFilterEndTimePlan">
-                     <property name="displayFormat">
-                      <string>HH:mm</string>
-                     </property>
                      <property name="time">
                       <time>
                        <hour>9</hour>
                        <minute>0</minute>
                        <second>0</second>
                       </time>
+                     </property>
+                     <property name="displayFormat">
+                      <string>HH:mm</string>
                      </property>
                     </widget>
                    </item>

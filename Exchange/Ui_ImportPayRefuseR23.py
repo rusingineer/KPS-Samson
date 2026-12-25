@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Form implementation generated from reading ui file 'ImportPayRefuseR23.ui'
+# Form implementation generated from reading ui file 'D:\projects\Samson\UP_s11\client_pre_release\Exchange\ImportPayRefuseR23.ui'
 #
 # Created by: PyQt4 UI code generator 4.11.4
 #
@@ -105,6 +105,13 @@ class Ui_Dialog(object):
         self.tabImportType.addTab(self.tabFLK, _fromUtf8(""))
         self.tabPreControl = QtGui.QWidget()
         self.tabPreControl.setObjectName(_fromUtf8("tabPreControl"))
+        self.verticalLayout_3 = QtGui.QVBoxLayout(self.tabPreControl)
+        self.verticalLayout_3.setObjectName(_fromUtf8("verticalLayout_3"))
+        self.chkPreControlErrors = QtGui.QCheckBox(self.tabPreControl)
+        self.chkPreControlErrors.setObjectName(_fromUtf8("chkPreControlErrors"))
+        self.verticalLayout_3.addWidget(self.chkPreControlErrors)
+        spacerItem4 = QtGui.QSpacerItem(20, 40, QtGui.QSizePolicy.Minimum, QtGui.QSizePolicy.Expanding)
+        self.verticalLayout_3.addItem(spacerItem4)
         self.tabImportType.addTab(self.tabPreControl, _fromUtf8(""))
         self.gridlayout.addWidget(self.tabImportType, 2, 0, 1, 1)
         self.hboxlayout2 = QtGui.QHBoxLayout()
@@ -146,6 +153,7 @@ class Ui_Dialog(object):
         self.chkDeleteAccount.setText(_translate("Dialog", "удалять счет при изменении территории страхования одного из пациентов", None))
         self.chkAddPolicyInfo.setText(_translate("Dialog", "добавлять новую запись если отличаются СМО, номер или дата начала действия", None))
         self.tabImportType.setTabText(self.tabImportType.indexOf(self.tabFLK), _translate("Dialog", "ФЛК", None))
+        self.chkPreControlErrors.setText(_translate("Dialog", "Загружать информацию о причинах отклонения счета из ведомостей", None))
         self.tabImportType.setTabText(self.tabImportType.indexOf(self.tabPreControl), _translate("Dialog", "Предварительный контроль счетов", None))
         self.label.setText(_translate("Dialog", "импортировать из", None))
         self.btnSelectFile.setText(_translate("Dialog", "...", None))

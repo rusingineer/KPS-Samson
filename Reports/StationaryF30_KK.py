@@ -480,13 +480,21 @@ class CStationaryF30Moving_KK(CStationaryF30_KK):
             SUM(isAddressVillager((SELECT address_id   FROM ClientAddress  WHERE id = {1}(Client.id)))) as countVillager,
             IF(Client.birthDate > Event.setDate - interval 18 year, 1, 0) isChild,
             SUM(IF(Client.birthDate > Event.setDate - interval 18 year, 1, 0)) as countChild,
-            CASE 
-                WHEN Event.setDate<'2022-01-01T00:00:00' THEN SUM(IF(Client.sex = 1 and Client.birthDate <= Event.setDate - interval 60 year OR Client.sex = 2 and Client.birthDate <= Event.setDate - interval 55 year, 1, 0))
-                WHEN Event.setDate between '2022-01-01T00:00:00' and '2023-12-31T23:59:59' THEN SUM(IF(Client.sex = 1 and Client.birthDate <= Event.setDate - interval 61 year OR Client.sex = 2 and Client.birthDate <= Event.setDate - interval 56 year, 1, 0)) 
-                WHEN Event.setDate>='2024-01-01T00:00:00' THEN SUM(IF(Client.sex = 1 and Client.birthDate <= Event.setDate - interval 63 year OR Client.sex = 2 and Client.birthDate <= Event.setDate - interval 58 year, 1, 0))
-                WHEN Event.setDate>='2026-01-01T00:00:00' THEN SUM(IF(Client.sex = 1 and Client.birthDate <= Event.setDate - interval 64 year OR Client.sex = 2 and Client.birthDate <= Event.setDate - interval 59 year, 1, 0))
-                WHEN Event.setDate>='2028-01-01T00:00:00' THEN SUM(IF(Client.sex = 1 and Client.birthDate <= Event.setDate - interval 65 year OR Client.sex = 2 and Client.birthDate <= Event.setDate - interval 60 year, 1, 0))
-            END as countSenior'''.format(','.join([ str(id) for id in actionTypeMovingList]) if actionTypeMovingList else 0, addressFunc)
+            SUM(
+                CASE 
+                    WHEN Event.setDate < '2022-01-01T00:00:00' THEN
+                        IF((Client.sex = 1 and Client.birthDate <= Event.setDate - interval 60 year) OR (Client.sex = 2 and Client.birthDate <= Event.setDate - interval 55 year), 1, 0)
+                    WHEN Event.setDate >= '2022-01-01T00:00:00' and Event.setDate < '2024-01-01T00:00:00' THEN
+                        IF((Client.sex = 1 and Client.birthDate <= Event.setDate - interval 62 year) OR (Client.sex = 2 and Client.birthDate <= Event.setDate - interval 57 year), 1, 0)
+                    WHEN Event.setDate >= '2024-01-01T00:00:00' and Event.setDate < '2026-01-01T00:00:00' THEN
+                        IF((Client.sex = 1 and Client.birthDate <= Event.setDate - interval 63 year) OR (Client.sex = 2 and Client.birthDate <= Event.setDate - interval 58 year), 1, 0)
+                    WHEN Event.setDate >= '2026-01-01T00:00:00' and Event.setDate < '2028-01-01T00:00:00' THEN
+                        IF((Client.sex = 1 and Client.birthDate <= Event.setDate - interval 64 year) OR (Client.sex = 2 and Client.birthDate <= Event.setDate - interval 59 year), 1, 0)
+                    WHEN Event.setDate >= '2028-01-01T00:00:00' THEN
+                        IF((Client.sex = 1 and Client.birthDate <= Event.setDate - interval 65 year) OR (Client.sex = 2 and Client.birthDate <= Event.setDate - interval 60 year), 1, 0)
+                    ELSE 0
+                END
+            ) as countSenior'''.format(','.join([ str(id) for id in actionTypeMovingList]) if actionTypeMovingList else 0, addressFunc)
 
             records = db.getRecordListGroupBy(queryTable, cols=cols, where=db.joinAnd(cond), group=['profile', 'Contract.finance_id', 'IF(Client.birthDate > Event.setDate - interval 18 year, 1, 0)'])
             return records

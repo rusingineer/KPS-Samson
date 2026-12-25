@@ -185,6 +185,7 @@ from Users.Rights import (
     urCanReadClientVaccination,
     urCanEditClientVaccination, urCanSaveEventWithMKBNotOMS, urEditAfterReturnEvent, urReadEventMedKart,
     urEditClosedEventCash,
+    urEditEventExecPerson,
     urRegTabReadLocationCard,
     urEditLocationCard
 )
@@ -536,7 +537,7 @@ class CEventEditDialog(CItemEditorBaseDialog, CCheckNetMixin, CMapActionTypeIdTo
         if hasattr(self, 'edtNextTime'):
             self.edtNextTime.setReadOnly(isEditable)
         if hasattr(self, 'cmbPerson'):
-            self.cmbPerson.setReadOnly(isEditable)
+            self.cmbPerson.setEnabled(not isEditable and QtGui.qApp.userHasAnyRight([urEditEventExecPerson, urAdmin]))
         if hasattr(self, 'cmbPrimary'):
             self.cmbPrimary.setReadOnly(isEditable)
         if hasattr(self, 'cmbMesSpecification'):
@@ -1933,7 +1934,9 @@ LIMIT 1))))'''%(str(eventId)))
             payStatusAction = self.getPayStatusAdditional('Action', eventId)
             isRegTabReadEvent = QtGui.qApp.userHasRight(urRegTabReadEvents)
 
-            if (payStatusReason != 0) or (payStatusReason == 0 and not QtGui.qApp.userHasRight(urEditAfterReturnEvent)):
+            hasEditAfterReturnRight = QtGui.qApp.userHasRight(urEditAfterReturnEvent)
+            hasPreAccountError = forceRef(QtGui.qApp.db.translate('soc_EventPreAccountError', 'event_id', eventId, 'id'))
+            if not (hasEditAfterReturnRight and (payStatusReason == 0 or hasPreAccountError)):
                 if payStatus or (isClosed and (payStatusVisit or payStatusAction or payStatusCSG)):
                     if QtGui.qApp.userHasRight(urEditAfterInvoicingEvent):
                         message = u''

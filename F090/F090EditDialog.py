@@ -1109,7 +1109,8 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
     def on_tblClientDiseases_popupMenuAboutToShow(self):
         notEmpty = self.modelClientDiseases.hasChecked() and not self.isProtected
         self.actInfectionDiseasesInsert.setEnabled(notEmpty)
-        self.actInfectionDiseasesCheckedAllRow.setEnabled(self.modelClientDiseases.hasNotChecked() and not self.isProtected)
+        checkedAllEnabled = (self.modelClientDiseases.hasNotChecked() and not self.isProtected) and bool(QtGui.qApp.userId) and bool(QtGui.qApp.userSpecialityId)
+        self.actInfectionDiseasesCheckedAllRow.setEnabled(checkedAllEnabled)
         self.actInfectionDiseasesClearCheckedAllRow.setEnabled(notEmpty)
 
 
@@ -1164,7 +1165,8 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
     def on_tblClientVaccinations_popupMenuAboutToShow(self):
         notEmpty = self.modelClientVaccinations.hasChecked() and not self.isProtected
         self.actVaccinationsInsert.setEnabled(notEmpty)
-        self.actClientVaccinationsCheckedAllRow.setEnabled(self.modelClientVaccinations.hasNotChecked() and not self.isProtected)
+        checkedAllEnabled = (self.modelClientVaccinations.hasNotChecked() and not self.isProtected) and bool(QtGui.qApp.userId) and bool(QtGui.qApp.userSpecialityId)
+        self.actClientVaccinationsCheckedAllRow.setEnabled(checkedAllEnabled)
         self.actClientVaccinationsClearCheckedAllRow.setEnabled(notEmpty)
 
 
@@ -1203,7 +1205,8 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
     def on_tblClientStatusActions_popupMenuAboutToShow(self):
         notEmpty = self.modelClientStatusActions.hasChecked() and not self.isProtected
         self.actStatusActionsInsert.setEnabled(notEmpty)
-        self.actClientStatusActionsCheckedAllRow.setEnabled(self.modelClientStatusActions.hasNotChecked() and not self.isProtected)
+        checkedAllEnabled = (self.modelClientStatusActions.hasNotChecked() and not self.isProtected) and bool(QtGui.qApp.userId) and bool(QtGui.qApp.userSpecialityId)
+        self.actClientStatusActionsCheckedAllRow.setEnabled(checkedAllEnabled)
         self.actClientStatusActionsClearCheckedAllRow.setEnabled(notEmpty)
 
 
@@ -1262,7 +1265,8 @@ class CF090EditDialog(CItemEditorBaseDialog, Ui_F090Dialog):
     def on_tblClientDiagnosticActions_popupMenuAboutToShow(self):
         notEmpty = self.modelClientDiagnosticActions.hasChecked() and not self.isProtected
         self.actDiagnosticActionsInsert.setEnabled(notEmpty)
-        self.actClientDiagnosticActionsCheckedAllRow.setEnabled(self.modelClientDiagnosticActions.hasNotChecked() and not self.isProtected)
+        checkedAllEnabled = (self.modelClientDiagnosticActions.hasNotChecked() and not self.isProtected) and bool(QtGui.qApp.userId) and bool(QtGui.qApp.userSpecialityId)
+        self.actClientDiagnosticActionsCheckedAllRow.setEnabled(checkedAllEnabled)
         self.actClientDiagnosticActionsClearCheckedAllRow.setEnabled(notEmpty)
 
 

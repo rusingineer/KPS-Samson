@@ -705,7 +705,7 @@ def selectDataLeavedMkb(params, ageGroup, orgStructureIdList):
     join = []
     cond = []
     actionTypeIdList = getActionTypeIdListByFlatCode(u'leaved%')
-    if orgStructureIdList:
+    if orgStructureIdList and orgStructureIdList != [None]:
         cond.append(getOrgStructureProperty(u'Отделение', orgStructureIdList))
     socStatusClassId = params.get('socStatusClassId', None)
     socStatusTypeId = params.get('socStatusTypeId', None)
@@ -896,7 +896,7 @@ def selectDataOperation(params, orgStructureIdList, ageGroup=None):
     join = []
     cond = []
     actionTypeIdList = getActionTypeIdListByFlatCode([u'oper_pdf', u'kesarevo', u'vacuum_asp'])
-    if orgStructureIdList:
+    if orgStructureIdList and orgStructureIdList != [None]:
         cond.append(u'Person.orgStructure_id in (%s)' % ','.join([str(id) for id in orgStructureIdList]))
     socStatusClassId = params.get('socStatusClassId', None)
     socStatusTypeId = params.get('socStatusTypeId', None)
@@ -933,7 +933,6 @@ def selectDataOperation(params, orgStructureIdList, ageGroup=None):
         'begDate': db.formatDate(begDateTime),
         'endDate': db.formatDate(endDateTime)
     })
-
 
 
 class CStationaryF14SetupDialog(QtGui.QDialog, Ui_StationaryF14SetupDialog):

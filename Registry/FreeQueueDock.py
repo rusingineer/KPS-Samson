@@ -750,6 +750,7 @@ class CFreeQueueDockContent(QtGui.QWidget, Ui_Form, CConstructHelperMixin, CCont
                                         i.srcPerson = referral.srcPerson
                                         i.srcSpecialityId = referral.srcSpecialityId
                                         i.srcNumber = referral.srcNumber
+                                        i.srcEventTypeId = referral.srcEventTypeId
                                         i.srcDate = referral.srcDate
                                     scheduleItemId = i.save()
                                     QtGui.qApp.emitCurrentClientInfoJLWChanged(scheduleItemId)

@@ -3,6 +3,23 @@
 echo --------$(date +%Y%m%d-%T) Start Dopinstall.sh--------
 DIR=/opt/client/install
 
+
+##ОД 77559 ЭЛН. Отключить шифрование в ини файлах у всех пользователей 28.01.27
+## Скрипт заменяет fssUseEncryption=* на fssUseEncryption=false
+## в файлах /home/*/.config/samson-vista/S11App.ini для всех пользователей
+#ini_file=$HOME/.config/samson-vista/S11App.ini
+## Проверяем, что файл существует (на случай, если шаблон не совпал)
+#[ -f "$ini_file" ] || continue
+#echo "Обработка: $ini_file"
+## Заменяем строку, начинающуюся с fssUseEncryption=, на fssUseEncryption=false
+#sed -i -E 's/^fssUseEncryption=.*/fssUseEncryption=false/' "$ini_file"
+#if [ $? -eq 0 ]; then
+#    echo "  OK"
+#else
+#    echo "  ОШИБКА при обработке $ini_file" >&2
+#fi
+
+
 ## Для Альт Линукс ничего больше не делаем
 #cat /etc/os-release > LinuxVersion
 #if grep "altlinux" LinuxVersion ; then 
@@ -41,10 +58,10 @@ DIR=/opt/client/install
 #if ! grep "psutil" $DIR/pip2.list ; then 
 #	pip2 install $DIR/psutil-5.7.1.tar.gz || echo "Ошибка выполнения pip2 install $DIR/psutil-5.7.1.tar.gz"
 #fi
-
-if ! pip2 list | grep beautifulsoup4 ; then 
-	pip2 install $DIR/pip2/beautifulsoup4/* || echo "Ошибка выполнения pip2 install beautifulsoup4"
-fi
+#
+#if ! pip2 list | grep beautifulsoup4 ; then 
+#	pip2 install $DIR/pip2/beautifulsoup4/* || echo "Ошибка выполнения pip2 install beautifulsoup4"
+#fi
 
 
 

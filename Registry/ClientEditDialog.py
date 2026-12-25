@@ -1978,6 +1978,17 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         result = result and self.checkDangerous()
         result = result and self.checkContingentKind()
         result = result and self.checkClientContingentKind()
+        result = result and self.checkResidentEntered()
+        return result
+
+
+    def checkResidentEntered(self):
+        result = True
+        typeCheck = QtGui.qApp.getGlobalPreference(u'23:checkClientResident')
+        if typeCheck and typeCheck != u'не выполнять':
+            skipable = (typeCheck == u'мягкий')
+            if result and self.cmbResident.isEnabled() and not self.cmbResident.currentIndex():
+                result = self.checkInputMessage(u'поле "Житель"', skipable, self.cmbResident)
         return result
 
 
@@ -5470,7 +5481,6 @@ class CClientEditDialog(CItemEditorBaseDialog, Ui_Dialog, SafeCleanupMixin):
         from Registry.Ferzl_service import Ferzl_service
         try:
             service = Ferzl_service()
-            param_dict = self.param_ferzl(u'ATTACH')
             param_dict = self.param_ferzl(u'ATTACH')
 
             loadingDialog = QtGui.QDialog(self)

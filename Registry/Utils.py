@@ -1274,7 +1274,7 @@ def formatClientContingentType(clientId, contingentTypeId):
                 typeCondValue = actionTypeCondValue
                 contingentHasTypeCond = contingentHasActionTypeCond
         else:
-            if not actionTypeCondValue:
+            if not actionTypeCondValue or actionTypeCondValue == 1:
                 typeCondValue = actionTypeCondValue
                 contingentHasTypeCond = contingentHasActionTypeCond
             else:

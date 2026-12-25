@@ -1383,20 +1383,7 @@ p, li { white-space: pre-wrap; }
                        <enum>QLayout::SetDefaultConstraint</enum>
                       </property>
                       <item>
-                       <widget class="QLabel" name="lblEventName">
-                        <property name="sizePolicy">
-                         <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-                          <horstretch>0</horstretch>
-                          <verstretch>0</verstretch>
-                         </sizepolicy>
-                        </property>
-                        <property name="text">
-                         <string>Событие</string>
-                        </property>
-                       </widget>
-                      </item>
-                      <item>
-                       <widget class="QComboBox" name="cmbFilterContingentEventTypeStatus">
+                      <widget class="QComboBox" name="cmbFilterContingentTypeConditions">
                         <property name="enabled">
                          <bool>false</bool>
                         </property>
@@ -1419,85 +1406,17 @@ p, li { white-space: pre-wrap; }
                         </item>
                         <item>
                          <property name="text">
-                          <string>не имеет требуемых Событий</string>
+                          <string>выполнены все условия</string>
                          </property>
                         </item>
                         <item>
                          <property name="text">
-                          <string>имеет Открытое Событие</string>
+                          <string>не выполнены условия</string>
                          </property>
                         </item>
                         <item>
                          <property name="text">
-                          <string>имеет Закрытое Событие</string>
-                         </property>
-                        </item>
-                       </widget>
-                      </item>
-                     </layout>
-                    </item>
-                    <item>
-                     <layout class="QHBoxLayout" name="horizontalLayout_42" stretch="0,0">
-                      <property name="spacing">
-                       <number>6</number>
-                      </property>
-                      <item>
-                       <widget class="QLabel" name="lblActionName">
-                        <property name="sizePolicy">
-                         <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-                          <horstretch>0</horstretch>
-                          <verstretch>0</verstretch>
-                         </sizepolicy>
-                        </property>
-                        <property name="text">
-                         <string>Действие</string>
-                        </property>
-                       </widget>
-                      </item>
-                      <item>
-                       <widget class="QComboBox" name="cmbFilterContingentActionType">
-                        <property name="enabled">
-                         <bool>false</bool>
-                        </property>
-                        <property name="sizePolicy">
-                         <sizepolicy hsizetype="Maximum" vsizetype="Fixed">
-                          <horstretch>0</horstretch>
-                          <verstretch>0</verstretch>
-                         </sizepolicy>
-                        </property>
-                        <property name="minimumSize">
-                         <size>
-                          <width>0</width>
-                          <height>0</height>
-                         </size>
-                        </property>
-                        <property name="maximumSize">
-                         <size>
-                          <width>160</width>
-                          <height>16777215</height>
-                         </size>
-                        </property>
-                        <property name="sizeAdjustPolicy">
-                         <enum>QComboBox::AdjustToContentsOnFirstShow</enum>
-                        </property>
-                        <item>
-                         <property name="text">
-                          <string/>
-                         </property>
-                        </item>
-                        <item>
-                         <property name="text">
-                          <string>не имеет требуемых Действий</string>
-                         </property>
-                        </item>
-                        <item>
-                         <property name="text">
-                          <string>имеет Открытое Действие</string>
-                         </property>
-                        </item>
-                        <item>
-                         <property name="text">
-                          <string>имеет Закрытое Действие</string>
+                          <string>выполнены частично</string>
                          </property>
                         </item>
                        </widget>
@@ -7210,7 +7129,7 @@ p, li { white-space: pre-wrap; }
                   <item row="21" column="0">
                    <widget class="QCheckBox" name="chkFilterActionContract">
                     <property name="text">
-                     <string>Договор</string>
+                     <string>Договор действия</string>
                     </property>
                    </widget>
                   </item>
@@ -11599,8 +11518,7 @@ p, li { white-space: pre-wrap; }
   <tabstop>cmbFilterStatusObservationType</tabstop>
   <tabstop>chkFilterContingentType</tabstop>
   <tabstop>cmbFilterContingentType</tabstop>
-  <tabstop>cmbFilterContingentEventTypeStatus</tabstop>
-  <tabstop>cmbFilterContingentActionType</tabstop>
+  <tabstop>cmbFilterContingentTypeConditions</tabstop>
   <tabstop>cmbFilterArchive</tabstop>
   <tabstop>chkFilterCreatePerson</tabstop>
   <tabstop>cmbFilterCreatePerson</tabstop>

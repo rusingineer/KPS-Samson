@@ -593,6 +593,8 @@ class CActionsModel(QAbstractTableModel):
                         for fieldName in ['id', 'createDatetime', 'createPerson_id', 'modifyDatetime', 'modifyPerson_id', 'expose']:
                             record.setValue(fieldName, toVariant(action._record.value(fieldName)))
                         idList.append(_id)
+                    if _id:
+                        record.setIsDirty(False)
                     if _id and action.nomenclatureExpense:
                         if action and action.actionType().isDoesNotInvolveExecutionCourse and forceInt(action.getRecord().value('status')) != CActionStatus.canceled:
                             if action.executionPlanManager.executionPlan:

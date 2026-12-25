@@ -5442,12 +5442,17 @@ class CActionReplicateDialog(QtGui.QDialog):
 
         sourceRecord = self._sourceAction.getRecord()
         endDate = forceDateTime(sourceRecord.value('endDate'))
-        #actionType = self._sourceAction.getType()
+        actionType = self._sourceAction.getType()
+        actionTypeId = actionType.id
+        model = (self.parent().tblAPActions.model() if self.parent() and hasattr(self.parent(), 'tblAPActions') else None)
+
         additional = 0
         for i in xrange(self.edtAmount.value()):
             newActionRecord = CSqlRecord(sourceRecord)
             newActionRecord.setValue('id', toVariant(None))
-            newAction = CAction(record=newActionRecord)
+            newAction = model.getFilledAction(newActionRecord, actionTypeId) if model else None
+            if not newAction:
+                newAction = CAction(record=newActionRecord)
             _initActionProperties(newAction)
             newAction.updateByAction(self._sourceAction)
             if endDate:

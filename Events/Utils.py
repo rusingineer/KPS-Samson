@@ -46,7 +46,7 @@ from library.ICDUtils            import MKBwithoutSubclassification
 from library.PrintInfo           import CInfoContext
 from library.Utils                    import calcAgeTuple, trim, firstHalfYearDay, firstMonthDay, firstQuarterDay, firstWeekDay, firstYearDay, forceBool, forceDate, forceDouble, forceInt, forceRef, forceString, forceStringEx, forceTime, formatName, lastHalfYearDay, lastMonthDay, lastQuarterDay, lastWeekDay, lastYearDay, toVariant, pyDate
 from library.Preferences                import CPreferences
-from library                import database
+from library.database            import CDatabaseException
 from library.InDocTable          import CInDocTableView
 
 from Events.MKBInfo              import CMKBInfo
@@ -2503,7 +2503,9 @@ class CTableSummaryActionsMenuMixin():
                                 record, action = item.firstItem
                                 relatedRows.append((record, action))
         relatedRows = list(set(relatedRows))
-        if QtGui.qApp.userHasRight(urEditClosedEvent) or (QtGui.qApp.userHasRight(urEditAfterReturnEvent) and afterReturnCond(relatedRows)):
+        hasEditAfterReturnRight = QtGui.qApp.userHasRight(urEditAfterReturnEvent)
+        hasPreAccountError = forceRef(QtGui.qApp.db.translate('soc_EventPreAccountError', 'event_id', self.getEventId(), 'id'))
+        if QtGui.qApp.userHasRight(urEditClosedEvent) or (hasEditAfterReturnRight and (afterReturnCond(relatedRows) or hasPreAccountError)):
             if QtGui.qApp.userHasRight(urEditOtherpeopleAction):
                 return True
             elif QtGui.qApp.userHasRight(urEditOtherPeopleActionSpecialityOnly):
@@ -4400,3 +4402,63 @@ def getClinicalGroupMKBPrevEvent(MKB, eventId, clientId, setDate):
     queryTable = queryTable.innerJoin(tableDiagnosis, tableDiagnosis['id'].eq(tableDiagnostic['diagnosis_id']))
     record = db.getRecordEx(queryTable, cols, cond, ['Event.setDate, Event.execDate DESC'])
     return forceStringEx(record.value('clinicalGroup')) if record else ''
+
+
+def cleanText(value):
+    cleanedText = unicode(value)
+
+    badChars = u'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b\ufeff\ufffc]'
+    cleanedText = re.sub(badChars, u'', cleanedText)
+    cleanedText = cleanedText.rstrip()
+
+    return cleanedText
+
+
+def getClientReferralForPeriodDays(clientId, days=30, last=True):
+    """
+    Функция получения последнего/первого направления на пациента из "Графика" за период ... дней
+    """
+    db = QtGui.qApp.db
+
+    today = QDate.currentDate()
+    dateFrom = QDateTime(today.addDays(-days), QTime(0, 0, 0))
+    dateTo = QDateTime(today, QTime(23, 59, 59))
+
+    table = db.table('Schedule_Item')
+    cols = [
+        table['srcOrg_id'],
+        table['srcPerson'],
+        table['srcNumber'],
+        table['srcDate'],
+        table['srcSpeciality_id'],
+        table['srcEventType_id'],
+    ]
+    cond = [
+        table['deleted'].eq(0),
+        table['client_id'].eq(clientId),
+        table['time'].between(dateFrom, dateTo),
+        table['srcNumber'].isNotNull(),
+        table['srcDate'].isNotNull(),
+    ]
+    order = table['time'].name() + (u' DESC' if last else u' ASC')
+
+    try:
+        record = db.getRecordEx(table, cols, cond, order)
+    except CDatabaseException as e:
+        dbText = e.sqlError.databaseText()
+        message = u'Ошибка БД при поиске направлений пациента: %s' % dbText
+        QtGui.QMessageBox.critical(None, u'Внимание!', message)
+        return None
+
+    if not record:
+        return None
+    return {
+        'srcOrgId': forceRef(record.value('srcOrg_id')),
+        'srcPerson': forceString(record.value('srcPerson')),
+        'srcNumber': forceString(record.value('srcNumber')),
+        'srcDate': forceDate(record.value('srcDate')),
+        'srcSpecialityId': forceRef(record.value('srcSpeciality_id')),
+        'srcEventTypeId': forceRef(record.value('srcEventType_id')),
+    }
+
+

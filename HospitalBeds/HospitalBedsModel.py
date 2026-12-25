@@ -479,6 +479,18 @@ class CMonitoringModel(QAbstractTableModel):
             parents = newChildrenCode
         return list(result)
 
+    def hasDiagnosisTypeId(self, diagnosisTypeId):
+        return ('(EXISTS(SELECT Diagnostic.id FROM Diagnostic '
+                'WHERE Diagnostic.event_id = Event.id AND Diagnostic.deleted = 0 '
+                'AND Diagnostic.diagnosisType_id = %d))' % diagnosisTypeId)
+
+    def isMKBWithDiagnosisType(self, MKBFrom, MKBTo, diagnosisTypeId=None):
+        return ("(EXISTS(SELECT Diagnosis.id FROM Diagnosis "
+                "JOIN Diagnostic ON Diagnostic.diagnosis_id = Diagnosis.id "
+                "WHERE Diagnostic.event_id = Event.id AND Diagnosis.deleted = 0 AND Diagnostic.deleted = 0 " +
+                (("AND Diagnostic.diagnosisType_id = %d " % diagnosisTypeId) if diagnosisTypeId else '') +
+                "AND Diagnosis.MKB >= '%s' AND Diagnosis.MKB <= '%s'))" % (MKBFrom, MKBTo))
+
 
 class CPresenceModel(CMonitoringModel):
     column = [u'C', u'И', u'Д', u'П', u'ПпУ', u'Лицо по уходу', u'К', u'Номер', u'Код', u'Карта', u'ФИО', u'Пол', u'Дата рождения', u'Госпитализирован', u'Поступил', u'Плановая дата выбытия', u'MKB', u'Профиль', u'Койка', u'Помещение', u'Подразделение', u'Лечащий врач', u'Исполнитель', u'Гражданство',  u'А|МН П',  u'А|МН пУ',  u'ГрКр', u'Патронаж', u'М', u'Койко-дни', u'Направитель', u'Порядок обращения', u'Кем доставлен']
@@ -781,23 +793,6 @@ class CPresenceModel(CMonitoringModel):
         currentDate = QDate.currentDate()
         currentDateTime = QDateTime.currentDateTime()
 
-
-        def hasDiagnosisTypeId(diagnosisTypeId):
-            return ('(EXISTS(SELECT Diagnostic.id FROM Diagnostic '
-                'WHERE Diagnostic.event_id = Event.id AND Diagnostic.deleted = 0 '
-                'AND Diagnostic.person_id = Event.execPerson_id '
-                'AND Diagnostic.diagnosisType_id = %d))' % diagnosisTypeId)
-
-
-        def isMKBWithDiagnosisType(MKBFrom, MKBTo, diagnosisTypeId=None):
-            return ("(EXISTS(SELECT Diagnosis.id FROM Diagnosis "
-                "JOIN Diagnostic ON Diagnostic.diagnosis_id = Diagnosis.id "
-                "WHERE Diagnostic.event_id = Event.id AND Diagnosis.deleted = 0 AND Diagnostic.deleted = 0 "
-                "AND Diagnostic.person_id = Event.execPerson_id " +
-                (("AND Diagnostic.diagnosisType_id = %d " % diagnosisTypeId) if diagnosisTypeId else '') +
-                "AND Diagnosis.MKB >= '%s' AND Diagnosis.MKB <= '%s'))" % (MKBFrom, MKBTo))
-
-
         def getDataMoving(orgStructureId, indexSex=0, ageFor=0, ageTo=150, permanent=None, type=None,
                           bedProfile=None, presenceDay=None, codeAttachType=None, finance=None,
                           feed=None, dateFeed=None, localClient=0, quotingTypeList=None,
@@ -883,9 +878,9 @@ class CPresenceModel(CMonitoringModel):
             if contractId:
                 cond.append(tableContract['id'].eq(contractId))
             if diagnosisTypeId and not MKBFilter:
-                cond.append(hasDiagnosisTypeId(diagnosisTypeId))
+                cond.append(self.hasDiagnosisTypeId(diagnosisTypeId))
             if MKBFilter and diagnosisTypeId:
-                cond.append(isMKBWithDiagnosisType(MKBFrom, MKBTo, diagnosisTypeId))
+                cond.append(self.isMKBWithDiagnosisType(MKBFrom, MKBTo, diagnosisTypeId))
             if MKBFilter and not diagnosisTypeId:
                 cond.append(isMKB(MKBFrom, MKBTo))
             if order:
@@ -1321,9 +1316,9 @@ class CPresenceModel(CMonitoringModel):
             if treatmentProfile:
                 cond.append(getHospitalBedProfile(treatmentProfile))
             if diagnosisTypeId and not MKBFilter:
-                cond.append(hasDiagnosisTypeId(diagnosisTypeId))
+                cond.append(self.hasDiagnosisTypeId(diagnosisTypeId))
             if MKBFilter and diagnosisTypeId:
-                cond.append(isMKBWithDiagnosisType(MKBFrom, MKBTo, diagnosisTypeId))
+                cond.append(self.isMKBWithDiagnosisType(MKBFrom, MKBTo, diagnosisTypeId))
             if MKBFilter and not diagnosisTypeId:
                 cond.append(isMKB(MKBFrom, MKBTo))
             if relegateOrg:
@@ -1685,10 +1680,6 @@ class CPresenceModel(CMonitoringModel):
         else:
             self.items.sort(key=lambda x: forceString(x[col]).lower() if x else None, reverse=reverse)
         self.reset()
-
-
-
-
 
 
 class CReceivedModel(CMonitoringModel):
@@ -3466,10 +3457,10 @@ class CLeavedModel(CMonitoringModel):
     hospDateCol = 9
     receivedDateCol = 10
     leavedDateCol = 11
-    MKBColumn = 12
-    profileCol = 14
-    documentLocationCol = 18
-    bedDaysCol = 19
+    MKBColumn = 13
+    profileCol = 15
+    documentLocationCol = 19
+    bedDaysCol = 20
     codeFinanceCol = 22
     bedNameCol = 23
     statusObservationNameCol = 25
@@ -3617,6 +3608,7 @@ class CLeavedModel(CMonitoringModel):
         scheduleId = dialogParams.get('scheduleId', None)
         self.statusObservation = statusObservation
         MKBFilter = dialogParams['MKBFilter']
+        diagnosisTypeId = dialogParams.get('diagnosisTypeId', None)
         MKBFrom = dialogParams['MKBFrom']
         MKBTo = dialogParams['MKBTo']
         relegateOrg = dialogParams.get('relegateOrg', None)
@@ -3710,7 +3702,13 @@ class CLeavedModel(CMonitoringModel):
             cond.append(isScheduleBeds(scheduleId))
         if contractId:
             cond.append(tableContract['id'].eq(contractId))
-        if MKBFilter:
+
+        if diagnosisTypeId and not MKBFilter:
+            cond.append(self.hasDiagnosisTypeId(diagnosisTypeId))
+        if MKBFilter and diagnosisTypeId:
+            cond.append(self.isMKBWithDiagnosisType(MKBFrom, MKBTo, diagnosisTypeId))
+
+        if MKBFilter and not diagnosisTypeId:
             cond.append(isMKB(MKBFrom, MKBTo))
         if order:
             cond.append(tableEvent['order'].eq(order))
@@ -6024,9 +6022,9 @@ class CDeathModel(CMonitoringModel):
     receivedDateCol = 9
     leavedDateCol = 10
     MKBColumn = 13
-    profileCol = 14
-    documentLocationCol = 16
-    bedDaysCol = 17
+    profileCol = 15
+    documentLocationCol = 17
+    bedDaysCol = 18
     codeFinanceCol = 20
     statusObservationNameCol = 21
     colorStatusObservationCol = 22

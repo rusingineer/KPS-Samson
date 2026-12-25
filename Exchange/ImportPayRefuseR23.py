@@ -13,6 +13,12 @@
 #############################################################################
 import os
 import hashlib
+try:
+    import cStringIO as StringIO
+except ImportError:
+    import StringIO
+import xml.etree.ElementTree as ET
+import zipfile
 
 from PyQt4 import QtGui
 from PyQt4.QtCore import QDate, QDir, pyqtSignature, QRegExp, Qt, QVariant, QDateTime, QFile
@@ -40,10 +46,12 @@ def ImportPayRefuseR23Native(widget, accountId, accountItemIdList):
     dlg.edtFileName.setText(forceString(QtGui.qApp.preferences.appPrefs.get('ImportPayRefuseR23FileName', '')))
     dlg.chkAddPolicyInfo.setChecked(forceBool(QtGui.qApp.preferences.appPrefs.get('ImportPayRefuseR23AddPolicyInfo', False)))
     dlg.chkDeleteAccount.setChecked(forceBool(QtGui.qApp.preferences.appPrefs.get('ImportPayRefuseR23DeleteAccount', False)))
+    dlg.chkPreControlErrors.setChecked(forceBool(QtGui.qApp.preferences.appPrefs.get('ImportPayRefuseR23PreControlErrors', False)))
     dlg.exec_()
     QtGui.qApp.preferences.appPrefs['ImportPayRefuseR23FileName'] = toVariant(dlg.edtFileName.text())
     QtGui.qApp.preferences.appPrefs['ImportPayRefuseR23AddPolicyInfo'] = toVariant(dlg.chkAddPolicyInfo.isChecked())
     QtGui.qApp.preferences.appPrefs['ImportPayRefuseR23DeleteAccount'] = toVariant(dlg.chkDeleteAccount.isChecked())
+    QtGui.qApp.preferences.appPrefs['ImportPayRefuseR23PreControlErrors'] = toVariant(dlg.chkPreControlErrors.isChecked())
 
 
 class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
@@ -102,6 +110,7 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
         self.importType2013 = False
         self.defaultPolicyKindId = None
         self.dbfFileNames = {}
+        self.preControlXlsxRows = {}
         self.db = QtGui.qApp.db
         self.isDispFLK = False
         self.delSocStatus = False
@@ -182,6 +191,9 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
 
 
     def load_zip(self, fileName):
+        self.preControlXlsxRows = {}
+        self.dbfFileNames = {} #transit
+        self.xmlFileNames = {}
         try:
             if is_zipfile(forceString(fileName)):
                 archive = ZipFile(forceString(fileName), 'r')
@@ -189,10 +201,6 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
                     # если не предконтроль - ищем архив в архиве
                     for file in archive.filelist:
                         if file.filename[-4:] == '.zip':
-                            try:
-                                import cStringIO as StringIO
-                            except ImportError:
-                                import StringIO
                             in_memory_archive = StringIO.StringIO(archive.read(file))
                             archive = ZipFile(in_memory_archive, 'r')
                             # archive = ZipFile(forceString(fileName), 'r')
@@ -204,6 +212,7 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
                 found = False
                 dbfnames = [] #transit
                 xmlnames = []
+                xlsxNames = []
                 for name in names:
                     if rxDbf.exactMatch(name): #transit
                         if not found:
@@ -213,15 +222,34 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
                         if not found:
                             found = name[0] == 'P'
                         xmlnames.append(name)
+                    elif self.isPreControl:
+                        decodedName = self._decodeZipName(name)
+                        baseName = os.path.basename(decodedName)
+                        if baseName.lower().endswith('.xlsx') and not baseName.startswith('~$'):
+                            xlsxNames.append((name, baseName.lower()))
+                            
                 if not found and self.tabImportType.currentIndex() != 0:
                     self.err2log(u'В архиве отсутствует паспортная часть')
                     return
-                self.dbfFileNames = {} #transit
-                self.xmlFileNames = {}
                 for dbfname in dbfnames: #transit
                     self.dbfFileNames[dbfname[0]] = (archive.extract(dbfname, QtGui.qApp.getHomeDir()))
                 for xmlname in xmlnames:
                     self.xmlFileNames[xmlname[0]] = (archive.extract(xmlname, QtGui.qApp.getHomeDir()))
+
+                if self.isPreControl and self.chkPreControlErrors.isChecked():
+                    xlsxRawName = None
+                    for rawName, baseLower in xlsxNames:
+                        if u'ведомость' in baseLower:
+                            xlsxRawName = rawName
+                            break
+                    if xlsxRawName is None and xlsxNames:
+                        xlsxRawName = xlsxNames[0][0]
+                    if xlsxRawName is not None:
+                        try:
+                            self.preControlXlsxRows = self.parsePreControlXlsx(archive.read(xlsxRawName))
+                        except Exception as e:
+                            self.err2log(u'Ошибка чтения файла ведомости: ' + unicode(e))
+                    
                 self.btnImport.setEnabled(True)
             else:
                 self.err2log(u'Выбранный файл отсутствует или не является архивом')
@@ -276,10 +304,10 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
 
             for dbfName in self.dbfFileNames:
                 dbf = Dbf(self.dbfFileNames[dbfName], readOnly=True, encoding='cp866')
-                self.nProcessed = 0
-                self.nPayed = 0
-                self.nRefused = 0
-                self.nNotFound = 0
+                # self.nProcessed = 0
+                # self.nPayed = 0
+                # self.nRefused = 0
+                # self.nNotFound = 0
                 self.progressBar.reset()
                 self.progressBar.setValue(0)
                 self.progressBar.setMaximum(len(dbf) - 1)
@@ -290,7 +318,11 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
                     if self.abort:
                         break
                     self.progressBar.step()
-                    self.nProcessed += 1
+                    # self.nProcessed += 1
+                    if dbfName == 'P':
+                        self.nProcessed += 1
+                        if self.hasFieldDvozvrat and row['DVOZVRAT']:
+                            self.nRefused += 1
                     self.stat.setText(self.statistic % (self.nProcessed, self.nPayed, self.nRefused, self.nNotFound))
                     self.RecordList[dbfName].append(row)
                     if dbfName == 'P' and forceString(row['RKEY']):
@@ -355,11 +387,16 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
             qr = self.db.query(u"""SELECT count(distinct sark.event_id) 
                                                         FROM soc_Account_RowKeys sark
                                                         INNER JOIN tmp_internalKeys t ON t.event_id = sark.event_id AND t.row_id = sark.row_id AND t.typeFile = sark.typeFile
-                                                        WHERE t.typeFile = 'P' and sark.internalKey = t.internalKey and sark.`key` is not null""")
+                                                        WHERE t.typeFile = 'P' and sark.internalKey = t.internalKey and t.RKEY is not null""")
             qr.first()
-            self.nPayed = qr.record().value(0).toInt()[0]
-            self.nProcessed = len(self.RecordList['P'])
+            self.nPayed += qr.record().value(0).toInt()[0]
+            # self.nProcessed += len(self.RecordList['P'])
+            # if self.hasFieldDvozvrat:
+            #     for rec in self.RecordList['P']:
+            #         if rec['DVOZVRAT']:
+            #             self.nRefused += 1
             self.db.query(u"""drop temporary table if EXISTS tmp_internalKeys""")
+            self.processPreControlErrors()
             self.stat.setText(self.statistic % (self.nProcessed, self.nPayed, self.nRefused, self.nNotFound))
         else:
             #пробуем запихнуть дбф в список и упорядочить
@@ -707,6 +744,12 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
         if not len(fileNames):
             return
         self.noKeysDict = {}
+
+        self.nProcessed = 0
+        self.nPayed = 0
+        self.nRefused = 0
+        self.nNotFound = 0
+
         for i, fileName in enumerate(fileNames):
             if i == 0:
                 self.log.append(fileName + '\r\n')
@@ -730,10 +773,10 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
                 self.accountIdSet = set()
                 self.currentAccountId = None
         
-                self.nProcessed = 0
-                self.nPayed = 0
-                self.nRefused = 0
-                self.nNotFound = 0
+                # self.nProcessed = 0
+                # self.nPayed = 0
+                # self.nRefused = 0
+                # self.nNotFound = 0
 
                 if self.importFLK:
                     self.process = self.processPolicyRowXml if self.xmlFileNames else self.processPolicyRow
@@ -1680,6 +1723,209 @@ class CImportPayRefuseR23Native(QtGui.QDialog, Ui_Dialog, CDBFimport):
     def on_tabImportType_currentChanged(self, index):
         self.importFLK = index == 1
         self.isPreControl = index == 2
+        
+
+    def parsePreControlXlsx(self, xlsxBytes):
+        def colToIdx(col):
+            colChar = re.sub(r'[0-9]', '', col)
+            num = 0
+            for c in colChar:
+                num = num * 26 + (ord(c.upper()) - ord('A')) + 1
+            return num - 1
+
+        result = {}
+        with ZipFile(StringIO.StringIO(xlsxBytes), 'r') as z:
+            sharedStrings = []
+
+            if 'xl/sharedStrings.xml' in z.namelist():
+                rootXlsx = ET.fromstring(z.read('xl/sharedStrings.xml'))
+                for si in rootXlsx.iter():
+                    if si.tag.endswith('}si') or si.tag == 'si':
+                        texts = []
+                        for tnode in si.iter():
+                            if (tnode.tag.endswith('}t') or tnode.tag == 't') and tnode.text:
+                                texts.append(tnode.text)
+                        sharedStrings.append("".join(texts))
+
+            def extractCell(cnode):
+                texts = []
+                for child in cnode.iter():
+                    if (child.tag.endswith('}t') or child.tag == 't') and child.text:
+                        texts.append(child.text)
+                if texts:
+                    return "".join(texts)
+
+                for child in cnode.iter():
+                    if (child.tag.endswith('}v') or child.tag == 'v') and child.text:
+                        val = child.text
+                        if cnode.get('t') == 's':
+                            try:
+                                return sharedStrings[int(val)]
+                            except (ValueError, IndexError):
+                                return val
+                        return val
+                return None
+
+            sheets = [f for f in z.namelist() if f.startswith('xl/worksheets/sheet') and f.endswith('.xml')]
+            for sheet in sheets:
+                with z.open(sheet) as f:
+                    context = ET.iterparse(f, events=('end',))
+                    rowCount = 0
+                    for event, elem in context:
+                        if elem.tag.endswith('}row') or elem.tag == 'row':
+                            rowCount += 1
+                            rAttr = elem.get('r')
+                            if rAttr:
+                                try:
+                                    rowNum = int(rAttr)
+                                except ValueError:
+                                    rowNum = rowCount
+                            else:
+                                rowNum = rowCount
+
+                            if rowNum < 14:
+                                elem.clear()
+                                continue
+
+                            rowData = {}
+                            for c in elem.iter():
+                                if c.tag.endswith('}c') or c.tag == 'c':
+                                    attr = c.get('r')
+                                    if attr:
+                                        idx = colToIdx(attr)
+                                        if idx in (0, 8, 9):  # A, I, J
+                                            rowData[idx] = extractCell(c)
+
+                            snVal = forceString(rowData.get(0)).strip()
+                            if snVal:
+                                try:
+                                    snInt = int(snVal)
+                                except ValueError:
+                                    try:
+                                        snInt = int(float(snVal))
+                                    except ValueError:
+                                        snInt = None
+
+                                if snInt is not None:
+                                    reasonVal = forceString(rowData.get(8))
+                                    noteVal = forceString(rowData.get(9))
+                                    if snInt in result:
+                                        prevReason, prevNote = result[snInt]
+                                        result[snInt] = (
+                                            u'\n'.join(p for p in (prevReason, reasonVal) if p),
+                                            u'\n'.join(p for p in (prevNote, noteVal) if p)
+                                        )
+                                    else:
+                                        result[snInt] = (reasonVal, noteVal)
+
+                            elem.clear()
+        return result
+
+
+    def extractPreControlErrorColumn(self, text, errorCodes):
+        if not text:
+            return {}
+        paragraphs = [p.strip() for p in text.replace('\r\n', '\n').replace('\r', '\n').split('\n') if p.strip()]
+        matchedByCode = dict((code, []) for code in errorCodes)
+        unmatched = []
+        for p in paragraphs:
+            matchedCode = None
+            for code in errorCodes:
+                if re.match(ur'^\s*' + re.escape(code) + ur'(?![0-9A-Za-zА-Яа-яЁё_])', p, re.UNICODE):
+                    matchedCode = code
+                    break
+            if matchedCode is not None:
+                matchedByCode[matchedCode].append(p)
+            else:
+                unmatched.append(p)
+
+        result = {}
+        for code in errorCodes:
+            if matchedByCode[code]:
+                result[code] = u'\n'.join(matchedByCode[code])
+            elif unmatched:
+                result[code] = u'\n'.join(unmatched)
+            else:
+                result[code] = u''
+        return result
+
+
+    def processPreControlErrors(self):
+        rowsP = self.RecordList.get('P')
+        if not rowsP:
+            return
+
+        tablePreAccountError = self.db.table('soc_EventPreAccountError')
+        loadErrors = self.chkPreControlErrors.isChecked()
+
+        SNToClear = set()
+        for row in rowsP:
+            eventId = forceRef(row['SN'])
+            if eventId:
+                SNToClear.add(eventId)
+
+        if SNToClear:
+            snList = list(SNToClear)
+            chunkSize = 1000
+            for i in range(0, len(snList), chunkSize):
+                self.db.deleteRecord(tablePreAccountError, tablePreAccountError['event_id'].inlist(snList[i:i + chunkSize]))
+        
+        if not loadErrors:
+            return
+
+        now = QDateTime.currentDateTime()
+        personId = QtGui.qApp.userId
+
+        for row in rowsP:
+            QtGui.qApp.processEvents()
+            if self.abort:
+                break
+            if forceString(row['RKEY']):
+                continue
+            eventId = forceRef(row['SN'])
+            if not eventId:
+                continue
+
+            pv = forceString(row['PV']) if self.hasFieldPV else u''
+            errorCodes = []
+            for code in re.split(r'[\s,;]+', pv.strip()):
+                if code and code not in errorCodes:
+                    errorCodes.append(code)
+            if not errorCodes:
+                continue
+
+            refuseDateTime = QVariant()
+            if self.hasFieldDvozvrat and row['DVOZVRAT']:
+                refuseDate = QDate(row['DVOZVRAT'])
+                if refuseDate.isValid():
+                    refuseDateTime = toVariant(QDateTime(refuseDate))
+
+            reasonText, noteText = self.preControlXlsxRows.get(forceInt(eventId), (u'', u''))
+            reasonsByCode = self.extractPreControlErrorColumn(reasonText, errorCodes)
+            notesByCode = self.extractPreControlErrorColumn(noteText, errorCodes)
+
+            for code in errorCodes:
+                reason = reasonsByCode.get(code, u'')
+                note = notesByCode.get(code, u'')
+                record = tablePreAccountError.newRecord()
+                record.setValue('event_id', toVariant(eventId))
+                record.setValue('createDatetime', toVariant(now))
+                record.setValue('createPerson_id', toVariant(personId))
+                record.setValue('reason', toVariant(reason[:255]) if reason else QVariant())
+                record.setValue('note', toVariant(note) if note else QVariant())
+                record.setValue('error_code', toVariant(code[:64]))
+                record.setValue('datetime', toVariant(refuseDateTime))
+                self.db.insertRecord(tablePreAccountError, record)
+
+    def _decodeZipName(self, name):
+        if isinstance(name, unicode):
+            return name
+        for enc in ('utf-8', 'cp866', 'cp1251'):
+            try:
+                return name.decode(enc)
+            except UnicodeDecodeError:
+                pass
+        return name.decode('latin1', 'replace')
 
 
     # def updateRKEY(self, eventId, typeFile, rowId, RKEY, altRowId=None):

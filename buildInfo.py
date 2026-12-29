@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*- 
 lastChangedRev=ur'''35674'''
 lastChangedDate=ur'''18.12.2023'''
-socRev=ur'''1.8.191.1.36156'''
+socRev=ur'''1.8.191.2.36187'''
 

@@ -80,6 +80,8 @@ class CTreeComboBox(QtGui.QComboBox):
         self._preferredWidth = 0
         self._preferredHeight = 0
         self.setView(self._view)
+        
+        self.connect(self, SIGNAL('currentIndexChanged(int)'), self._onCurrentIndexChanged)
 #        self._view.installEventFilter(self)
 #        self._view.viewport().installEventFilter(self)
 
@@ -218,18 +220,22 @@ class CTreeComboBox(QtGui.QComboBox):
 
 
     def setCurrentModelIndex(self, modelIndex):
-        if modelIndex and modelIndex.isValid():
-            if modelIndex != self._currentModelIndex:
-                self._currentModelIndex = QPersistentModelIndex(modelIndex)
-                self.setRootModelIndex(modelIndex.parent())
-                self.setCurrentIndex(modelIndex.row())
-                self.emitValueChanged()
-        else:
-            if self._currentModelIndex is not None:
-                self._currentModelIndex = None
-                self.setRootModelIndex(QModelIndex())
-                self.setCurrentIndex(0)
-                self.emitValueChanged()
+        self.blockSignals(True)
+        try:
+            if modelIndex and modelIndex.isValid():
+                if modelIndex != self._currentModelIndex:
+                    self._currentModelIndex = QPersistentModelIndex(modelIndex)
+                    self.setRootModelIndex(modelIndex.parent())
+                    self.setCurrentIndex(modelIndex.row())
+            else:
+                if self._currentModelIndex is not None:
+                    self._currentModelIndex = None
+                    self.setRootModelIndex(QModelIndex())
+                    self.setCurrentIndex(0)
+        finally:
+            self.blockSignals(False)
+
+        self.emitValueChanged()
 
 
     def keyPressEvent(self, event):
@@ -241,6 +247,22 @@ class CTreeComboBox(QtGui.QComboBox):
 
     def emitValueChanged(self):
         self.emit(SIGNAL('valueChanged()'))
+    
+    
+    def _onCurrentIndexChanged(self, row):
+        if self._view and self._view.isVisible():
+            return
+
+        if row < 0 or not self.model():
+            if self._currentModelIndex is not None:
+                self._currentModelIndex = None
+                self.emitValueChanged()
+            return
+
+        newIndex = self.model().index(row, self.modelColumn(), self.rootModelIndex())
+        if newIndex.isValid() and newIndex != self._currentModelIndex:
+            self._currentModelIndex = QPersistentModelIndex(newIndex)
+            self.emitValueChanged()
 
 
 class CTreeComboBoxGetIdSetIdMixin:

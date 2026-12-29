@@ -186,6 +186,11 @@ LongDiagRanges = {
 def substituteDiagRanges(diagRanges):
     return [LongDiagRanges[diagRange] if diagRange in LongDiagRanges else diagRange for diagRange in diagRanges]
 
+def isMKBExcluded(MKB):
+    # T00-T07 и T31-T32 не считаются в форму
+    return ('T00' <= MKB < 'T07.9') or ('T31' <= MKB < 'T32.9')
+
+
 def selectData(params, isSeniors=False):
     stmt="""
 SELECT
@@ -705,6 +710,8 @@ class CStatReportF57_1000(CStatReport):
             MKBEx = normalizeMKB(forceString(record.value('MKBEx')))
             rows = mapRows1000.get(MKB, [])
             columns = mapCols1000.get(MKBEx, [])
+            if isMKBExcluded(MKB):
+                continue
             for row in rows:
                 reportLine = reportData1000[row]
                 for column in columns:
@@ -822,6 +829,8 @@ class CStatReportF57_2000(CStatReport):
             MKBEx = normalizeMKB(forceString(record.value('MKBEx')))
             rows = mapRows2000.get(MKB, [])
             columns = mapCols2000.get(MKBEx, [])
+            if isMKBExcluded(MKB):
+                continue
             for row in rows:
                 reportLine = reportData2000[row]
                 for column in columns:
@@ -939,6 +948,8 @@ class CStatReportF57_3000(CStatReport):
             MKBEx = normalizeMKB(forceString(record.value('MKBEx')))
             rows = mapRows3000.get(MKB, [])
             columns = mapCols3000.get(MKBEx, [])
+            if isMKBExcluded(MKB):
+                continue
             for row in rows:
                 reportLine = reportData3000[row]
                 for column in columns:

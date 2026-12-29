@@ -3352,13 +3352,14 @@ def calculatorStopRiskOpenInBrowser(url):
 
 def calculatorStopRiskGetResult(url, jsonBody, action):
     try:
-        request = requests.post(url=url, data=jsonBody, headers={'Content-Type': 'application/json'}, verify=False)
+        request = requests.post(url=url, data=jsonBody, headers={'Content-Type': 'application/json'}, verify=False, timeout=(6.05, 60))
     except requests.exceptions.RequestException as e:
         QtGui.QMessageBox.critical(None,
                                    u'Внимание!',
                                    u'Ошибка при выполнении запроса к StopRisk!',
                                    QtGui.QMessageBox.Ok,
                                    QtGui.QMessageBox.Ok)
+        return
     result = u''
     isParametersMissing = False
 

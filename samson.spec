@@ -26,7 +26,7 @@ exe = EXE(pyz,
           bootloader_ignore_signals=False,
           strip=False,
           upx=True,
-          console=False , icon='icons\\s11.ico')
+          console=False , version='version_info.txt', icon='icons\\s11.ico')
 coll = COLLECT(exe,
                a.binaries,
                a.zipfiles,

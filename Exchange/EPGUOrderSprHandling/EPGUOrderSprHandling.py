@@ -25,7 +25,7 @@ from Events.EditDispatcher import getEventFormClass
 from Events.Utils import getEventOrder
 from Registry.ClientEditDialog import CClientEditDialog
 from Registry.ClientSearchDialog import CExtendedExternalClientSearchDialog
-from Users.Rights import urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry, urHBReadEvent, urHBEditEvent
+from Users.Rights import urAdmin, urRegTabWriteRegistry, urRegTabReadRegistry, urRegTabWriteEvents, urRegTabReadEvents
 from library.DialogBase import CDialogBase
 from library.InDocTable import CRecordListModel, CInDocTableCol, CBoolInDocTableCol
 from library.TableModel import CTableModel, CTextCol, CEnumCol, CDateCol, CRefBookCol, CBoolCol
@@ -474,18 +474,16 @@ class CEPGUOrderSprHandling(CDialogBase, Ui_EPGUOrderSprHandling):
 
     def openEvent(self, eventId):
         isRightAdmin =  QtGui.qApp.isAdmin()
-        isHBReadEvent = QtGui.qApp.userHasRight(urHBReadEvent) or isRightAdmin
-        isHBEditEvent = QtGui.qApp.userHasRight(urHBEditEvent) or isRightAdmin
-        if isHBReadEvent or isHBEditEvent:
+        canReadEvents = QtGui.qApp.userHasRight(urRegTabReadEvents) or isRightAdmin
+        canEditEvent = QtGui.qApp.userHasRight(urRegTabWriteEvents) or isRightAdmin
+        if canReadEvents or canEditEvent:
             if eventId:
                 dialog = None
                 try:
                     formClass = getEventFormClass(eventId)
                     dialog = formClass(self)
-                    #QtGui.qApp.setCurrentClientId(currentTable.model().getClientId(currentRow))
                     dialog.load(eventId)
                     QtGui.qApp.restoreOverrideCursor()
-                    dialog.setHBUpdateEventRight(isHBEditEvent, True)
                     dialog.exec_()
                 finally:
                     QtGui.qApp.setCurrentClientId(None)

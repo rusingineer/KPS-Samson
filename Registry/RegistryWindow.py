@@ -2938,17 +2938,17 @@ class CRegistryWindow(QtGui.QScrollArea, Ui_RegistryWindow, CDialogPreferencesMi
                                tableClient['id'].name(),
                                cond,
                                sort,
-                               #limit=clientsLimit
+                               limit=clientsLimit
                                )
 
-            clientCount = len(idList)
-            if len(idList) > clientsLimit:
-                idList = idList[:clientsLimit]
-#            if len(idList) < clientsLimit:
-#                clientCount = len(idList)
-#            else:
-#                getCount = db.getDistinctCount if table != tableClient else db.getCount
-#                clientCount = getCount(table, tableClient['id'].name(), cond)
+            # clientCount = len(idList)
+            # if len(idList) > clientsLimit:
+            #     idList = idList[:clientsLimit]
+            if len(idList) < clientsLimit:
+                clientCount = len(idList)
+            else:
+                getCount = db.getDistinctCount if table != tableClient else db.getCount
+                clientCount = getCount(table, tableClient['id'].name(), cond)
 
             self.tblClients.setIdList(idList, posToId, clientCount)
             self.focusClients()

@@ -11,7 +11,7 @@
 ## условиям GNU GPL версии 3 или любой более поздней версии.
 ##
 #############################################################################
-
+from collections import defaultdict
 
 from PyQt4 import QtGui, QtCore
 from PyQt4.QtCore import Qt, QDate, QDateTime, QTime, QVariant, pyqtSignature, pyqtSignal,  SIGNAL,  QMimeData,  QString
@@ -1229,13 +1229,29 @@ class CJobTicketEditor(CItemEditorBaseDialog, CJobActionsCoursesMixin, Ui_JobTic
         self.grpTissue.setVisible(isTakenTissue)
         self.btnFillPropertiesValue.setVisible(isTakenTissue)
         if isTakenTissue:
+            # TT 5328
+            # Выбираем действия в которых выбран биоматериал (для исключения других биоматериалов из настроек ТД)
+            selectedTissueTypeInAction = defaultdict()
+            for actionId in actionIdList:
+                action = self.mapActionIdToAction.get(actionId, None)
+                if action is None:
+                    continue
+                actionType = action.actionType()
+                actionTissuePropType = actionType.getPropertiesTypeByTypeName(u'Тип биоматериала')
+                prop = action.getProperty(actionTissuePropType[0].name)
+                selectedTissueTypeId = prop.getValue() if prop else None
+                if not selectedTissueTypeId:
+                    continue
+                selectedTissueTypeInAction[actionId] = selectedTissueTypeId
             tissueTypeList = []
             while query.next():
                 record = query.record()
                 tissueType = forceRef(record.value('tissueType_id'))
                 jobTypeId = forceRef(record.value('jobType_id'))
                 actionId = forceRef(record.value('actionId'))
-
+                # выбранный ли это биоматериал в действии или нет
+                if actionId in selectedTissueTypeInAction and tissueType != selectedTissueTypeInAction[actionId]:
+                    continue
                 actualByTissueTypeList, actionIdList = self.actualByTissueType.get(tissueType, (None, None))
                 if actualByTissueTypeList:
                     actualByTissueTypeList.append(record)

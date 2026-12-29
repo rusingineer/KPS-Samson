@@ -679,7 +679,9 @@ class CAcuteModel(CChronicalModel):
         self.addCol(CEnumInDocTableCol(u'Д.Н.', 'observed', 30, [u'Нет', u'Да']))
         self.addCol(CDateInDocTableCol(u'Поставлен на учет', 'dispanserBegDate', 80))
         self.addCol(CInDocTableCol(u'Врач по ДН', 'name', 140))
-    
+        for col in self._cols:
+            col.setReadOnly(True)
+            col.setSortable(True)
         self.addHiddenCol('id')
         self.addHiddenCol('MKB')
         self.addHiddenCol('MKBEx')
